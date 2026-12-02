@@ -1244,6 +1244,11 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
   padding:0 4px 0 12px;border-radius:9999px;background:var(--muted);
   font-size:12px;color:var(--fp-ink-1);max-width:260px;}
 #scr-plan .sp2-chipf-l{color:var(--fp-ink-3);white-space:nowrap;}
+/* a status chip takes you to its own orders, so it is navigation: the hand,
+   and nothing else about it changes */
+#scr-plan .sp2-chipf-go{display:inline-flex;align-items:center;gap:4px;border:none;background:none;
+  padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap;}
+#scr-plan .sp2-chipf-go:hover{color:var(--fp-ink-1);}
 #scr-plan .sp2-chipf-n{padding:0 6px;border-radius:9999px;background:var(--fp-surface-1b);
   font-size:11px;font-variant-numeric:tabular-nums;}
 #scr-plan .sp2-chipf-x{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;
@@ -1310,7 +1315,11 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 /* the order card — board card's shape and stack levels */
 #scr-plan .sp2-card{position:absolute;top:0;height:auto;background:var(--fp-surface-1b);border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);padding:10px 12px;display:flex;flex-direction:column;gap:0;cursor:pointer;overflow:hidden;box-shadow:0 1px 2px 0 rgba(3,4,5,.06);transition:border-color .12s,box-shadow .12s,background .12s;}
 #scr-plan .sp2-card:hover{border-color:var(--fp-outline-2);box-shadow:0 4px 8px -2px rgba(3,4,5,.12),0 2px 4px -2px rgba(3,4,5,.08);}
-#scr-plan .sp2-card.sel{border-color:var(--fp-selected-border);background:var(--fp-selected);}
+/* A card you have chosen is the DS's selected card: the grey the board card
+   wears when it is open, and the rim that beats a card's own rim. The brand
+   wash (--fp-selected) is for a ticked row or a chosen preset, not for the
+   record you are working in. (FPDS 01 §1.4; BrokerBoard card) */
+#scr-plan .sp2-card.sel{border-color:var(--fp-outline-2);background:var(--fp-table-header);}
 #scr-plan .sp2-card-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;row-gap:6px;}
 #scr-plan .sp2-ord{font-size:14px;font-weight:600;color:var(--fp-ink-1);white-space:nowrap;font-variant-numeric:tabular-nums;}
 #scr-plan .sp2-time-lbl{margin-left:auto;font-size:12px;color:var(--fp-ink-3);white-space:nowrap;font-variant-numeric:tabular-nums;}
@@ -1497,6 +1506,10 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 #scr-plan .sp2-rec-read{display:flex;align-items:center;gap:10px;margin-top:10px;
   font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 #scr-plan .sp2-rec-read b{font-weight:600;color:var(--fp-ink-1);}
+/* why these, and in this order - said once over the list rather than on
+   every card (plan-load-rules TF-2.5) */
+#scr-plan .sp2-rec-why{margin:0 0 10px;font-size:12px;line-height:1.5;color:var(--fp-ink-3);}
+#scr-plan .sp2-rec-why b{font-weight:600;color:var(--fp-ink-1);}
 #scr-plan .sp2-rec-list{display:flex;flex-direction:column;gap:10px;margin-top:16px;}
 #scr-plan .sp2-rec-row{padding:12px;border:1px solid var(--fp-outline-1);border-radius:var(--r-md);
   background:var(--fp-surface-1b);}
@@ -1802,10 +1815,13 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 #scr-plan .sp2-ln-hdr-drv{flex:0 0 264px;}
 #scr-plan .sp2-ln-hdr-sum{margin-left:auto;font-variant-numeric:tabular-nums;}
 
+/* a card on its way to a new place passes over the ones standing still */
+#scr-plan .sp2-vrow.sp2-shuffling{position:relative;z-index:1;will-change:transform;}
+
 #scr-plan .sp2-ln{display:flex;gap:10px;padding:6px 16px;cursor:pointer;}
 #scr-plan .sp2-ln:hover{position:relative;z-index:5;}
-/* the chosen lane lifts off the list rather than tinting, and leads the column
-   — but it scrolls with everything else. What stays behind at the top of the
+/* the chosen lane lifts off the list rather than tinting, and opens where it
+   sits — it scrolls with everything else. What stays behind at the top of the
    column is the folded strip below, not the card itself. */
 #scr-plan .sp2-ln.on{position:relative;z-index:2;}
 
@@ -1924,7 +1940,11 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 
 #scr-plan .sp2-ln-day{flex:1;min-width:0;background:var(--fp-surface-1b);border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);padding:10px 12px;box-shadow:0 1px 2px 0 rgba(3,4,5,.06);transition:box-shadow .12s,border-color .12s;}
 #scr-plan .sp2-ln:hover .sp2-ln-drv,#scr-plan .sp2-ln:hover .sp2-ln-day{border-color:var(--fp-outline-2);box-shadow:0 4px 8px -2px rgba(3,4,5,.12),0 2px 4px -2px rgba(3,4,5,.08);}
-#scr-plan .sp2-ln.on .sp2-ln-drv,#scr-plan .sp2-ln.on .sp2-ln-day{border-color:var(--fp-selected-border);box-shadow:0 4px 8px -2px rgba(3,4,5,.14),0 2px 4px -2px rgba(3,4,5,.08);}
+/* The rig being planned is the card you are working IN, so it stays white —
+   a grey card is a card at rest. What marks it is the rim that beats a card's
+   own rim, and the lift. (Pavan, 2026-12-02) */
+#scr-plan .sp2-ln.on .sp2-ln-drv,#scr-plan .sp2-ln.on .sp2-ln-day{border-color:var(--fp-outline-2);
+  box-shadow:0 6px 12px -3px rgba(3,4,5,.16),0 3px 6px -3px rgba(3,4,5,.10);}
 #scr-plan .sp2-ln-truck{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:var(--fp-ink-3);}
 #scr-plan .sp2-ln-truck-id{font-size:14px;font-weight:600;color:var(--fp-ink-1);}
 #scr-plan .sp2-ln-comps{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
@@ -2132,6 +2152,11 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 #scr-plan .sp2-fit.part b{color:var(--status-caution);}
 #scr-plan .sp2-fit.none{color:var(--status-neutral);}
 /* whose order it is: the avatar, the name, the rig */
+/* what the tanks will not cover by the time the truck gets there */
+#scr-plan .sp2-short{display:flex;align-items:center;gap:6px;margin-top:8px;
+  font-size:11px;font-weight:500;color:var(--status-failed);
+  font-variant-numeric:tabular-nums;}
+#scr-plan .sp2-short svg{flex-shrink:0;}
 #scr-plan .sp2-ord-drv{display:flex;align-items:center;gap:7px;margin-top:8px;min-width:0;}
 #scr-plan .sp2-av-xs{width:22px;height:22px;font-size:9px;box-shadow:inset 0 0 0 1px var(--fp-outline-1);}
 #scr-plan .sp2-ord-drv-n{font-size:13px;font-weight:600;color:var(--fp-ink-1);
@@ -2165,6 +2190,34 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
   color:color-mix(in oklab,var(--status-caution) 82%,#0b0d12);
   font-size:12px;line-height:1.45;}
 #scr-plan .sp2-bn[hidden]{display:none;}
+/* Planned states the day it is showing, and its three bands are the way in */
+#scr-plan .sp2-bn.sum{flex-wrap:wrap;gap:8px 16px;
+  background:color-mix(in oklab,var(--status-info) 7%,var(--fp-surface-1b));}
+#scr-plan .sp2-bn-t{font-size:12px;color:var(--fp-ink-2,var(--fp-ink-1));}
+#scr-plan .sp2-bn-bands{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;
+  margin-left:auto;}
+#scr-plan .sp2-band{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;
+  border:1px solid var(--fp-stroke-field);border-radius:9999px;
+  background:var(--fp-surface-1b);color:var(--fp-ink-1);font-family:inherit;
+  font-size:12px;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums;}
+#scr-plan .sp2-band i{width:8px;height:8px;border-radius:9999px;flex-shrink:0;}
+#scr-plan .sp2-band.low i{background:var(--status-caution);}
+#scr-plan .sp2-band.mid i{background:var(--status-info);}
+#scr-plan .sp2-band.high i{background:var(--status-success);}
+#scr-plan .sp2-band b{font-weight:600;}
+#scr-plan .sp2-band:hover{background:var(--fp-emphasis);}
+#scr-plan .sp2-band.on{background:var(--fp-table-header);border-color:var(--fp-outline-2);font-weight:500;}
+#scr-plan .sp2-band:disabled{opacity:.45;cursor:default;}
+#scr-plan .sp2-band-x{margin-left:2px;}
+/* the same three words on the run's own head card */
+#scr-plan .sp2-band-pill{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;
+  margin-left:10px;height:20px;padding:0 8px;border-radius:9999px;
+  background:var(--fp-emphasis);color:var(--fp-ink-1);font-size:11px;font-weight:500;}
+#scr-plan .sp2-band-pill i{width:7px;height:7px;border-radius:9999px;flex-shrink:0;}
+#scr-plan .sp2-band-pill.low i{background:var(--status-caution);}
+#scr-plan .sp2-band-pill.mid i{background:var(--status-info);}
+#scr-plan .sp2-band-pill.high i{background:var(--status-success);}
+
 #scr-plan .sp2-bn>svg{flex-shrink:0;}
 #scr-plan .sp2-bn b{font-weight:600;}
 /* ranked by fit, the reading is a pill beside the order number */
@@ -2215,7 +2268,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
   transition:border-color .12s,box-shadow .12s;}
 /* the block is marked by its head card, so the selected rig's block is marked
    there too — there is no tray left to carry it */
-#scr-plan .sp2-dg.on>.sp2-dg-hd{border-color:var(--fp-selected-border);background:var(--fp-selected);}
+#scr-plan .sp2-dg.on>.sp2-dg-hd{border-color:var(--fp-outline-2);background:var(--fp-table-header);}
 /* the card is the handle for the whole block: a grab cursor, not a hand —
    nothing here navigates */
 #scr-plan .sp2-dg-hd.drag{cursor:grab;}
@@ -2234,6 +2287,42 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 /* the rest of the list under a lead block: no head of its own, just the rail
    and the same spacing, so the block reads as the one thing that is grouped */
 #scr-plan .sp2-dg.plain>.sp2-dg-body{padding-top:0;}
+/* the load boundary inside a run: a rule across the cards with the reading on
+   it. Not a failure — the run is plannable, it just takes two loads. */
+#scr-plan .sp2-dg-cut{display:flex;align-items:center;gap:8px;margin:2px 0 12px;
+  font-size:11px;font-weight:500;color:var(--status-info);
+  font-variant-numeric:tabular-nums;}
+#scr-plan .sp2-dg-cut::before{content:'';flex:0 0 14px;height:2px;border-radius:2px;
+  background:var(--status-info);}
+#scr-plan .sp2-dg-cut-r{margin-left:auto;color:var(--fp-ink-3);font-weight:400;white-space:nowrap;}
+#scr-plan .sp2-dg-cut-l{white-space:nowrap;}
+/* a run reads in two parts, and what is already loaded folds away */
+#scr-plan .sp2-sub + .sp2-sub{margin-top:14px;}
+#scr-plan .sp2-sub-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;
+  padding:0;min-height:28px;border:none;background:none;font-family:inherit;
+  text-align:left;color:var(--fp-ink-3);cursor:pointer;}
+#scr-plan .sp2-sub-h.flat{cursor:default;}
+#scr-plan .sp2-sub-t{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;
+  white-space:nowrap;}
+#scr-plan .sp2-sub-n{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+#scr-plan .sp2-sub-cta{margin-left:auto;display:inline-flex;align-items:center;gap:4px;
+  font-size:12px;font-weight:500;color:var(--fp-ink-1);}
+#scr-plan .sp2-sub-h[aria-expanded="true"] .sp2-sub-cta svg{transform:rotate(180deg);}
+#scr-plan .sp2-sub-h:hover .sp2-sub-cta{text-decoration:underline;text-underline-offset:3px;}
+#scr-plan .sp2-sub-b{padding-top:10px;}
+
+/* the orders nobody has taken, brought in against the rig being planned */
+#scr-plan .sp2-pool-btn{display:inline-flex;align-items:center;height:28px;padding:0 11px;
+  border:1px solid var(--fp-stroke-field);border-radius:var(--r-md);
+  background:var(--fp-surface-1b);color:var(--fp-ink-1);font-family:inherit;
+  font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;}
+#scr-plan .sp2-pool-btn:hover{background:var(--fp-emphasis);}
+#scr-plan .sp2-pool-btn.on{background:var(--fp-table-header);border-color:var(--fp-outline-2);}
+#scr-plan .sp2-near{display:flex;align-items:center;gap:6px;margin-top:8px;
+  font-size:11px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+#scr-plan .sp2-near b{font-weight:600;color:var(--fp-ink-1);}
+#scr-plan .sp2-near svg{flex-shrink:0;}
+
 #scr-plan .sp2-dg-rail{position:absolute;left:62px;top:0;bottom:10px;width:1px;
   background:var(--fp-outline-1);}
 #scr-plan .sp2-dg-body .sp2-vrow:last-child{margin-bottom:0;}
@@ -2430,6 +2519,46 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
   margin-top:10px;background:var(--fp-surface-1b);border:1px solid var(--fp-outline-1);
   border-radius:var(--r-md);overflow:hidden;}
 #scr-plan .sp2-ct.loose{border-color:color-mix(in oklab,var(--status-caution) 45%,var(--fp-outline-1));}
+/* the compartments unit edits itself from its own head */
+#scr-plan .sp2-ct-head{position:relative;}
+#scr-plan .sp2-ct-edit{position:absolute;right:6px;top:50%;transform:translateY(-50%);
+  display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;
+  border:none;background:none;border-radius:var(--r-sm,6px);color:var(--fp-ink-3);
+  padding:0;cursor:pointer;}
+#scr-plan .sp2-ct-edit:hover{background:var(--fp-emphasis);color:var(--fp-ink-1);}
+
+/* the compartments sheet */
+#scr-plan .sp2-ce-note{margin:0 0 12px;font-size:12px;color:var(--fp-ink-3);}
+#scr-plan .sp2-ce-head,#scr-plan .sp2-ce-row{display:grid;
+  grid-template-columns:44px 14px minmax(0,1fr) 78px 76px 70px;
+  align-items:center;gap:10px;}
+#scr-plan .sp2-ce-head{height:30px;font-size:11px;font-weight:600;color:var(--fp-ink-3);
+  text-transform:uppercase;letter-spacing:.1em;
+  border-bottom:1px solid var(--fp-stroke-hairline);}
+#scr-plan .sp2-ce-row{height:44px;border-bottom:1px solid var(--fp-stroke-hairline);}
+#scr-plan .sp2-ce-list .sp2-ce-row:last-child{border-bottom:none;}
+#scr-plan .sp2-ce-n{font-size:13px;font-weight:600;color:var(--fp-ink-1);}
+#scr-plan .sp2-ce-dot i{display:block;width:10px;height:10px;border-radius:3px;}
+#scr-plan .sp2-ce-p{height:32px;min-width:0;border:1px solid var(--fp-stroke-field);
+  border-radius:var(--r-md);background:var(--fp-surface-1b);color:var(--fp-ink-1);
+  font-family:inherit;font-size:13px;padding:0 8px;}
+#scr-plan .sp2-ce-q{height:32px;min-width:0;border:1px solid var(--fp-stroke-field);
+  border-radius:var(--r-md);background:var(--fp-surface-1b);color:var(--fp-ink-1);
+  font-family:inherit;font-size:13px;padding:0 8px;text-align:right;
+  font-variant-numeric:tabular-nums;}
+#scr-plan .sp2-ce-cap{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+#scr-plan .sp2-ce-bar{height:6px;border-radius:9999px;background:var(--fp-emphasis);overflow:hidden;}
+#scr-plan .sp2-ce-bar i{display:block;height:100%;}
+#scr-plan .sp2-ce-foot{margin-top:14px;padding:12px;border:1px solid var(--fp-outline-1);
+  border-radius:var(--r-md);font-size:12px;color:var(--fp-ink-3);}
+#scr-plan .sp2-ce-foot.short{border-color:color-mix(in oklab,var(--status-failed) 45%,transparent);
+  background:color-mix(in oklab,var(--status-failed) 7%,var(--fp-surface-1b));}
+#scr-plan .sp2-ce-foot-h{font-size:13px;font-weight:600;color:var(--status-failed);margin-bottom:8px;}
+#scr-plan .sp2-ce-foot-r{display:flex;align-items:center;gap:10px;padding:3px 0;
+  font-variant-numeric:tabular-nums;color:var(--fp-ink-1);}
+#scr-plan .sp2-ce-foot-s{color:var(--fp-ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#scr-plan .sp2-ce-foot-r b{margin-left:auto;color:var(--status-failed);}
+
 #scr-plan .sp2-ct-head{display:contents;}
 #scr-plan .sp2-ct-head>span{height:36px;display:flex;align-items:center;padding:0 12px;
   background:var(--fp-table-header);border-bottom:1px solid var(--fp-stroke-hairline);
@@ -3797,8 +3926,8 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
             <button class="sp2-fltrow on" data-o="time" onclick="sp2SetSort('time')"
               title="In the order the day runs them"><span class="sp2-tick">✓</span>Time</button>
             <button class="sp2-fltrow" data-o="fit" onclick="sp2SetSort('fit')"
-              title="What each order would leave the chosen rig utilized at, fullest first">
-              <span class="sp2-tick">✓</span>Utilization
+              title="How closely each order meets the room the chosen rig has left, best first">
+              <span class="sp2-tick">✓</span>Best match
               <span class="sp2-fltrow-n" id="sp2SortFitVs"></span></button>
             <button class="sp2-fltrow" data-o="driver" onclick="sp2SetSort('driver')"
               title="Every driver’s orders together"><span class="sp2-tick">✓</span>Driver</button>
@@ -3837,6 +3966,10 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
             <span class="sp2-picked-fit" id="sp2PickFit"></span>
             <button class="sp2-link" onclick="sp2ClearPicks()">Clear</button>
           </span>
+
+          <!-- the orders nobody has taken, against the rig being planned -->
+          <button class="sp2-pool-btn" id="sp2PoolBtn" onclick="sp2PoolToggle()"
+            title="Bring in the orders nobody has taken, read against this rig">Show unplanned orders</button>
 
           <!-- how this column DRAWS itself — nothing that narrows it -->
           <div class="sp2-tools-r">
@@ -6378,7 +6511,10 @@ var SP2_ORDERS = (function buildOrders() {
 
     // a rig that left the yard full stays full; the rest run the docs' 76%
     var full = (n % 7 === 3);
-    var total = Math.round(cap * (full ? 0.99 : [0.74, 0.86, 0.80, 0.92, 0.78][n % 5]) / 50) * 50;
+    // Not every rig is planned to the brim. A day where every truck reads 80%
+    // or better never shows the rigs that are worth another order, which is
+    // the first thing a dispatcher looks for \u2014 so a few runs are cut small.
+    var total = Math.round(cap * (full ? 0.99 : [0.74, 0.86, 0.38, 0.92, 0.46][n % 5]) / 50) * 50;
 
     // the ship-tos this driver's region holds: the nearest to their hub
     var near = SP2_SHIPTOS.filter(function (st) { return sp2InRegion(d.hub, st[1]) && !taken[st[0]]; })
@@ -6679,14 +6815,131 @@ function sp2FitScore(o) {
   var f = sp2FitFor(sp2Driver, o);
   if (!f) return -1;
   if (!f.fits) return 0;                                  // nothing can go on
-  if (f.splits) return 1e6 + Math.min(999999, f.fits);     // only as a split
-  var pct = f.room ? Math.round(f.total / f.room * 100) : 0;
-  return 1e9 + pct * 1000 + Math.min(999, Math.round(f.fits / 100));
+  // The number the card shows is the match, so the match is what the column
+  // ranks by: best first, down to the ones that only go on as a split, down to
+  // the ones with nowhere to go. Within a band of equal matches the one that
+  // takes more of the room left comes first.
+  if (f.splits) return 1e6 + f.match * 1000;               // only as a split
+  return 1e9 + f.match * 1000 + Math.min(999, f.roomPct);
 }
 
 // Orders the run does not reach inside the window the customer was given.
 // It is a property of the RUN, not of the order — the same order on another
 // rig may well be made — so it is read off the routes, once per render.
+// What the tanks actually cover, compartment by compartment, along the run.
+// A compartment can be full at the hub and dry before a later stop, so the
+// draw is walked in the order the day runs it: each order takes its products
+// out of the compartments holding them, and what is left unserved is short.
+// (DS Claude 2026 \u00b7 plan-load-rules R9.1 \u2014 the per-compartment running balance.)
+var sp2DrawMap = null;
+// Which of a rig's orders are actually IN its tanks. A compartment credits the
+// gallons it holds to the orders they were loaded for, so a run reads in two
+// parts: what is on the truck, and what is still only planned onto it.
+// which runs have their on-the-truck fold open, and whether the unplanned
+// pool is being shown against the rig being planned
+var sp2SubOpen = {};
+var sp2ShowPool = false;
+function sp2SubToggle(e, k) {
+  if (e) e.stopPropagation();
+  sp2SubOpen[k] = !sp2SubOpen[k];
+  sp2RenderTimeline();
+}
+function sp2PoolToggle() {
+  sp2ShowPool = !sp2ShowPool;
+  sp2PoolBtn();
+  sp2RenderTimeline();
+}
+function sp2PoolBtn() {
+  var b = document.getElementById('sp2PoolBtn');
+  if (!b) return;
+  b.textContent = sp2ShowPool ? 'Hide unplanned orders' : 'Show unplanned orders';
+  b.classList.toggle('on', sp2ShowPool);
+}
+
+function sp2OnTruck(k) {
+  var on = {};
+  sp2Cells(k).forEach(function (c) {
+    // a compartment holding nothing credits nothing, whatever it was last
+    // promised to \u2014 planned onto the rig is not loaded into it
+    if (!c.l.q) return;
+    sp2ByIds(c.l).forEach(function (id) { on[id] = true; });
+  });
+  return on;
+}
+
+// The orders nobody has taken, read against ONE rig: what it is carrying and
+// where it is already going. Offered fullest-fit first \u2014 an order that drops
+// into what is left without being split comes before one that has to be cut \u2014
+// and within that, nearest to a stop the run already makes.
+var sp2NearMap = {};
+function sp2PoolFor(k) {
+  var stops = sp2Route(k).map(function (r) { return r.o.ship; });
+  var near = function (o) {
+    if (!stops.length) return { mi: sp2FromTerminal(o, k), ship: 'the rack' };
+    var best = null;
+    stops.forEach(function (sh) {
+      if (sh === o.ship) return;
+      var mi = sp2Leg(sh, o.ship);
+      if (!best || mi < best.mi) best = { mi:mi, ship:sh };
+    });
+    return best || { mi: sp2FromTerminal(o, k), ship:'the rack' };
+  };
+  var room = sp2RigRoom(k).free;
+  var out = SP2_ORDERS.filter(function (o) { return !o.driver; }).map(function (o) {
+    var f = sp2FitFor(k, o) || { fits:0, splits:false, match:0 };
+    var n = near(o);
+    sp2NearMap[o.id] = n;
+    return { o:o, whole: f.fits > 0 && !f.splits && sp2Gal(o) <= room,
+             some: f.fits > 0, match:f.match, mi:n.mi };
+  });
+  out.sort(function (a, b) {
+    if (a.whole !== b.whole) return a.whole ? -1 : 1;
+    if (a.some !== b.some) return a.some ? -1 : 1;
+    return a.mi - b.mi || b.match - a.match;
+  });
+  return out.map(function (x) { return x.o; });
+}
+
+function sp2RunDraw(k) {
+  var cells = sp2Cells(k).map(function (c) {
+    return { n:sp2CompName(c.u, c.i), p:c.l.p, q:c.l.q };
+  });
+  // A product the tanks never held is not "running out" \u2014 that load simply
+  // has not been built yet. Only a product the rig IS carrying can run dry
+  // on the way, and that is what this reads.
+  var carries = {};
+  cells.forEach(function (c) { if (c.p && c.q) carries[c.p] = true; });
+  return SP2_ORDERS.filter(function (o) { return o.driver === k; })
+    .sort(function (a, b) { return a.t - b.t; })
+    .map(function (o) {
+      var short = 0, dry = [];
+      sp2Lines(o).forEach(function (ln) {
+        if (!carries[ln.p]) return;
+        var need = ln.q;
+        cells.forEach(function (c) {
+          if (!need || c.p !== ln.p || !c.q) return;
+          var take = Math.min(c.q, need);
+          c.q -= take; need -= take;
+          if (!c.q && dry.indexOf(c.n) < 0) dry.push(c.n);
+        });
+        short += need;
+      });
+      return { o:o, short:short, dry:dry };
+    });
+}
+// one pass per render, read from anywhere
+function sp2Short(o) {
+  if (!o.driver) return null;
+  if (!sp2DrawMap) {
+    sp2DrawMap = {};
+    Object.keys(SP2_DRIVERS).forEach(function (k) {
+      sp2RunDraw(k).forEach(function (x) { sp2DrawMap[x.o.id] = x; });
+    });
+  }
+  var r = sp2DrawMap[o.id];
+  return r && r.short > 0 ? r : null;
+}
+
 var sp2OutsideMap = null;
 function sp2OutsideIds() {
   if (sp2OutsideMap) return sp2OutsideMap;
@@ -6697,6 +6950,11 @@ function sp2OutsideIds() {
   return (sp2OutsideMap = out);
 }
 function sp2Outside(o) { return !!sp2OutsideIds()[o.id]; }
+
+// The order the column is pinned to while a rig card opens, and nothing else.
+var sp2HeldIds = null;
+function sp2HoldOrder() { sp2HeldIds = null; sp2HeldIds = sp2Visible().map(function (o) { return o.id; }); }
+function sp2FreeOrder() { sp2HeldIds = null; }
 
 function sp2Visible() {
   var w = sp2Window();
@@ -6709,6 +6967,27 @@ function sp2Visible() {
     if (q && (o.id + ' ' + o.ship + ' ' + o.addr).toLowerCase().indexOf(q) < 0) return false;
     return true;
   });
+  // a band picked in the Planned banner holds both columns to those rigs
+  if (sp2Band)
+    list = list.filter(function (o) {
+      return o.driver && SP2_DRIVERS[o.driver] && sp2BandOf(o.driver) === sp2Band;
+    });
+
+  // While a rig card is opening the column holds the order it is already in.
+  // Without it the list is redrawn in the new order under the motion and there
+  // is nothing left to shuffle \u2014 which is why the cards moved the first time
+  // a rig was chosen and sat still every time after.
+  if (sp2HeldIds) {
+    var at = {};
+    sp2HeldIds.forEach(function (id, i) { at[id] = i; });
+    return list.sort(function (a, b) {
+      var pa = at[a.id], pb = at[b.id];
+      if (pa === undefined && pb === undefined) return a.t - b.t;
+      if (pa === undefined) return 1;
+      if (pb === undefined) return -1;
+      return pa - pb;
+    });
+  }
   // Whatever the order, the rig you are looking at comes first: its own orders
   // at the top of the lane, everything else below. Reading "who has what" with
   // a driver selected is the whole point of the Planned preset.
@@ -7434,6 +7713,37 @@ function sp2FitBar(o) {
 // The driver an order is planned on \u2014 their avatar, their name, their rig.
 // The avatar carries initials: the roster has no photographs, and a generated
 // face would be a fiction on a card that is otherwise all fact.
+// An order the tanks do not cover by the time the truck reaches it. Not a
+// failure of the order \u2014 the compartments holding its product run dry on the
+// way, so it wants a reload or a different load.
+// How far an unplanned order sits from a stop the chosen run already makes \u2014
+// the one reading that says whether it is on the way or a detour. Only on the
+// cards brought in by "Show unplanned orders".
+function sp2NearLine(o) {
+  if (!sp2ShowPool || o.driver) return '';
+  var n = sp2NearMap[o.id];
+  if (!n) return '';
+  return '<div class="sp2-near" title="Nearest stop on this run">' +
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>' +
+      '<span><b>' + n.mi.toFixed(1) + ' mi</b> from ' + n.ship + '</span>' +
+    '</div>';
+}
+
+function sp2ShortLine(o) {
+  var r = sp2Short(o);
+  if (!r) return '';
+  return '<div class="sp2-short" title="' + r.dry.join(' and ') +
+      (r.dry.length === 1 ? ' is' : ' are') + ' empty by this stop">' +
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>' +
+        '<line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
+      '<span>' + r.short.toLocaleString() + ' gal short by this stop</span>' +
+    '</div>';
+}
+
 function sp2OrderDriver(o) {
   var d = SP2_DRIVERS[o.driver];
   if (!d) return '';
@@ -7684,6 +7994,10 @@ function sp2CardV3(o, style) {
     // order under it, so the line comes off the card rather than being
     // repeated the whole way down the group.
     (planned && !sp2Grouped() && !sp2InLead(o) ? sp2OrderDriver(o) : '') +
+    // and what the tanks will not cover by the time the truck gets here
+    sp2ShortLine(o) +
+    // an unplanned order read against the run: how far off the way it is
+    sp2NearLine(o) +
 
     // ── unit 2 · what was asked for, correctable in place ──
     // The DS lines table: flush to the card's edges, a tinted header band,
@@ -7880,6 +8194,19 @@ function sp2Grouped() { return sp2Sort === 'driver' && sp2View !== 'h'; }
 // The card at the head of a block: who is driving, what they are driving, and
 // what the orders under it come to. The same avatar, name and rig that used to
 // sit on every card, said once.
+// Where the first load runs out. The rig carries only so much in one go, so
+// everything past this line is not on today's first load: the truck has to go
+// back and refill before it reaches those ship-tos.
+function sp2LoadCut(k, cap, loads, tot) {
+  var d = SP2_DRIVERS[k];
+  return '<div class="sp2-dg-cut" title="' + d.truck + ' holds ' + cap.toLocaleString() +
+      ' gal in one load, and this run asks for ' + tot.toLocaleString() + ' gal">' +
+      '<span class="sp2-dg-cut-l">Past the first load</span>' +
+      '<span class="sp2-dg-cut-r">' + d.truck + ' holds ' + cap.toLocaleString() +
+        ' gal \u00b7 ' + loads + ' loads for ' + tot.toLocaleString() + ' gal</span>' +
+    '</div>';
+}
+
 function sp2DgHead(k, list) {
   var gal = list.reduce(function (s, o) { return s + sp2Gal(o); }, 0);
   var sum = '<span class="sp2-dg-m">' + list.length + ' order' +
@@ -7890,6 +8217,13 @@ function sp2DgHead(k, list) {
   if (!d) return '<div class="sp2-dg-hd none">' +
       '<span class="sp2-dg-n">Not planned yet</span>' + sum + '</div>';
   var ids = list.map(function (o) { return o.id; }).join(',');
+  // How full the rig is, in the same three words the Planned banner bands it
+  // by \u2014 so a run says where it stands without the reader going back up.
+  var bk = sp2BandOf(k);
+  var bt = SP2_BANDS.filter(function (b) { return b.k === bk; })[0];
+  var band = '<span class="sp2-pill sp2-band-pill ' + bk + '" title="' +
+    Math.round(sp2RigFill(k).pct) + '% of ' + d.truck + '\u2019s tanks \u00b7 ' +
+    bt.hint + ' is ' + bt.t.toLowerCase() + '"><i></i>' + bt.t + '</span>';
   return '<div class="sp2-dg-hd drag" draggable="true" ' +
       'ondragstart="sp2DragGrp(event,\'' + ids + '\')" ondragend="sp2DragEnd()" ' +
       'title="Drag ' + d.name + '\u2019s ' + list.length + ' order' +
@@ -7899,7 +8233,7 @@ function sp2DgHead(k, list) {
       '<span class="sp2-dg-id">' +
         '<span class="sp2-dg-n">' + d.name + '</span>' +
         '<span class="sp2-dg-t">' + d.truck + (d.trailer ? ' + ' + d.trailer : '') + '</span>' +
-      '</span>' + sum +
+      '</span>' + sum + band +
     '</div>';
 }
 function sp2RenderGrouped(orders) {
@@ -7931,14 +8265,22 @@ function sp2RenderGrouped(orders) {
   }).join('') + '</div>';
 }
 
-// The rig being worked on already leads the column. Where the list is in its
-// natural order it now leads it as a BLOCK \u2014 the same block the Driver sort
-// draws, head card and all \u2014 so "what is on this rig" reads as one thing
-// instead of as the first few rows of a long list.
+// The orders on the rig being worked on lead this column, and they lead it as
+// a BLOCK \u2014 the same block the Driver sort draws, head card and all \u2014 so
+// "what is on this rig" reads as one thing instead of as the first few rows
+// of a long list, and the whole run can be dragged onto another rig at once.
+// It holds whatever the column is sorted by: ranking the rest of the list
+// against the rig does not stop its own orders being one thing.
 function sp2LeadsBlock() {
-  return !sp2Grouped() && sp2Sort === 'time' && !!SP2_DRIVERS[sp2Driver];
+  return !sp2Grouped() && !!SP2_DRIVERS[sp2Driver];
 }
-function sp2InLead(o) { return sp2LeadsBlock() && o.driver === sp2Driver; }
+// A card inside a group leaves the driver to its head card. Ranked by match
+// every driver is a group, so every planned card does.
+// The vertical list groups every driver, so a planned card there leaves the
+// driver to its head card. The horizontal timeline has no groups and keeps it.
+function sp2InLead(o) {
+  return !sp2Grouped() && sp2View !== 'h' && !!o.driver && !!SP2_DRIVERS[o.driver];
+}
 
 function sp2RenderVertical(orders) {
   if (!orders.length) return '<div class="sp2-empty">Nothing here — try another status or shift.</div>';
@@ -7966,33 +8308,184 @@ function sp2RenderVertical(orders) {
     }).join('');
   };
 
-  var lead = sp2LeadsBlock()
-    ? orders.filter(function (o) { return o.driver === sp2Driver; }) : [];
-  if (!lead.length)
+  // The column reads as RUNS, not as rows: every driver's orders stand
+  // together under one head card that can be dragged onto a rig whole, and the
+  // orders nobody has taken are the last run of all rather than being scattered
+  // through the planned ones. Ranked by match the runs are ordered by the best
+  // match in each; in the day's own order they are ordered by the first stop in
+  // each. The rig being planned leads either way \u2014 it is the one you are on.
+  var units = [], byDrv = {}, loose = [];
+  orders.forEach(function (o) {
+    var dk = o.driver && SP2_DRIVERS[o.driver] ? o.driver : null;
+    if (!dk) return loose.push(o);
+    if (!byDrv[dk]) units.push(byDrv[dk] = { k:dk, list:[] });
+    byDrv[dk].list.push(o);
+  });
+  // nothing planned in this list: it is a list, not a run of one
+  if (!units.length)
     return '<div class="sp2-vt' + (ranked ? ' ranked' : '') + '">' +
       (ranked ? '' : '<div class="sp2-vt-rail"></div>') + rowsFor(orders, 0, true) + '</div>';
 
-  var rest = orders.filter(function (o) { return o.driver !== sp2Driver; });
-  return '<div class="sp2-vt sp2-vt-grp">' +
-      '<div class="sp2-dg on">' + sp2DgHead(sp2Driver, lead) +
-        '<div class="sp2-dg-body"><div class="sp2-dg-rail"></div>' +
-          // no "1h later" inside a block, as in the Driver sort: the block
-          // answers what this driver is carrying, not the shape of the day
-          rowsFor(lead, 0, false) + '</div>' +
-      '</div>' +
-      (rest.length
-        ? '<div class="sp2-dg plain"><div class="sp2-dg-body"><div class="sp2-dg-rail"></div>' +
-            rowsFor(rest, lead.length, true) + '</div></div>'
-        : '') +
-    '</div>';
+  units.forEach(function (u) {
+    u.best = u.list.reduce(function (m, o) { return Math.max(m, sp2FitScore(o)); }, -1);
+    u.t = u.list.reduce(function (m, o) { return Math.min(m, o.t); }, 1e9);
+  });
+  units.sort(function (a, b) {
+    if ((a.k === sp2Driver) !== (b.k === sp2Driver)) return a.k === sp2Driver ? -1 : 1;
+    return (ranked ? b.best - a.best : 0) || a.t - b.t;
+  });
+
+  var at = 0;
+  var grp = function (u) {
+    // A run reads in the order the day runs it, whatever the column is sorted
+    // by: the load boundary below is about sequence, not about match.
+    u.list.sort(function (a, b) { return a.t - b.t; });
+    var cap = sp2RigCap(u.k), tot = 0, run = 0, cutId = null;
+    u.list.forEach(function (o) {
+      var g = sp2Gal(o);
+      tot += g; run += g;
+      if (!cutId && cap && run > cap) cutId = o.id;
+    });
+    var loads = cap ? Math.ceil(tot / cap) : 1;
+    var cut = sp2LoadCut(u.k, cap, loads, tot);
+    var rowsOf = function (list) {
+      return list.map(function (o) {
+        var one = (o.id === cutId ? cut : '') + rowsFor([o], at, false);
+        at += 1;
+        return one;
+      }).join('');
+    };
+
+    // The run reads in two parts: what is already in the tanks, and what is
+    // planned onto the rig but not loaded. What is on the truck is settled, so
+    // it is folded away behind its own count until it is asked for.
+    var on = sp2OnTruck(u.k);
+    var loaded = u.list.filter(function (o) { return on[o.id]; });
+    var waiting = u.list.filter(function (o) { return !on[o.id]; });
+    var open = !!sp2SubOpen[u.k];
+    var gal = function (l) { return l.reduce(function (n, o) { return n + sp2Gal(o); }, 0); };
+    var body = '';
+    if (loaded.length)
+      body += '<div class="sp2-sub">' +
+          '<button class="sp2-sub-h" aria-expanded="' + (open ? 'true' : 'false') + '" ' +
+            'onclick="sp2SubToggle(event,\'' + u.k + '\')">' +
+            '<span class="sp2-sub-t">Orders on the truck</span>' +
+            '<span class="sp2-sub-n">' + loaded.length + ' \u00b7 ' +
+              gal(loaded).toLocaleString() + ' gal</span>' +
+            '<span class="sp2-sub-cta">' + (open ? 'Hide orders' : 'Show orders') +
+              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" ' +
+              'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" ' +
+              'stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>' +
+          '</button>' +
+          (open ? '<div class="sp2-sub-b">' + rowsOf(loaded) + '</div>' : '') +
+        '</div>';
+    if (waiting.length)
+      body += '<div class="sp2-sub">' +
+          (loaded.length
+            ? '<div class="sp2-sub-h flat"><span class="sp2-sub-t">Not added to the truck</span>' +
+              '<span class="sp2-sub-n">' + waiting.length + ' \u00b7 ' +
+                gal(waiting).toLocaleString() + ' gal</span></div>'
+            : '') +
+          '<div class="sp2-sub-b">' + rowsOf(waiting) + '</div>' +
+        '</div>';
+    // the rows the fold hides still count toward the numbering below it
+    if (loaded.length && !open) at += loaded.length;
+
+    return '<div class="sp2-dg' + (u.k === sp2Driver ? ' on' : '') + '" data-k="' + u.k + '">' +
+        sp2DgHead(u.k, u.list) +
+        '<div class="sp2-dg-body"><div class="sp2-dg-rail"></div>' + body + '</div>' +
+      '</div>';
+  };
+  var body = units.map(grp).join('');
+  if (loose.length) {
+    var lrows = rowsFor(loose, at, !ranked);
+    at += loose.length;
+    body += '<div class="sp2-dg none" id="sp2Unplanned">' + sp2DgHead(null, loose) +
+        '<div class="sp2-dg-body"><div class="sp2-dg-rail"></div>' + lrows + '</div>' +
+      '</div>';
+  }
+  // Asked for: the orders nobody has taken, brought in against the rig being
+  // planned however the column is filtered \u2014 read fullest-fit first, then by
+  // how far each is from a stop the run already makes.
+  if (sp2ShowPool && SP2_DRIVERS[sp2Driver]) {
+    var have = {};
+    orders.forEach(function (o) { have[o.id] = true; });
+    var pool = sp2PoolFor(sp2Driver).filter(function (o) { return !have[o.id]; });
+    if (pool.length) {
+      var d2 = SP2_DRIVERS[sp2Driver];
+      body += '<div class="sp2-dg none" id="sp2Pool">' +
+          '<div class="sp2-dg-hd none"><span class="sp2-dg-n">Unplanned \u00b7 could go on ' +
+            d2.truck + '</span>' +
+            '<span class="sp2-dg-m">' + pool.length + ' order' +
+              (pool.length === 1 ? '' : 's') + ' \u00b7 ' +
+              pool.reduce(function (n, o) { return n + sp2Gal(o); }, 0).toLocaleString() +
+              ' gal</span></div>' +
+          '<div class="sp2-dg-body"><div class="sp2-dg-rail"></div>' +
+            rowsFor(pool, at, false) + '</div>' +
+        '</div>';
+    }
+  }
+  return '<div class="sp2-vt sp2-vt-grp' + (ranked ? ' ranked' : '') + '">' + body + '</div>';
 }
 
 // Why nothing on this list can go on the chosen rig is a property of the RIG,
 // not of any one order \u2014 the same sentence on every card. So it is said once,
 // over the list, and only while it is true of every order there.
+// \u2500\u2500 What the planned day looks like, in one line \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+// Reading twenty lanes to find the rigs that are barely loaded is a search,
+// not a reading. Planned opens on the shape of the day instead: how many
+// orders are planned, across how many drivers, and how the rigs divide by how
+// full they are. Each band is also the way in \u2014 press it and both columns
+// hold just those rigs.
+var SP2_BANDS = [
+  { k:'low',  t:'Low',      hint:'50% or less' },
+  { k:'mid',  t:'Moderate', hint:'50\u201390%' },
+  { k:'high', t:'Great',    hint:'90% and up' }
+];
+var sp2Band = null;
+function sp2BandOf(k) {
+  var pct = sp2RigFill(k).pct;
+  return pct <= 50 ? 'low' : pct < 90 ? 'mid' : 'high';
+}
+function sp2PlannedRigs() {
+  return Object.keys(SP2_DRIVERS).filter(function (k) {
+    return SP2_ORDERS.some(function (o) { return o.driver === k; });
+  });
+}
+function sp2BandPick(b) {
+  sp2Band = sp2Band === b ? null : b;
+  sp2Render();
+}
+
 function sp2BnDraw() {
   var el = document.getElementById('sp2Bn');
   if (!el) return;
+  // Planned states the day it is showing, and offers its three bands
+  if (sp2ViewOn === 'vPlanned') {
+    var rigs = sp2PlannedRigs();
+    var n = SP2_ORDERS.filter(function (o) { return o.driver; }).length;
+    var by = { low:[], mid:[], high:[] };
+    rigs.forEach(function (k) { by[sp2BandOf(k)].push(k); });
+    el.hidden = false;
+    el.className = 'sp2-bn sum';
+    el.innerHTML =
+      '<span class="sp2-bn-t"><b>' + n + '</b> order' + (n === 1 ? '' : 's') +
+        ' planned across <b>' + rigs.length + '</b> driver' +
+        (rigs.length === 1 ? '' : 's') + '</span>' +
+      '<span class="sp2-bn-bands">' +
+        SP2_BANDS.map(function (b) {
+          return '<button class="sp2-band ' + b.k + (sp2Band === b.k ? ' on' : '') + '" ' +
+            (by[b.k].length ? '' : 'disabled ') +
+            'onclick="sp2BandPick(\'' + b.k + '\')" ' +
+            'title="Trucks ' + b.hint + ' full \u2014 press to work on just these">' +
+            '<i></i><b>' + by[b.k].length + '</b> ' + b.t + '</button>';
+        }).join('') +
+        (sp2Band ? '<button class="sp2-link sp2-band-x" onclick="sp2BandPick(sp2Band)">' +
+          'Show them all</button>' : '') +
+      '</span>';
+    return;
+  }
+  el.className = 'sp2-bn';
   var d = SP2_DRIVERS[sp2Driver];
   var open = sp2Visible().filter(function (o) { return !sp2Planned(o); });
   var stuck = d && open.length && open.every(function (o) {
@@ -8155,8 +8648,8 @@ function sp2SortBar() {
   var fit = document.querySelector('[data-o="fit"]');
   if (fit) {
     fit.disabled = !rig;
-    fit.title = rig ? 'Best fit for ' + rig.truck + ' first'
-                    : 'Choose a rig first — fit is measured against one';
+    fit.title = rig ? 'Best match for ' + rig.truck + ' first'
+                    : 'Choose a rig first — the match is measured against one';
     document.getElementById('sp2SortFitVs').textContent = rig ? rig.truck : '';
   }
   if (!rig && sp2Sort === 'fit') sp2SetSort('time');
@@ -8169,7 +8662,7 @@ function sp2SortLbl() {
   if (!b) return;
   b.classList.toggle('on', sp2Sort !== 'time');
   document.getElementById('sp2SortN').textContent =
-    sp2Sort === 'fit' ? 'Utilization' : sp2Sort === 'driver' ? 'Driver' : '';
+    sp2Sort === 'fit' ? 'Best match' : sp2Sort === 'driver' ? 'Driver' : '';
 }
 function sp2SetSort(o) {
   sp2Sort = o;
@@ -8874,6 +9367,29 @@ function sp2ShelfDraw() {
   sp2ShelfFor('orders',  document.getElementById('sp2ShelfO'));
   sp2ShelfFor('drivers', document.getElementById('sp2ShelfD'));
 }
+// A status chip is a way into the list: the unplanned run sits at the foot of
+// it and the planned runs at the head, so the chip takes you to its own.
+function sp2JumpStatus(v) {
+  var sc = document.getElementById('sp2TlWrap');
+  if (!sc) return;
+  var want = v === 'Unplanned' ? document.getElementById('sp2Unplanned') : null;
+  if (!want) {
+    var rows = [].slice.call(sc.querySelectorAll('.sp2-vrow'));
+    for (var i = 0; i < rows.length && !want; i++) {
+      var c = rows[i].querySelector('.sp2-card[data-id]');
+      var o = c && SP2_ORDERS.filter(function (x) { return x.id === c.dataset.id; })[0];
+      if (!o) continue;
+      var is = v === 'Planned' ? sp2Planned(o)
+             : v === 'Outside' ? sp2Outside(o) : !sp2Planned(o);
+      if (is) want = rows[i].closest('.sp2-dg') || rows[i];
+    }
+  }
+  if (!want) return;
+  var to = sc.scrollTop + (want.getBoundingClientRect().top -
+                           sc.getBoundingClientRect().top) - 4;
+  sc.scrollTo({ top: Math.max(0, to), behavior: 'smooth' });
+}
+
 function sp2ShelfFor(col, el) {
   if (!el) return;
   // A preset showing unchanged already says what is on, on its own tab. The
@@ -8890,6 +9406,21 @@ function sp2ShelfFor(col, el) {
   sp2ColFacets(col).forEach(function (f) {
     var v = sp2Facet[f.k] || [];
     if (!v.length) return;
+    // Status reads as one chip per state, never as a count with the states a
+    // hover away: with planned and unplanned both on, the list holds both and
+    // the chip is how you get to either. A count chip can be removed but not
+    // followed. (Pavan, 2026-12-02)
+    if (f.k === 'ostatus') {
+      v.forEach(function (x) {
+        chips.push('<span class="sp2-chipf">' +
+          '<button class="sp2-chipf-go" onclick="sp2JumpStatus(\'' + x + '\')" ' +
+            'title="Go to the ' + x.toLowerCase() + ' orders">' +
+            '<span class="sp2-chipf-l">' + f.label + ':</span> ' + x + '</button>' +
+          '<button class="sp2-chipf-x" aria-label="Remove ' + x + '" ' +
+          'onclick="sp2ChipOff(\'' + f.k + '\',\'' + x + '\')">' + X + '</button></span>');
+      });
+      return;
+    }
     if (v.length === 1) {
       var read = f.kind === 'range'
         ? (function (r) { return r.lo.toLocaleString() + '\u2013' + r.hi.toLocaleString() +
@@ -9047,6 +9578,8 @@ function sp2VrAll() {
 function sp2VrPick(id) {
   var v = sp2Views.filter(function (x) { return x.id === id; })[0];
   if (!v) return;
+  // the fill bands belong to Planned; leaving it puts the day back whole
+  if (id !== 'vPlanned') sp2Band = null;
   if (sp2ViewOn === id) {                // the one you are on: back to saved
     delete sp2Park[id];
     sp2ViewApply(v.state);
@@ -9215,27 +9748,38 @@ function sp2DriverKeys() {
     sp2AvailOrder.forEach(function (k, n) { at[k] = n; });
     keys.sort(function (a, b) {
       var pa = at[a], pb = at[b];
-      if (pa === undefined && pb === undefined) return sp2RigFill(a).pct - sp2RigFill(b).pct;
+      if (pa === undefined && pb === undefined) return sp2RoomRank(b).free - sp2RoomRank(a).free;
       if (pa === undefined) return 1;        // newly freed up: joins the end
       if (pb === undefined) return -1;
       return pa - pb;
     });
   }
-  // The rig being planned leads the column, wherever the sort would have put
-  // it. You scroll back up to find the one you are working on, not to find
-  // whoever happens to sort first.
-  if (sp2Driver && keys.indexOf(sp2Driver) > 0)
-    keys = [sp2Driver].concat(keys.filter(function (x) { return x !== sp2Driver; }));
+  if (sp2Band)
+    keys = keys.filter(function (k) {
+      return SP2_ORDERS.some(function (o) { return o.driver === k; }) &&
+             sp2BandOf(k) === sp2Band;
+    });
+  // The rig being planned stays where the sort put it. Hoisting it to the head
+  // of the column moved the card out from under the press that chose it, and
+  // every later choice moved the list again; it opens where it sits instead,
+  // with every other lane collapsed, and the folded strip is what holds at the
+  // top once you have scrolled past it.
   return keys;
 }
 
-// The ordering Available would give right now, by room.
+// The ordering Available would give right now, by room. Room to PLAN into,
+// not air in the tanks: a rig with a whole day already planned onto it has
+// nowhere for another order to go, however empty it is standing there.
+function sp2RoomRank(k) {
+  var r = sp2RigRoom(k);
+  return { free: r.over ? -r.over : r.free, cap: r.cap };
+}
 function sp2AvailRank() {
   return Object.keys(SP2_DRIVERS)
     .filter(function (k) { return sp2Avail(SP2_DRIVERS[k]); })
     .sort(function (a, b) {
-      var fa = sp2RigFill(a), fb = sp2RigFill(b);
-      return fa.pct - fb.pct || fb.free - fa.free;
+      var fa = sp2RoomRank(a), fb = sp2RoomRank(b);
+      return fb.free - fa.free || fb.cap - fa.cap;
     });
 }
 function sp2FreezeAvail() { sp2AvailOrder = sp2AvailRank(); }
@@ -9245,10 +9789,10 @@ function sp2MoveLane(e, k) {
   e.stopPropagation();
   if (!sp2AvailOrder) return;
   var rest = sp2AvailOrder.filter(function (x) { return x !== k; });
-  var f = sp2RigFill(k), at = rest.length;
+  var f = sp2RoomRank(k), at = rest.length;
   for (var n = 0; n < rest.length; n++) {
-    var g = sp2RigFill(rest[n]);
-    if (g.pct > f.pct || (g.pct === f.pct && g.free < f.free)) { at = n; break; }
+    var g = sp2RoomRank(rest[n]);
+    if (g.free < f.free || (g.free === f.free && g.cap < f.cap)) { at = n; break; }
   }
   rest.splice(at, 0, k);
   sp2AvailOrder = rest;
@@ -9927,7 +10471,13 @@ function sp2CompTable(k) {
   var loose = sp2Pend && sp2Pend.k === k ? sp2Pend : null;
   return '<div class="sp2-ct' + (loose ? ' loose' : '') + '">' +
       '<div class="sp2-ct-head"><span>Comp</span><span>Product</span><span>Gallons</span>' +
-        '<span title="Tank monitor">TM</span></div>' +
+        '<span title="Tank monitor">TM</span>' +
+        '<button class="sp2-ct-edit" title="Set what is in every compartment" ' +
+          'onclick="sp2CompEdit(event,\'' + k + '\')">' +
+          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+          'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>' +
+        '</button></div>' +
       rows +
     '</div>';
 }
@@ -10052,9 +10602,12 @@ function sp2PickTruck(k, id) {
   document.getElementById('sp2TrlPop').classList.remove('on');
   if (SP2_DRIVERS[k].truck === id) return;
   var holder = Object.keys(SP2_DRIVERS).filter(function (x) { return SP2_DRIVERS[x].truck === id; })[0];
+  sp2HoldOrder();
   if (holder) sp2TradeRigs(k, holder, false);
   else SP2_DRIVERS[k].truck = id;
   sp2Render();
+  sp2FreeOrder();
+  if (k === sp2Driver) sp2RankForRig();
   sp2Toast(SP2_DRIVERS[k].name + ' is on ' + id + (holder ? ' — ' + SP2_DRIVERS[holder].name + ' takes ' + SP2_DRIVERS[holder].truck : ''));
 }
 
@@ -10073,9 +10626,12 @@ function sp2DriverPop(btn, k) {
 }
 function sp2PickDriverFor(k, other) {
   document.getElementById('sp2TrlPop').classList.remove('on');
+  sp2HoldOrder();
   sp2TradeRigs(k, other, true);
   sp2Driver = other;
   sp2Render();
+  sp2FreeOrder();
+  sp2RankForRig();
   sp2Toast(SP2_DRIVERS[other].name + ' takes it over from ' + SP2_DRIVERS[k].name);
 }
 
@@ -11161,6 +11717,104 @@ function sp2LnCap(k, pct, q, cap) {
 // rig fill, and can take it straight back off from the same card. The list
 // only ever grows while the sheet is open, so nothing moves under the hand.
 var sp2RecFor = null, sp2RecSeen = [], sp2RecMatch = {};
+// ── the compartments, set by hand ──────────────────────────────────────
+// The table edits one compartment against another: fuel taken out waits to be
+// placed. This sheet is the other question \u2014 what IS on the truck \u2014 so a
+// compartment can be set to any product and any amount it holds, and the run
+// is measured against the answer. Orders the tanks no longer cover say so, on
+// their own cards and at the foot of this sheet.
+var sp2CompFor = null;
+function sp2CompProds() {
+  return Object.keys(SP2_PROD_COLORS).filter(function (p) { return !SP2_BLENDS[p]; });
+}
+function sp2CompEdit(e, k) {
+  if (e) e.stopPropagation();
+  sp2CompFor = k;
+  sp2CompDraw();
+}
+function sp2CompSet(k, u, i, what, v) {
+  var cell = sp2Cell(k, u, i);
+  if (!cell) return;
+  if (!sp2Undo || sp2Undo.k !== k) sp2Undo = sp2LoadSnap(k);
+  if (what === 'p') {
+    // a different product in the compartment is different fuel: whose gallons
+    // these were no longer holds
+    cell.l.p = v;
+    cell.l.by = [];
+    if (!v) cell.l.q = 0;
+  } else {
+    var want = Math.max(0, Math.round(parseFloat(String(v).replace(/[^0-9.]/g, '')) || 0));
+    if (want > cell.cap) {
+      want = cell.cap;
+      sp2Toast(sp2CompName(u, i) + ' holds ' + cell.cap.toLocaleString() + ' gal \u2014 that is its capacity');
+    }
+    cell.l.q = want;
+    if (!want) { cell.l.by = []; }
+    else if (!cell.l.p) cell.l.p = sp2CompProds()[0];
+    else sp2ByTrim(cell.l);
+  }
+  sp2Render();
+  sp2CompDraw();
+}
+function sp2CompDraw() {
+  var k = sp2CompFor;
+  if (!k || !SP2_DRIVERS[k]) return;
+  var d = SP2_DRIVERS[k], cells = sp2Cells(k);
+  var rows = cells.map(function (c) {
+    var col = SP2_PROD_COLORS[c.l.p] || 'var(--fp-outline-2)';
+    var pct = c.cap ? Math.round(c.l.q / c.cap * 100) : 0;
+    var opts = '<option value=""' + (c.l.p ? '' : ' selected') + '>Empty</option>' +
+      sp2CompProds().map(function (p) {
+        return '<option' + (p === c.l.p ? ' selected' : '') + '>' + p + '</option>';
+      }).join('');
+    return '<div class="sp2-ce-row">' +
+        '<span class="sp2-ce-n">' + sp2CompName(c.u, c.i) + '</span>' +
+        '<span class="sp2-ce-dot"><i style="background:' + col + ';"></i></span>' +
+        '<select class="sp2-ce-p" aria-label="Product in ' + sp2CompName(c.u, c.i) + '" ' +
+          'onchange="sp2CompSet(\'' + k + '\',\'' + c.u + '\',' + c.i + ',\'p\',this.value)">' +
+          opts + '</select>' +
+        '<input class="sp2-ce-q" type="text" inputmode="numeric" value="' +
+          c.l.q.toLocaleString() + '" aria-label="Gallons in ' + sp2CompName(c.u, c.i) + '" ' +
+          'onchange="sp2CompSet(\'' + k + '\',\'' + c.u + '\',' + c.i + ',\'q\',this.value)">' +
+        '<span class="sp2-ce-cap">of ' + c.cap.toLocaleString() + '</span>' +
+        '<span class="sp2-ce-bar"><i style="width:' + pct + '%;background:' +
+          (c.l.q ? col : 'transparent') + ';"></i></span>' +
+      '</div>';
+  }).join('');
+
+  var draw = sp2RunDraw(k).filter(function (x) { return x.short > 0; });
+  var gal = draw.reduce(function (n, x) { return n + x.short; }, 0);
+  var foot = draw.length
+    ? '<div class="sp2-ce-foot short">' +
+        '<div class="sp2-ce-foot-h">' + draw.length + ' order' + (draw.length === 1 ? '' : 's') +
+          ' no longer covered \u00b7 ' + gal.toLocaleString() + ' gal short</div>' +
+        draw.map(function (x) {
+          return '<div class="sp2-ce-foot-r"><span>' + x.o.id + '</span>' +
+            '<span class="sp2-ce-foot-s">' + x.o.ship + '</span>' +
+            '<b>' + x.short.toLocaleString() + ' gal</b></div>';
+        }).join('') +
+      '</div>'
+    : '<div class="sp2-ce-foot">' + (sp2Cells(k).some(function (c) { return c.l.q > 0; })
+        ? 'Every order on ' + d.truck + ' is covered by what is in the tanks.'
+        : 'Nothing is in the tanks yet, so there is nothing for the run to run out of.') +
+      '</div>';
+
+  sp2SheetShow('Compartments \u00b7 ' + d.truck, 'rec',
+    '<div class="sp2-ce-note">Set what is on the truck. The run is measured ' +
+      'against it, in the order the day runs it.</div>' +
+    '<div class="sp2-ce-head"><span>Comp</span><span></span><span>Product</span>' +
+      '<span>Gallons</span><span></span><span>Fill</span></div>' +
+    '<div class="sp2-ce-list">' + rows + '</div>' + foot +
+    '<div class="sp2-rec-apply">' +
+      '<button class="sp2-btn pri" onclick="sp2CompDone()">Done</button>' +
+    '</div>');
+}
+function sp2CompDone() {
+  sp2CompFor = null;
+  sp2HosClose();
+  sp2Render();
+}
+
 function sp2RecOpen(e, k) {
   if (e) e.stopPropagation();
   sp2RecFor = k;
@@ -11257,7 +11911,11 @@ function sp2RecDraw() {
       '</div>' +
     '</div>' +
     (shown.length
-      ? '<div class="sp2-rec-list">' + rows + '</div>' +
+      ? '<div class="sp2-rec-why">Offered in the order that leaves <b>' + d.truck +
+          '</b> fullest. To be offered at all, the whole order has to fit the room ' +
+          'left, pack into the compartments without being split, and be reached ' +
+          'inside the shift.</div>' +
+        '<div class="sp2-rec-list">' + rows + '</div>' +
         (sg.picks.length ? '' :
           '<div class="sp2-rec-none">' +
             (sg.why || 'Nothing else fits on ' + d.truck + ' as it stands.') + '</div>')
@@ -11818,6 +12476,13 @@ function sp2RenderLanes() {
   // sits beside the name — a band repeating all three said nothing new.
   host.innerHTML = sp2FoldHtml() + body;
   sp2FitRig();
+  // Room under the last lane, so even that one can come to the middle of the
+  // column rather than stopping wherever the list runs out.
+  var open = host.querySelector('.sp2-ln.on');
+  host.style.paddingBottom = open
+    ? Math.round(Math.max(0, (host.clientHeight -
+                              open.getBoundingClientRect().height) / 2)) + 'px'
+    : '';
   sp2FoldSync();
 }
 
@@ -11920,12 +12585,146 @@ function sp2LeaveRig(k, go) {
 }
 
 function sp2PickDriver(k) {
+  // Selecting the rig an order is on is not choosing a truck: the column stays
+  // in the order it was in, or the card just pressed would move under the
+  // press. Choosing a rig in the lane column re-ranks; this does not.
   sp2Driver = k;
   sp2Render();          // the cards on the left are measured against this rig
 }
 // Clicking the lane you are already in lets go of it. Nothing is being planned
 // onto anything then, so fit has nothing to measure and the sort says so.
 // Only the lane does this — everywhere else, picking a driver means picking.
+// Opening a rig runs in two beats. First the card grows into its full height
+// and the column lifts it a little way while it does \u2014 enough to show that it
+// is on its way, not enough to pull the list out from under the eye. Then,
+// once it is open, the column carries it the rest of the way to the top of the
+// section, landing it on the same air the first card sits on, since that air
+// is the lane's own padding. Reduced motion gets the end state.
+var SP2_OPEN_MS = 300;        // how long the card takes to grow
+var SP2_OPEN_LIFT = 90;       // how far the column moves while it is growing
+function sp2OpenMotion(k, h0, done) {
+  var host = document.getElementById('sp2V2');
+  var el = host && host.querySelector('.sp2-ln[data-k="' + k + '"]');
+  if (!el) return done && done();
+  // Where it comes to rest: the middle of the column, so the rig being planned
+  // has the room around it that the work needs. The first cards in the list
+  // cannot be scrolled that far down and simply hold at the top.
+  var top = function () {
+    var r = el.getBoundingClientRect();
+    var air = Math.max(0, (host.clientHeight - r.height) / 2);
+    return Math.max(0, host.scrollTop + (r.top - host.getBoundingClientRect().top) - air);
+  };
+  var still = window.sp2NoAnim ||
+      (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (still) { host.scrollTop = top(); return done && done(); }
+
+  var h1 = el.getBoundingClientRect().height;
+  var grows = h0 && h1 > h0 + 1;
+  if (grows) {
+    el.style.overflow = 'hidden';
+    el.style.height = h0 + 'px';
+    el.getBoundingClientRect();                 // let that height take
+    el.style.transition = 'height ' + SP2_OPEN_MS + 'ms cubic-bezier(.2,0,0,1)';
+    el.style.height = h1 + 'px';
+  }
+  // beat one: the short lift, alongside the growth
+  host.scrollTo({ top: Math.min(top(), host.scrollTop + SP2_OPEN_LIFT),
+                  behavior: 'smooth' });
+  if (!grows) {
+    host.scrollTo({ top: top(), behavior: 'smooth' });
+    return sp2AfterScroll(host, function () { done && done(); });
+  }
+  // beat two: open now, and the rest of the way up
+  setTimeout(function () {
+    if (!el.isConnected) return done && done();
+    el.style.transition = ''; el.style.height = ''; el.style.overflow = '';
+    host.scrollTo({ top: top(), behavior: 'smooth' });
+    // beat three is the orders column, once this one has come to rest
+    sp2AfterScroll(host, function () { done && done(); });
+  }, SP2_OPEN_MS + 20);
+}
+
+// Every order card says how well it would fit the rig in hand, so a different
+// rig is a different reading of the whole column: changing the truck re-ranks
+// the orders, best fit first and the ones with nowhere to go last. The sort
+// button says Utilization while it holds, and picking Time puts the day's own
+// order back. A time axis cannot be re-ordered, so the horizontal timeline is
+// left alone.
+function sp2RankForRig() {
+  if (!SP2_DRIVERS[sp2Driver] || sp2View === 'h') return;
+  sp2Shuffle(function () {
+    if (sp2Sort === 'fit') return sp2RenderTimeline();  // already ranked: re-score
+    sp2SetSort('fit');
+  });
+}
+
+// The column does not blink into its new order: every card is measured where
+// it stands, the list is drawn again, and each card is put back where it was
+// and let go \u2014 so they slide past one another into their new places. The
+// scroller is held where it was, or the cards would be measured against a
+// list that has jumped.
+var SP2_SHUFFLE_MS = 420;
+function sp2Shuffle(draw) {
+  var col = document.getElementById('sp2Tl');
+  var still = window.sp2NoAnim ||
+      (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (!col || still) return draw();
+  var sc = col.closest('.sp2-tl-wrap');
+  var keep = sc ? sc.scrollTop : 0;
+  var was = {}, rows = col.querySelectorAll('.sp2-vrow');
+  rows.forEach(function (r) {
+    var c = r.querySelector('.sp2-card[data-id]');
+    if (c) was[c.dataset.id] = r.getBoundingClientRect().top;
+  });
+  draw();
+  if (sc) sc.scrollTop = keep;
+  // only what the eye can follow moves: a card that was off the top and ends
+  // off the bottom has nothing to show for the journey
+  var band = sc ? sc.getBoundingClientRect() : { top:0, bottom:innerHeight };
+  var near = function (y) { return y > band.top - 240 && y < band.bottom + 240; };
+  var moved = [];
+  document.getElementById('sp2Tl').querySelectorAll('.sp2-vrow').forEach(function (r) {
+    var c = r.querySelector('.sp2-card[data-id]');
+    var from = c && was[c.dataset.id];
+    if (from === undefined) return;
+    var to = r.getBoundingClientRect().top;
+    var dy = from - to;
+    if (Math.abs(dy) < 1 || (!near(from) && !near(to))) return;
+    r.classList.add('sp2-shuffling');
+    r.style.transition = 'none';
+    r.style.transform = 'translateY(' + dy + 'px)';
+    moved.push(r);
+  });
+  if (!moved.length) return;
+  moved[0].getBoundingClientRect();                   // let those offsets take
+  requestAnimationFrame(function () {
+    moved.forEach(function (r) {
+      r.style.transition = 'transform ' + SP2_SHUFFLE_MS + 'ms cubic-bezier(.2,0,0,1)';
+      r.style.transform = '';
+    });
+  });
+  setTimeout(function () {
+    moved.forEach(function (r) {
+      if (!r.isConnected) return;
+      r.style.transition = ''; r.style.transform = '';
+      r.classList.remove('sp2-shuffling');
+    });
+  }, SP2_SHUFFLE_MS + 80);
+}
+
+// A smooth scroll says nothing about when it is done, so this watches the
+// column until it has stopped moving.
+function sp2AfterScroll(host, go) {
+  var last = NaN, same = 0, t0 = Date.now();
+  var tick = function () {
+    if (Math.abs(host.scrollTop - last) < 0.5) same++; else same = 0;
+    last = host.scrollTop;
+    if (same >= 3 || Date.now() - t0 > 1600) return go();
+    setTimeout(tick, 50);
+  };
+  setTimeout(tick, 60);
+}
+
 function sp2LaneClick(k) {
   // A click inside the rig you are working on changes nothing: it is a card
   // you work IN, and every press in it \u2014 a compartment, a chip, the drawing \u2014
@@ -11934,8 +12733,27 @@ function sp2LaneClick(k) {
   // going to another one.
   if (sp2Driver === k) return;
   sp2LeaveRig(k, function () {
+    // The card is carried to the top of the column as it opens, in one pass of
+    // motion: it is first put back exactly where the press left it \u2014 collapsing
+    // the rig you were on changes what stands above this one \u2014 and then it
+    // grows and the column glides it up at the same time.
+    var host = document.getElementById('sp2V2');
+    var el = host && host.querySelector('.sp2-ln[data-k="' + k + '"]');
+    var hb = host && host.getBoundingClientRect();
+    var r = el && el.getBoundingClientRect();
+    var seen = r && r.bottom > hb.top && r.top < hb.bottom;
+    var was = seen ? r.top - hb.top : null;
+    var h0 = seen ? r.height : 0;
+    sp2HoldOrder();
     sp2Driver = k;
     sp2Render();
+    var now = host && host.querySelector('.sp2-ln[data-k="' + k + '"]');
+    if (now && was !== null)
+      host.scrollTop += (now.getBoundingClientRect().top -
+                         host.getBoundingClientRect().top) - was;
+    // the orders re-rank themselves only once this card has settled at the
+    // top: two columns moving at once is two things to watch at the same time
+    sp2OpenMotion(k, h0, function () { sp2FreeOrder(); sp2RankForRig(); });
   });
 }
 function sp2ViewDriver() { sp2Toast(SP2_DRIVERS[sp2Driver].name + ' — driver details would open here'); }
@@ -11945,6 +12763,7 @@ function sp2ViewDriver() { sp2Toast(SP2_DRIVERS[sp2Driver].name + ' — driver d
 // ══════════════════════════════════════════════════════════
 function sp2Render(){
   sp2OutsideMap = null;         // the runs changed, so what is outside did too
+  sp2DrawMap = null;            // and so did what the tanks cover
   sp2RecsCache = null;          // and so did what the board recommends
   sp2RenderTimeline(); sp2RenderUnit(); sp2Sub(); sp2SortBar(); sp2DayRender();
 }
@@ -11995,6 +12814,33 @@ function sp2DayTotals() {
   return t;
 }
 
+// What of the day is actually on a truck \u2014 three readings, because they
+// disagree: gallons (the headline), orders (the count), and per product (the
+// honest detail: a product no truck carries reads 0 however good the rest is).
+// (DS Claude 2026 \u00b7 plan-load-rules TF-4.1)
+function sp2Coverage() {
+  var galOn = 0, galAll = 0, ordOn = 0, ordAll = 0, by = {}, order = [];
+  SP2_ORDERS.forEach(function (o) {
+    var g = sp2Gal(o), on = sp2Planned(o);
+    galAll += g; ordAll++;
+    if (on) { galOn += g; ordOn++; }
+    sp2Lines(o).forEach(function (ln) {
+      if (!by[ln.p]) { by[ln.p] = { p:ln.p, on:0, all:0 }; order.push(ln.p); }
+      by[ln.p].all += ln.q;
+      if (on) by[ln.p].on += ln.q;
+    });
+  });
+  var prods = order.map(function (p) { return by[p]; })
+    .map(function (x) {
+      x.pct = x.all ? Math.round(x.on / x.all * 100) : 0;
+      return x;
+    })
+    .sort(function (a, b) { return a.pct - b.pct || b.all - a.all; });
+  return { galOn:galOn, galAll:galAll, ordOn:ordOn, ordAll:ordAll, prods:prods,
+           galPct: galAll ? Math.round(galOn / galAll * 100) : 0,
+           ordPct: ordAll ? Math.round(ordOn / ordAll * 100) : 0 };
+}
+
 var sp2DayPanel = false;
 function sp2DayToggle() {
   sp2DayPanel = !sp2DayPanel;
@@ -12008,7 +12854,15 @@ function sp2DayRender() {
     return '<span class="sp2-day-i' + (cls ? ' ' + cls : '') + '"><b>' + v + '</b> ' +
       label + '</span>';
   };
+  // Coverage leads the bar: the one live reading of how much of the day is
+  // actually on a truck. Gallons is the headline, orders the count beside it;
+  // the per-product share is the honest detail and lives in the panel, because
+  // you can be 70% by gallons and 0% on a product no truck carries.
+  var cov = sp2Coverage();
   bar.innerHTML = [
+    read(cov.galPct + '%', 'of the day\u2019s gallons planned',
+         cov.galPct === 100 ? 'good' : ''),
+    read(cov.ordPct + '%', 'of its orders'),
     read(t.done + ' of ' + t.rigs, 'load plans done', t.done === t.rigs && t.rigs ? 'good' : ''),
     read(t.avail, 'trucks available'),
     read(t.planned, 'planned orders pending'),
@@ -12055,6 +12909,15 @@ function sp2DayRender() {
       row('Planned but outside the window', t.outside, t.outside ? 'bad' : ''),
       row('Orders in the day', t.planned + t.unplanned)
     ]) +
+    group('Coverage', [
+      row('Gallons on a truck', cov.galPct + '% \u00b7 ' + n(cov.galOn) + ' of ' +
+          n(cov.galAll) + ' gal', cov.galPct === 100 ? 'good' : ''),
+      row('Orders on a truck', cov.ordPct + '% \u00b7 ' + cov.ordOn + ' of ' + cov.ordAll,
+          cov.ordPct === 100 ? 'good' : '')
+    ].concat(cov.prods.map(function (p) {
+      return row(p.p, p.pct + '% \u00b7 ' + n(p.on) + ' of ' + n(p.all) + ' gal',
+                 p.pct ? (p.pct === 100 ? 'good' : '') : 'bad');
+    }))) +
     group('Gallons', [
       row('Pending a truck', n(t.galUnplanned) + ' gal'),
       row('Planned onto rigs', n(t.galPlanned) + ' gal'),
@@ -12085,6 +12948,15 @@ function sp2Today() { sp2Cursor = new Date(2026, 10, 19); document.getElementByI
 // twenty, 650px below the fold, so the selection — and anything that lane is
 // flagging — opened out of sight. Called once, at startup: after that the
 // scroll is the dispatcher's.
+// The rig the column opens on: the one at the head of it, since the list is
+// sorted by the room each has left. A rig already planned past its tanks is
+// the one lane where nothing can be added, so it is passed over.
+function sp2FirstPlannable() {
+  return sp2DriverKeys().filter(function (k) {
+    var r = sp2RigRoom(k);
+    return r.free > 0 && !r.over;
+  })[0];
+}
 function sp2ShowSelected() {
   var sel = document.querySelector('.sp2-ln.on');
   var host = document.getElementById('sp2V2');
@@ -12108,11 +12980,12 @@ function sp2Toast(msg, warn) {
   // room" and no split was on offer, because none is possible there. Open on a
   // rig with room instead \u2014 the over-committed one is still in the list with
   // its banner and the split on the order that broke it.
-  var room = sp2DriverKeys().filter(function (k) {
-    var r = sp2RigRoom(k);
-    return r.free > 0 && r.plan > 0;
-  });
-  if (room.length) { sp2Driver = room[0]; sp2Render(); }
+  // The column opens on the rig at the head of it — the list is sorted by the
+  // room each has left, so the first lane is the one with most to plan into.
+  // A rig already planned past its tanks is the one lane where nothing can be
+  // added, so if the head of the list is that, the first with room takes it.
+  var first = sp2FirstPlannable();
+  if (first) { sp2Driver = first; sp2Render(); }
   sp2ShowSelected();
 })();
 

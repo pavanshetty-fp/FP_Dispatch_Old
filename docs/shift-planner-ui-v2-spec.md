@@ -3941,3 +3941,465 @@ is one line on every card now.
 94 steps green at 1512x950, clip check clean at rest, on all four tabs and on a
 hitched rig. The step checks the rig sits to the right of the reading and
 reaches the card's edge, and that the would-be line does not wrap.
+
+## Round 112 - the rig opens where it sits
+
+Choosing a rig hoisted its lane to the head of the column. The card you had
+just pressed was no longer under your hand, and the next choice moved the list
+again - the press and the card had stopped agreeing with each other.
+
+The lane stays where the sort put it now. It opens in place, every other lane
+stays collapsed, and the column keeps its order. Where the column is scrolled,
+the card is held at the y it was pressed at: collapsing the rig you were on
+changes what stands above this one, so the scroll gives that height back. At
+the very top of the list there is no scroll to give, and the card rises with
+everything else. A rig chosen from somewhere other than its own lane is
+scrolled to instead, since an off-screen lane has no place to be held at.
+
+What has not changed: leaving a rig with room still asks first - "LT-31 still
+has room ... Move to PB-40?" - and the card opens where it sits once that is
+answered. The folded strip still holds at the top of the column once the open
+card has scrolled past, and the orders of the rig being planned still lead the
+orders column as a block.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean. The step was rewritten: choosing
+a rig from down the list must not reorder the column or move that lane, only
+one lane may be open, and pressing a lane in a scrolled column must leave it
+within 2px of where it was pressed.
+
+## Round 113 - the card is carried to the top as it opens
+
+Round 112 left the card where it was pressed. Choosing a rig now carries it to
+the top of the column instead - by scrolling, not by reordering the list, so
+the column keeps the order the sort gave it.
+
+It runs in two beats rather than as a jump and then another jump.
+
+1. The card is put back exactly where the press left it, since collapsing the
+   rig you were on changes what stands above this one.
+2. It grows from the height it had collapsed to the height it needs, over
+   300ms, and the column lifts it 90px while it does - enough to show it is on
+   its way, not so far that the list is pulled out from under the eye.
+3. Once it is open, the column carries it the rest of the way to the top,
+   landing it on the same air the first card sits on - that air is the lane's
+   own padding, so there is nothing to keep in step.
+
+Near the foot of the list the column runs out of scroll and the card lands as
+close to the top as the list allows. A rig chosen from somewhere other than its own
+lane is scrolled to without the growth, since there was no collapsed card to
+grow from. Reduced motion gets the end state with no animation at all.
+
+### Cost
+
+95 steps green at 1512x950, clip check clean. The suite grew an async step
+form for this one: it presses a lane that is on screen, checks the card is
+given a height transition rather than appearing at full height, waits for the
+motion, then checks no inline styles are left behind, the card sits within 2px
+of the top of the column (or the column is scrolled as far as it goes), and
+the order of the column has not changed. It also checks the first beat is a
+short lift: a card that has a long way to go must not have travelled more than
+140px while it was still opening.
+
+## Round 114 - the orders re-rank themselves for the rig in hand
+
+Every order card says how well it would fit the rig being planned, but the
+column stayed in the day's own order until you went into the sort menu and
+asked for it. Choosing a rig now re-ranks the column itself: best match first,
+then the ones that only go on as a split, then the ones with nowhere to go.
+The sort button says Best match while it holds, and picking Time puts the
+day's order back.
+
+It fires on the three ways the rig in hand changes - pressing a lane, giving a
+driver a different truck, and handing a rig to another driver. It does not
+fire when you press an ORDER: that selects the rig the order is on, and
+re-ranking there would move the card out from under the press. The horizontal
+timeline is left alone, since a time axis cannot be re-ordered.
+
+The ranking itself was wrong for this. It ordered by how much of the room left
+an order would take, so the column read 94%, 13%, 9%, 59% - the number the
+cards show is the match, and the match was not what the column ranked by.
+Within a band it now ranks by the match on the card: 94%, 59%, 24%, 13%, 9%.
+Equal matches fall back to the one that takes more of the room. The sort was
+called "Utilization", which is what it used to do; it is "Best match" now,
+which is what the cards say.
+
+### Cost
+
+95 steps green at 1512x950, clip check clean. The opening-motion step carries
+the check: after the rig changes, the sort reads Best match and no order in
+the column matches better than the one above it, the rig's own orders aside.
+
+## Round 115 - the orders shuffle into their new order, and wait their turn
+
+The column used to blink into its new ranking. Every card is measured where it
+stands, the list is drawn again, each card is put back where it was and let
+go - so they slide past one another into their new places over 420ms. A card
+on the move passes over the ones standing still. Only the cards the eye can
+follow move: one that was off the top and ends off the bottom has nothing to
+show for the journey, so it is simply redrawn. The scroller is held where it
+was, or the cards would be measured against a list that has already jumped.
+
+And the two columns no longer move at once. Pressing a lane now reads as three
+beats: the card grows and lifts, the column carries it to the top, and only
+once it has come to rest do the orders re-rank and shuffle. The rig's motion
+ends on a watch of the column's own scroll position rather than a guessed
+delay, since a smooth scroll says nothing about when it is done.
+
+Measured on a press from the foot of the visible column: growth and lift to
+400ms, carried to the top by 900ms, settled at 1000ms, cards sliding from
+1100ms to 1500ms.
+
+### Cost
+
+95 steps green at 1512x950, clip check clean. The step now also holds the
+order of the beats - nothing may re-rank while the card is still on its way up
+- and that the cards slide rather than blink, leaving no card off its place
+when the shuffle is over.
+
+## Round 116 - the shuffle every time, and the card comes to the middle
+
+Two things were wrong with round 115.
+
+The cards shuffled the first time a rig was chosen and sat still every time
+after. The first choice moved the column from the day's order into the
+ranking; after that the sort was already the ranking, so the render at the
+START of the press drew the column in its new order and the shuffle, 1000ms
+later, had nothing left to move. The column now HOLDS the order it is already
+in while a card opens - every render until the card has landed draws the list
+exactly as it stood - and only then is it let go. Changing a truck and handing
+a rig to another driver hold it the same way, so the cards slide there too.
+
+And the card went to the top, which the last cards in the list could never
+reach. It comes to the MIDDLE of the column now, so the rig being planned has
+room around it on both sides. The first cards cannot be scrolled that far down
+and hold at the top, which is the only place a card may stop short. The column
+carries room under its last lane - half of what the open card leaves of the
+column's height - so even the last rig comes to the middle and stops there.
+
+### Cost
+
+95 steps green at 1512x950, clip check clean. Pressed three lanes in a row:
+11, 7 and 10 cards slid each time, and each card came to rest 0px off the
+middle. The step checks the landing against the middle of the column, that a
+card at the head of the list is at the top instead, and that the column has
+the room under it to centre the last lane.
+
+## Round 117 - the driver block back under the ranking
+
+The chosen rig's own orders lead the orders column as a block - a head card
+with the driver, the rig, the count and the gallons, and the orders
+underneath, the whole run draggable onto another rig in one go. Round 114 took
+it away without meaning to: the block was only drawn while the column was in
+the day's own order, and ranking by match is not that order, so from the first
+rig you chose the block never came back.
+
+The block no longer asks what the column is sorted by. Ranking the rest of the
+list against the rig does not stop that rig's own run being one thing, and the
+block keeps the rail, the head card and the group drag it always had. The
+ranked column carries the rank numbers through it as before.
+
+Where it shows: Planned and All, and any preset whose list holds the rig's own
+orders. Available orders and drivers shows what is still to be assigned, so
+there is nothing planned in it to group - that is the preset, not the block.
+
+### Cost
+
+95 steps green at 1512x950, clip check clean. The planned-order step now
+switches the column to the match ranking and checks the block is still there,
+still holds exactly the same orders, is still headed by the driver, can still
+be dragged as one, and still says the driver once rather than on every card.
+
+## Round 118 - every driver a group, and the DS's selected card
+
+### The column reads as runs
+
+Ranked by match, the orders column is no longer a flat list with one block at
+the top. Every driver with orders in the list stands as a group: a head card
+with their face, name, rig, count and gallons, their orders underneath on one
+rail, and none of those orders repeating the driver the head card already
+says. The head card drags the whole run onto a rig in one go, as it always
+did. Orders nobody has taken stand on their own between the groups, and two
+that end up next to each other read as one stretch of list rather than a box
+each.
+
+The groups are ordered by the best match in each - the rig being planned
+leading, whatever its own match, because it is the one being worked on. On
+PB-10 with 6,000 gal free the column read 57, 47, 46, 36, 33, 21, 19, 18.
+
+Time is unchanged: the day in its own order, with the chosen rig's run blocked
+at the top.
+
+### The selected card
+
+The planner dressed every selected card in the brand wash - `--fp-selected`
+with its orange rim. The token table does call that "you chose this", but the
+DS's own board card answers the narrower question: a card you have OPEN is
+`bg-fp-table-header` with a `border-fp-outline-2` rim (BrokerBoard, the card's
+`on` state), and the brand wash belongs to a ticked row or a chosen preset.
+
+So the chosen rig's lane card, the selected order card and the chosen rig's
+group head all wear the DS's selected card now: the neutral grey, the rim that
+beats a card's own rim, and the lift the planner's card already had. Logged as
+M-061, with M-060 for the grouping the sort change took away.
+
+### Cost
+
+95 steps green at 1512x950, clip check clean on the board and on the grouped
+column. The planned-order step now checks there is one group per driver in the
+list, that no grouped card names its own driver, and that no group matches
+better than the one above it. The selected-card step checks the fill and the
+rim against the tokens by name, and that neither is the brand wash.
+
+## Round 119 - runs all the way down, and a chip you can follow
+
+**Every driver, every sort.** The grouping is no longer a thing the match
+ranking does: the vertical list IS runs now. Every driver with orders in it
+stands under a head card - face, name, rig, count, gallons - with their orders
+on one rail under it and none of them repeating the driver the head already
+says. The head card stays at the top of the column while its own orders scroll
+past and the next driver's head takes over from it. Ranked by match the runs
+are ordered by the best match in each; in the day's own order, by the first
+stop in each. The rig being planned leads either way. The per-card driver line
+is the timeline's, which has no runs to carry it.
+
+**The orders nobody has taken are the last run.** With planned and unplanned
+both in the list they no longer sit between the drivers: they are one run at
+the foot, headed "Not planned yet" with its own count and gallons.
+
+**A status chip is one state, and a way in.** Status used to collapse into one
+chip with a count and the states a hover away - you could remove it but not
+follow it. Planned and Unplanned are two chips now, and pressing one takes the
+column to its own orders: the unplanned run at the foot, the first planned run
+at the head. It is a smooth ride and it lands within a few px of the run.
+
+**The column opens on the rig at its head**, since the list is sorted by the
+room each has left - passing over a rig already planned past its tanks, which
+is the one lane where nothing can be added.
+
+**The chosen rig's cards are white again.** A card you are working IN is not a
+card at rest, so the DS grey came off them; the rim that beats a card's own
+rim and a stronger lift carry the selection. The orders column's selected card
+and the chosen run's head card keep the grey.
+
+### Cost
+
+96 steps green at 1512x950, clip check clean on the board and on the grouped
+column scrolled. A new step holds the chips: two states are two chips, no
+count chip with a hover card, the unplanned run exists and is out of view, the
+chip reads as a way in, and following it lands on the run. The opening rule is
+a function now (`sp2FirstPlannable`) so the step can check the rule rather
+than whatever the run before it left selected.
+
+## Round 120 - where the first load runs out
+
+A run can ask for more than the rig carries in one go. The run now says where:
+a rule across the cards, above the first order that tips the load over, reading
+"Past the first load · BT-4 holds 2,800 gal · 2 loads for 4,300 gal". Everything
+under the line needs the truck to go back and refill before it gets there. It
+is drawn in the info colour, not the failure one - the run is plannable, it
+just takes two loads. A run that fits in one load says nothing.
+
+A run also reads in the order the day runs it now, whatever the column is
+sorted by: the load boundary is about sequence, so sorting a driver's own
+orders by match would have put the line in the wrong place.
+
+This is the "load-boundary line" from the route/truck optimisation work
+(DS Claude 2026 · docs/plan-load-rules.md R9.1), which pairs it with "N loads
+required" and a per-compartment "product will run out before this stop" flag.
+The first two are here; the per-compartment running balance is not.
+
+### Cost
+
+97 steps green at 1512x950, clip check clean on the line. The new step walks
+every run in Planned: a run that fits one load carries no line; a run that
+does not carries exactly one, directly above the order that breaks it, naming
+the rig, what it holds and how many loads it takes - and every run reads in
+time order.
+
+## Round 121 - the add-ons, and the compartments set by hand
+
+### Set what is on the truck
+
+The compartments unit has an edit button in its own head. It opens a sheet
+listing every compartment of the rig - truck and trailer - each with its
+product, its gallons, what it holds and how full it is. Both are editable: a
+compartment can be given any product in the catalogue and any amount up to its
+capacity.
+
+This is the other question from the one the table answers. The table moves fuel
+between compartments and conserves it - what comes out waits to be placed. The
+sheet says what IS on the truck, so it sets rather than moves, and the run is
+measured against the answer. The foot of the sheet names every order the tanks
+no longer cover and by how much; the same shortfall appears on those orders'
+own cards in the run.
+
+### Per-compartment running balance
+
+The run is walked in the order the day runs it, each order drawing its products
+out of the compartments holding them. An order that cannot be covered by the
+time the truck gets there reads "N gal short by this stop", with the
+compartments that are empty by then in its title. A product the tanks never
+held is NOT short - that load simply has not been built yet - so only a product
+the rig is carrying can run dry on the way.
+
+### Coverage
+
+The day bar leads with coverage: `18% of the day's gallons planned · 45% of its
+orders`. The honest detail is in the day panel: per-product coverage, worst
+first, so a product no truck carries reads 0% however good the rest looks.
+
+### Why these offers, in this order
+
+The recommendations sheet says it once over the list rather than on every card:
+offered in the order that leaves the rig fullest, and to be offered at all the
+whole order has to fit the room left, pack into the compartments without being
+split, and be reached inside the shift.
+
+### Already there
+
+Two of the add-ons were already built. The route marks a stop whose projected
+arrival is past its window ("29m late"), and it marks a stop the truck reaches
+before the window opens ("Waits 24m") - the per-stop window check and the idle
+wait. "A compartment too small" has no meaning in this model, where a product
+spreads across compartments.
+
+### Cost
+
+98 steps green at 1512x950, clip check clean on the board, the sheet and the
+day panel. The new step opens the editor from the unit's own head, checks a row
+per compartment with both controls, that nothing reads short before anything is
+set, that emptying a compartment makes the run answer in the sheet AND on the
+order's card, and that a compartment never takes more than it holds.
+
+## Round 122 - a run in two parts, and the pool brought in against a rig
+
+### On the truck, and not
+
+A run holds two different things, and they were drawn as one list. The orders
+whose gallons are actually IN the compartments are settled work; the rest are
+planned onto the rig and not loaded. The run reads in those two parts now:
+
+- **Orders on the truck** - folded away behind its own count and gallons, with
+  a "Show orders" CTA. Settled work does not need to be read every time.
+- **Not added to the truck** - open, because that is what is left to do.
+
+A compartment holding nothing credits nothing, whatever it was last promised
+to: an empty rig has every order in the second part, which is what an unloaded
+plan actually looks like.
+
+### Show unplanned orders
+
+A CTA beside the Orders headline brings the orders nobody has taken into the
+column, however it is filtered, read against the rig being planned. They land
+as a run of their own at the foot - "Unplanned · could go on LT-16" - ordered
+
+1. what drops into the room left **without being split**, then
+2. what only goes on as a split, then
+3. nearest to a stop the run already makes.
+
+and each card says how far off the way it is: "3.4 mi from Dean Ltd — Oakland
+Depot". Splitting stays on offer on every card, as it was. Measured on LT-16
+with 3,100 gal free: WHOLE 3.4mi · WHOLE 3.4mi · WHOLE 5.5mi · WHOLE 5.5mi ·
+WHOLE 8.9mi · WHOLE 11.5mi · split 1.5mi · split 1.5mi.
+
+### Cost
+
+100 steps green at 1512x950, clip check clean folded, open and with the pool
+in. Two new steps: one checks the fold holds exactly the orders in the tanks,
+says how many, and draws none of them until it is opened; the other checks the
+pool is absent until asked for, names the rig it is read against, holds no
+planned order, never puts a splitting order above a whole one or a further one
+above a nearer, and says the distance with the stop it is measured from. Three
+older steps now open the fold before reading cards, the way a reader does.
+
+## Round 123 - a day caught mid-load
+
+Every rig left the yard with its whole run already in its tanks, so Planned
+could only ever read one way: every order on the truck, every time. A real day
+is caught mid-flight, and the column now opens on all three readings.
+
+- **Nothing loaded** - TW-7, HV-28, HV-43. A run planned onto the rig with the
+  tanks still empty. No fold and no sub-heading: there is nothing to contrast
+  it with, so the cards simply stand.
+- **Part loaded** - LT-16 2/4, LT-31 2/4, TW-52 2/4. The first drops are in and
+  the rest waits on the rack, so the run reads in both parts at once.
+- **Loaded** - BT-4, BT-19, PB-40, PB-55. The whole run in the tanks, folded
+  away behind its count.
+
+54 orders are still unplanned, so "Show unplanned orders" has a pool to offer.
+The rig that is over capacity is left loaded: its banner is the point of it.
+
+### Available means room to plan into
+
+Emptying those tanks showed up an older reading. Available sorted the lanes by
+what was IN the tanks, so a rig with a whole day planned onto it and nothing
+loaded sat at the head of the list as if it were free. It ranks by the room
+there is to PLAN into now (`sp2RoomRank`), which is what the tab means and
+what the yard rigs win on. The same measure moves a lane when its grip is
+pressed.
+
+### Cost
+
+101 steps green at 1512x950, clip check clean on Planned. A new step holds the
+day's variety: at least one rig in each of the three states, and at least 20
+orders still unplanned. Four older steps were corrected rather than worked
+around - two that assumed every rig was loaded to the same point, and two that
+read Available as fill rather than as room.
+
+## Round 124 - planned is loaded, and Planned says what the day looks like
+
+### Undone
+
+Round 123's mid-load day is gone. A planned order is on the truck again: every
+rig carries its whole run in its tanks, and what is wrong with a run - past the
+tanks, short by a stop - is said on the orders themselves. The two-part split
+stays in the code and still draws when a run is genuinely in two parts; with
+every run loaded it reads as one fold per rig.
+
+### The banner
+
+Planned opens on the shape of the day rather than on twenty lanes to read:
+
+`45 orders planned across 10 drivers` · `4 Low` · `4 Moderate` · `2 Great`
+
+Bands are the rig's own fill, the same number its lane shows: **Low** 50% or
+less, **Moderate** 50-90%, **Great** 90% and up. Each one is the way in -
+press it and both columns hold just those rigs, press it again (or "Show them
+all") and the day comes back. A band with nothing in it is held back rather
+than offered. The band belongs to Planned: leaving the view puts the day back
+whole.
+
+### A day with rigs worth another order
+
+Every rig was planned to 74% or better, so Low was always empty and the band
+had nothing to find. A few runs are cut small now - 38% and 46% - which is
+what a dispatcher is looking for when they ask which trucks are light.
+
+That, in turn, is why Available ranks by room to plan into: a half-empty
+15,500 gal transport has more room than an empty 2,800 gal bobtail, and the
+yard-rig step now checks that rule rather than assuming the yard leads.
+
+### Cost
+
+101 steps green at 1512x950, clip check clean on Planned and inside a band. A
+new step reads the banner against the model - the counts, the three bands, the
+thresholds themselves - then presses a band and checks both columns hold only
+those rigs, that pressing it again lets go, and that it does not follow the
+reader out of Planned.
+
+## Round 125 - the band on the run's own head card
+
+The Planned banner says how the fleet divides; each run now says where IT
+stands, in the same three words and the same three colours: a pill on the head
+card beside the count - Low, Moderate, Great - with the fill and the threshold
+in its title. The reader no longer goes back up to the banner to place a run.
+
+The orders nobody has taken carry no band: that run is not a rig.
+
+### Cost
+
+101 steps green at 1512x950, clip check clean on Planned. The banner step now
+also walks every run and checks its pill reads the band the model gives, is
+coloured for it, and that the unplanned run has none.

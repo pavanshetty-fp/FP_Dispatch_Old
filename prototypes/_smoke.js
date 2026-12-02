@@ -8,6 +8,12 @@
     try { fn(); out.steps.push('ok   ' + name); }
     catch (e) { out.steps.push('FAIL ' + name + ': ' + e.message); }
   };
+  // the same, for a step that has to let a scroll or a transition finish
+  const astep = async (name, fn) => {
+    try { await fn(); out.steps.push('ok   ' + name); }
+    catch (e) { out.steps.push('FAIL ' + name + ': ' + e.message); }
+  };
+  const settle = (ms) => new Promise(r => setTimeout(r, ms || 700));
   const fire = (el, ev) => el.dispatchEvent(new Event(ev, { bubbles: true }));
   // V2 asks before it clears a rig; V1 does not. Tests want the act itself.
   const unloadRig = k => (window.sp2ClearGo || window.sp2UnloadGo || window.sp2Unload)(k);
@@ -15,6 +21,12 @@
   // head rows. A step that reads what is INSIDE another lane opens them first,
   // the way the column's own tool does.
   const openLanes = () => { if (typeof sp2LanesOpen !== 'undefined' && !sp2LanesOpen) sp2LanesAll(); };
+  // A run folds away the orders already in the tanks. A step that reads those
+  // cards opens the fold first, the way a reader does.
+  const openTruck = () => {
+    let b;
+    while ((b = document.querySelector('.sp2-sub-h[aria-expanded="false"]'))) b.click();
+  };
   const shutLanes = () => { if (typeof sp2LanesOpen !== 'undefined' && sp2LanesOpen) sp2LanesAll(); };
 
   if (out.page.startsWith('create-order')) {
@@ -373,15 +385,16 @@
         sp2Facet = keepF;
         sp2SetSort(keepS);
       }
-      // back in time order the day is one list again, but for the rig being
-      // worked on, whose orders lead it as a block of their own
+      // back in time order the column is still runs - every driver a block,
+      // the rig being worked on leading - because that is what the vertical
+      // list is now, whatever it is sorted by
       const heads = [...document.querySelectorAll('.sp2-dg-hd')];
-      if (heads.length > 1) throw new Error('blocks outlived the driver sort');
-      if (heads.length && SP2_DRIVERS[sp2Driver] &&
+      const his2 = sp2Visible().filter(o => o.driver === sp2Driver).length;
+      if (his2 && heads.length &&
           heads[0].textContent.indexOf(SP2_DRIVERS[sp2Driver].name) < 0)
-        throw new Error('the one block left is not the rig being worked on');
+        throw new Error('the block leading is not the rig being worked on');
       if (!document.querySelector('.sp2-vt-rail,.sp2-dg-rail'))
-        throw new Error('the ungrouped rail did not come back');
+        throw new Error('the rail did not come back');
     });
     step('one box searches the whole filter menu', () => {
       sp2FpClear();
@@ -742,6 +755,12 @@
     });
 
     if (V2) step('V2 puts the offers in a sheet and the breakdown on the reading', () => {
+      // The head reads what is ON the rig, so this wants a rig that has been
+      // planned into and still has room - the column itself opens on the first
+      // rig with room, which may be an empty one.
+      sp2PickDriver([...document.querySelectorAll('.sp2-ln')].map(l => l.dataset.k)
+        .find(x => { const r = sp2RigRoom(x); return r.free > 0 && r.plan > 0; })
+        || sp2Driver);
       const k = sp2Driver;
       const d = SP2_DRIVERS[k];
       const keepLoad = JSON.parse(JSON.stringify(d.load));
@@ -961,6 +980,7 @@
       }
     });
     step('an order follows to its driver', () => {
+      openTruck();
       const card = [...document.querySelectorAll('.sp2-card.planned')][0];
       if (!card) throw new Error('no planned order to click');
       card.click();
@@ -1624,19 +1644,34 @@
       const gap = cells[1].getBoundingClientRect().left - cells[0].getBoundingClientRect().right;
       if (gap > 2) throw new Error('the compartments are still separate boxes (' + Math.round(gap) + 'px apart)');
     });
-    step('the chosen lane lifts instead of tinting', () => {
+    step('the chosen lane wears the DS\u2019s selected card', () => {
       const on = document.querySelector('.sp2-ln.on');
       // V2 made the lane two cards standing on a white column, so the lift
       // belongs to the cards; the lane itself is only the row that holds them
       const lifts = V2 ? [...on.querySelectorAll(':scope > .sp2-ln-drv, :scope > .sp2-ln-day')]
                        : [on];
       if (V2 && lifts.length !== 2) throw new Error('the lane is not two cards');
+      // A card you have chosen is the grey the DS board card wears when it is
+      // open, with the rim that beats a card's own rim - NOT the brand wash,
+      // which belongs to a ticked row or a chosen preset.
+      // In the merged bundle the tokens are declared on the screen's own root,
+      // not on the document's, so they are read from the element being measured.
+      const tok = (n, from) => getComputedStyle(from || document.documentElement)
+        .getPropertyValue(n).trim();
+      const hex = c => '#' + c.match(/\d+/g).slice(0, 3)
+        .map(n => (+n).toString(16).padStart(2, '0')).join('');
       lifts.forEach(el => {
         const cs = getComputedStyle(el);
         if (cs.boxShadow === 'none') throw new Error('no shadow on the chosen lane');
-        const bg = cs.backgroundColor.match(/\d+/g).map(Number);
-        if (Math.min(bg[0], bg[1], bg[2]) < 250)
-          throw new Error('the chosen lane is still tinted: ' + cs.backgroundColor);
+        // the card you are working IN stays white - a grey card is a card at
+        // rest - so what marks it is the rim and the lift, not a fill
+        if (hex(cs.backgroundColor) !== tok('--fp-surface-1b', el).toLowerCase())
+          throw new Error('the chosen lane is ' + cs.backgroundColor + ', not white');
+        if (hex(cs.borderTopColor) !== tok('--fp-outline-2', el).toLowerCase())
+          throw new Error('the chosen lane\u2019s rim is ' + cs.borderTopColor +
+                          ', not the rim that beats a card\u2019s own');
+        if (hex(cs.backgroundColor) === tok('--fp-selected', el).toLowerCase())
+          throw new Error('the chosen lane wears the brand wash');
       });
       if (V2) {
         // and the column they stand on is white, not a band
@@ -2060,12 +2095,17 @@
           throw new Error(SP2_DRIVERS[k].name + ' has fuel in a trailer but has not started');
         if (!sp2Avail(SP2_DRIVERS[k])) throw new Error(SP2_DRIVERS[k].name + ' is empty but does not count as available');
       });
-      // and they are what Available offers first
+      // and Available offers them: a yard rig has its whole tank to plan into,
+      // so nothing with LESS room may be listed above one
       sp2SetDrvFilter('available');
-      const lead = laneOrder().slice(0, 6);
-      lead.forEach(k => {
-        if (yard.indexOf(k) < 0)
-          throw new Error(SP2_DRIVERS[k].name + ' is above a yard rig in Available');
+      const order = laneOrder();
+      yard.forEach(k => {
+        if (order.indexOf(k) < 0)
+          throw new Error(SP2_DRIVERS[k].name + ' has not started and is not in Available');
+        const above = order.slice(0, order.indexOf(k));
+        const under = above.find(x => sp2RoomRank(x).free < sp2RoomRank(k).free - 0.01);
+        if (under)
+          throw new Error(SP2_DRIVERS[under].name + ' has less room and is above a yard rig');
       });
       sp2SetDrvFilter('all');
     });
@@ -2130,21 +2170,24 @@
       if (moved[0] === k) throw new Error('asking it to move did nothing');
       // and where it landed is where its space puts it
       const at = moved.indexOf(k);
-      if (at > 0 && sp2RigFill(moved[at - 1]).pct > sp2RigFill(k).pct + 0.01)
+      if (at > 0 && sp2RoomRank(moved[at - 1]).free < sp2RoomRank(k).free - 0.01)
         throw new Error('it landed above a rig with more room');
       unloadRig(k);
       SP2_ORDERS.filter(o => o.driver === k).forEach(o => { o.driver = ''; });
       sp2SetDrvFilter('all');
     });
-    step('Available leads with the emptiest rig', () => {
+    step('Available leads with the rig that has most room to plan into', () => {
       sp2SetDrvFilter('available');
       const lanes = laneOrder();
       if (lanes.length < 3) throw new Error('too few available drivers to order');
-      const fill = lanes.map(k => +sp2RigFill(k).pct.toFixed(2));
-      for (let i = 1; i < fill.length; i++)
-        if (fill[i] < fill[i - 1] - 0.01)
-          throw new Error('a fuller rig is listed above an emptier one: ' + fill.join(' → '));
-      if (fill[0] >= fill[fill.length - 1]) throw new Error('the ordering did nothing');
+      // room to PLAN into, not air in the tanks: a rig with a whole day
+      // already planned onto it has nowhere for another order to go
+      const room = lanes.map(k => sp2RoomRank(k).free);
+      for (let i = 1; i < room.length; i++)
+        if (room[i] > room[i - 1] + 0.01)
+          throw new Error('a rig with more room is listed under one with less: ' +
+                          room.join(' \u2192 '));
+      if (room[0] <= room[room.length - 1]) throw new Error('the ordering did nothing');
       // and the other tabs are left in their own order
       sp2SetDrvFilter('all');
       const byKey = laneOrder();
@@ -2686,6 +2729,7 @@
     if (V2) step('a planned order says whose it is, and the rig\u2019s own come first', () => {
       const wasDrv = sp2Driver, wasView = sp2ViewOn;
       sp2VrPick('vPlanned');
+      openTruck();
       // a preset narrows both columns, so both have to be drawn again
       if (document.querySelectorAll('.sp2-card').length !== sp2Visible().length)
         throw new Error('picking a preset left the orders column showing the list before it');
@@ -2735,9 +2779,14 @@
         throw new Error('a wait label came back inside the block');
       sp2SetQuick('all');
       const other = seq.slice(his)[0];
+      // In the list every driver is a block, so the cards leave the driver to
+      // their head card. The timeline has no blocks, so there the card says it.
+      if (document.querySelector('.sp2-vt .sp2-card .sp2-ord-drv'))
+        throw new Error('a grouped card still names its own driver');
+      sp2SetView('h');
       const card = document.querySelector('.sp2-card[data-id="' + other.id + '"]');
       const row = card.querySelector('.sp2-ord-drv');
-      if (!row) throw new Error('a planned card does not say whose order it is');
+      if (!row) throw new Error('a planned card on the timeline does not say whose order it is');
       const d = SP2_DRIVERS[other.driver];
       if (row.textContent.indexOf(d.name) < 0) throw new Error('it does not name the driver');
       if (row.textContent.indexOf(d.truck) < 0) throw new Error('it does not name the rig');
@@ -2760,8 +2809,360 @@
       sp2VrPick('vAvail');
       if (document.querySelector('.sp2-card .sp2-ord-drv'))
         throw new Error('an unplanned card carries a driver');
+      sp2SetView('v');
+
+      // and the block holds whatever the column is sorted by: ranking the
+      // rest of the list against the rig does not break its own run apart
+      sp2VrPick('vPlanned');
+      sp2PickDriver(k);
+      const idsIn = g => [...g.querySelectorAll('.sp2-card[data-id]')]
+                           .map(c => c.dataset.id).sort().join();
+      const timeIds = idsIn(document.querySelector('.sp2-dg.on'));
+      sp2SetSort('fit');
+      const ranked = document.querySelector('.sp2-dg.on');
+      if (!ranked) throw new Error('the block is gone once the column ranks by match');
+      if (idsIn(ranked) !== timeIds)
+        throw new Error('the block holds different orders once the column ranks by match');
+      if (ranked.querySelector('.sp2-dg-hd').textContent.indexOf(SP2_DRIVERS[k].name) < 0)
+        throw new Error('the ranked block is not headed by the driver');
+      const grab = ranked.querySelector('.sp2-dg-hd[draggable="true"]');
+      if (!grab) throw new Error('the ranked block cannot be dragged as one');
+      if (ranked.querySelector('.sp2-card .sp2-ord-drv'))
+        throw new Error('a card inside the ranked block repeats its head card');
+
+      // EVERY driver is a group here, not only the rig in hand, and the groups
+      // are ordered by the best match in each - the rig being planned leading
+      // whatever its own match.
+      const drivers = {};
+      sp2Visible().forEach(o => { if (o.driver && SP2_DRIVERS[o.driver])
+                                    drivers[o.driver] = 1; });
+      const heads = [...document.querySelectorAll('.sp2-dg:not(.none) .sp2-dg-hd')];
+      if (heads.length !== Object.keys(drivers).length)
+        throw new Error(heads.length + ' groups for ' +
+                        Object.keys(drivers).length + ' drivers in the list');
+      if (document.querySelectorAll('.sp2-dg .sp2-card .sp2-ord-drv').length)
+        throw new Error('a grouped card still names its own driver');
+      // and the orders nobody has taken are the last run, not scattered
+      const runs = [...document.querySelectorAll('.sp2-dg')];
+      const loose = document.getElementById('sp2Unplanned');
+      if (loose && runs[runs.length - 1] !== loose)
+        throw new Error('the unplanned run is not at the foot of the list');
+      const best = [...document.querySelectorAll('.sp2-dg:not(.none)')].map(g =>
+        [...g.querySelectorAll('.sp2-card[data-id]')]
+          .reduce((m, c) => Math.max(m, sp2FitScore(
+            SP2_ORDERS.filter(o => o.id === c.dataset.id)[0])), -1));
+      for (let i = 2; i < best.length; i++)     // [0] is the rig in hand
+        if (best[i] > best[i - 1])
+          throw new Error('group ' + (i + 1) + ' matches better than the one above it');
+      sp2SetSort('time');
+
       sp2VrPick(wasView);
       sp2PickDriver(wasDrv);
+    });
+
+    if (V2) step('the compartments can be set by hand, and the run answers', () => {
+      // a rig whose tanks actually hold something: an empty rig has nothing to
+      // run out of, which is a reading of its own
+      const k = [...document.querySelectorAll('.sp2-ln')].map(l => l.dataset.k)
+        .find(x => SP2_ORDERS.filter(o => o.driver === x).length >= 2 &&
+                   !sp2RigRoom(x).over &&
+                   sp2Cells(x).some(c => c.l.q > 0) &&
+                   !sp2RunDraw(x).some(z => z.short > 0));
+      if (!k) throw new Error('no fully loaded rig to set by hand');
+      const keep = JSON.parse(JSON.stringify(SP2_DRIVERS[k].load));
+      const keepT = JSON.parse(JSON.stringify(SP2_DRIVERS[k].tload || []));
+      const keepView = sp2ViewOn;
+      try {
+        sp2VrPick('vPlanned');
+        sp2PickDriver(k);
+        // the unit opens its own editor
+        const btn = document.querySelector('.sp2-ln.on .sp2-ct-edit');
+        if (!btn) throw new Error('the compartments unit has no way to be edited');
+        btn.click();
+        const rows = [...document.querySelectorAll('.sp2-ce-row')];
+        if (rows.length !== sp2Cells(k).length)
+          throw new Error(rows.length + ' rows for ' + sp2Cells(k).length + ' compartments');
+        rows.forEach((r, i) => {
+          if (!r.querySelector('select')) throw new Error('row ' + (i + 1) + ' cannot change its product');
+          if (!r.querySelector('input')) throw new Error('row ' + (i + 1) + ' cannot change its gallons');
+        });
+        // nothing is short until something is changed
+        if (document.querySelector('.sp2-ce-foot.short'))
+          throw new Error('the run reads short before anything was set');
+        // take a compartment down and the orders answer
+        const full = sp2Cells(k).find(c => c.l.q > 0);
+        if (!full) throw new Error('the rig is empty; nothing to take down');
+        sp2CompSet(k, full.u, full.i, 'q', '0');
+        openTruck();
+        const foot = document.querySelector('.sp2-ce-foot.short');
+        if (!foot) throw new Error('emptying a compartment left every order covered');
+        const short = sp2RunDraw(k).filter(x => x.short > 0);
+        if (!short.length) throw new Error('the model says nothing is short');
+        if (foot.textContent.indexOf(short[0].o.id) < 0)
+          throw new Error('the sheet does not name the orders it just broke');
+        // and the card in the run says it too
+        const card = document.querySelector('.sp2-card[data-id="' + short[0].o.id + '"]');
+        if (!card || !card.querySelector('.sp2-short'))
+          throw new Error('the order card does not say it is short');
+        // a compartment never takes more than it holds
+        sp2CompSet(k, full.u, full.i, 'q', String(full.cap + 5000));
+        if (sp2Cell(k, full.u, full.i).l.q !== full.cap)
+          throw new Error('a compartment took more than it holds');
+      } finally {
+        SP2_DRIVERS[k].load = keep;
+        if (SP2_DRIVERS[k].tload) SP2_DRIVERS[k].tload = keepT;
+        sp2CompDone();
+        sp2VrPick(keepView);
+      }
+    });
+
+    if (V2) step('Planned states the day, and its bands are the way in', () => {
+      const keepView = sp2ViewOn, keepBand = sp2Band;
+      try {
+        sp2Band = null;
+        sp2VrPick('vPlanned');
+        const bn = document.getElementById('sp2Bn');
+        if (!bn || bn.hidden) throw new Error('Planned opens without its banner');
+        // what it says, against the model
+        const rigs = sp2PlannedRigs();
+        const n = SP2_ORDERS.filter(o => o.driver).length;
+        const read = bn.querySelector('.sp2-bn-t').textContent;
+        if (read.indexOf(String(n)) < 0 || read.indexOf(String(rigs.length)) < 0)
+          throw new Error('the banner reads "' + read + '" for ' + n + ' orders on ' +
+                          rigs.length + ' drivers');
+        // three bands, each counting the rigs that fall in it
+        const bands = [...bn.querySelectorAll('.sp2-band')];
+        if (bands.length !== 3) throw new Error(bands.length + ' bands, not three');
+        const want = { low:0, mid:0, high:0 };
+        rigs.forEach(k => { want[sp2BandOf(k)]++; });
+        ['low', 'mid', 'high'].forEach((b, i) => {
+          const got = +bands[i].querySelector('b').textContent;
+          if (got !== want[b])
+            throw new Error(b + ' reads ' + got + ' rigs, the day has ' + want[b]);
+          if (!want[b] !== bands[i].disabled)
+            throw new Error(b + ' is offered with nothing in it, or held back with something');
+        });
+        // the thresholds themselves
+        rigs.forEach(k => {
+          const pct = sp2RigFill(k).pct, b = sp2BandOf(k);
+          if (pct <= 50 && b !== 'low') throw new Error(k + ' at ' + pct + '% is not low');
+          if (pct > 50 && pct < 90 && b !== 'mid') throw new Error(k + ' at ' + pct + '% is not moderate');
+          if (pct >= 90 && b !== 'high') throw new Error(k + ' at ' + pct + '% is not great');
+        });
+        // every run says its own band on its head card, in the same words
+        const runs = [...document.querySelectorAll('.sp2-dg[data-k]')];
+        if (!runs.length) throw new Error('Planned draws no runs to label');
+        runs.forEach(g => {
+          const pill = g.querySelector('.sp2-dg-hd .sp2-band-pill');
+          if (!pill) throw new Error(SP2_DRIVERS[g.dataset.k].truck +
+            '\u2019s head card does not say how full it is');
+          const b = sp2BandOf(g.dataset.k);
+          const word = SP2_BANDS.filter(x => x.k === b)[0].t;
+          if (pill.textContent.trim() !== word)
+            throw new Error(SP2_DRIVERS[g.dataset.k].truck + ' reads "' +
+              pill.textContent.trim() + '", not "' + word + '"');
+          if (!pill.classList.contains(b))
+            throw new Error('the pill is not coloured for its band');
+        });
+        // the orders nobody has taken are not a rig, so they carry no band
+        if (document.querySelector('.sp2-dg.none .sp2-band-pill'))
+          throw new Error('the unplanned run carries a fill band');
+
+        // and a band is a way in: pressing it holds both columns to those rigs
+        const pick = ['low', 'mid', 'high'].find(b => want[b] > 0 && want[b] < rigs.length);
+        if (!pick) throw new Error('every planned rig is in one band; nothing to narrow to');
+        bands[['low', 'mid', 'high'].indexOf(pick)].click();
+        const lanes = [...document.querySelectorAll('.sp2-ln')].map(l => l.dataset.k);
+        if (lanes.length !== want[pick])
+          throw new Error(lanes.length + ' lanes for ' + want[pick] + ' rigs in ' + pick);
+        if (lanes.some(k => sp2BandOf(k) !== pick))
+          throw new Error('a rig outside the band is still in the column');
+        if (sp2Visible().some(o => !o.driver || sp2BandOf(o.driver) !== pick))
+          throw new Error('an order outside the band is still in the list');
+        // pressing it again puts the day back
+        bands[['low', 'mid', 'high'].indexOf(pick)].click();
+        if (document.querySelectorAll('.sp2-ln').length !== sp2DriverKeys().length ||
+            sp2Band)
+          throw new Error('the band would not let go');
+        // and it belongs to Planned alone
+        sp2BandPick(pick);
+        sp2VrPick('vAvail');
+        if (sp2Band) throw new Error('the band followed the reader out of Planned');
+      } finally { sp2Band = keepBand; sp2VrPick(keepView); }
+    });
+
+    if (V2) step('a run splits into what is on the truck and what is not', () => {
+      const keepView = sp2ViewOn, keepOpen = sp2SubOpen;
+      try {
+        sp2SetView('v');
+        sp2SubOpen = {};                 // every fold shut, as the column opens
+        sp2VrPick('vPlanned');
+        const k = [...document.querySelectorAll('.sp2-dg[data-k]')].map(g => g.dataset.k)
+          .find(x => sp2Cells(x).some(c => c.l.q > 0));
+        if (!k) throw new Error('no run has anything in its tanks');
+        const g = () => document.querySelector('.sp2-dg[data-k="' + k + '"]');
+        const on = sp2OnTruck(k);
+        const loaded = SP2_ORDERS.filter(o => o.driver === k && on[o.id]);
+        if (!loaded.length) throw new Error('nothing in the tanks is credited to an order');
+        // the orders already in the tanks are folded away behind their count
+        const fold = g().querySelector('.sp2-sub-h[aria-expanded]');
+        if (!fold) throw new Error('what is on the truck is not folded away');
+        if (fold.textContent.indexOf('Show orders') < 0)
+          throw new Error('the fold does not offer to show them');
+        if (fold.textContent.indexOf(String(loaded.length)) < 0)
+          throw new Error('the fold does not say how many it holds');
+        const shown = [...g().querySelectorAll('.sp2-card[data-id]')].map(c => c.dataset.id);
+        if (loaded.some(o => shown.indexOf(o.id) >= 0))
+          throw new Error('an order on the truck is drawn before the fold is opened');
+        // and opening it shows exactly those
+        fold.click();
+        const now = [...g().querySelectorAll('.sp2-card[data-id]')].map(c => c.dataset.id);
+        if (loaded.some(o => now.indexOf(o.id) < 0))
+          throw new Error('opening the fold did not show what is on the truck');
+        // what is planned but not loaded stands apart, said in words
+        const waiting = SP2_ORDERS.filter(o => o.driver === k && !on[o.id]);
+        const heads = [...g().querySelectorAll('.sp2-sub-t')].map(h => h.textContent);
+        if (waiting.length && heads.indexOf('Not added to the truck') < 0)
+          throw new Error('what is not on the truck is not named');
+        g().querySelector('.sp2-sub-h[aria-expanded]').click();
+      } finally { sp2SubOpen = keepOpen; sp2VrPick(keepView); }
+    });
+
+    if (V2) step('the unplanned orders can be brought in against the rig', () => {
+      const keepView = sp2ViewOn, keepPool = sp2ShowPool;
+      const keepF = JSON.parse(JSON.stringify(sp2Facet));
+      try {
+        sp2SetView('v');                 // a time axis cannot carry a pool
+        // the pool is the orders the list is NOT showing, so narrow it to the
+        // planned ones rather than trusting whatever preset is on
+        sp2Facet = { ostatus: ['Planned'] };
+        sp2Render();
+        if (sp2Visible().some(o => !o.driver))
+          throw new Error('the list still holds unplanned orders');
+        const k = [...document.querySelectorAll('.sp2-ln')].map(l => l.dataset.k)
+          .find(x => sp2RigRoom(x).free > 2000 && !sp2RigRoom(x).over);
+        if (!k) throw new Error('no rig has room to offer the pool against');
+        sp2PickDriver(k);
+        if (document.getElementById('sp2Pool'))
+          throw new Error('the pool is in the list before it was asked for');
+        const btn = document.getElementById('sp2PoolBtn');
+        if (!btn) throw new Error('the orders column does not offer the unplanned pool');
+        btn.click();
+        const pool = document.getElementById('sp2Pool');
+        if (!pool) throw new Error('asking for the pool brought nothing in');
+        if (pool.querySelector('.sp2-dg-hd').textContent.indexOf(SP2_DRIVERS[k].truck) < 0)
+          throw new Error('the pool does not say which rig it is read against');
+        const ids = [...pool.querySelectorAll('.sp2-card[data-id]')].map(c => c.dataset.id);
+        if (ids.some(id => SP2_ORDERS.filter(o => o.id === id)[0].driver))
+          throw new Error('a planned order is in the unplanned pool');
+        // fullest fit first, then nearest to a stop the run already makes
+        const rank = ids.map(id => {
+          const o = SP2_ORDERS.filter(x => x.id === id)[0];
+          const f = sp2FitFor(k, o);
+          const whole = f.fits > 0 && !f.splits && sp2Gal(o) <= sp2RigRoom(k).free;
+          return { band: whole ? 2 : f.fits > 0 ? 1 : 0, mi: sp2NearMap[id].mi };
+        });
+        for (let i = 1; i < rank.length; i++) {
+          if (rank[i].band > rank[i - 1].band)
+            throw new Error('an order that fits whole sits under one that does not');
+          if (rank[i].band === rank[i - 1].band && rank[i].mi < rank[i - 1].mi - 0.001)
+            throw new Error('a nearer order sits under a further one');
+        }
+        // and each card says how far off the way it is
+        const near = pool.querySelector('.sp2-card[data-id] .sp2-near');
+        if (!near) throw new Error('a pool card does not say how far it is from the run');
+        if (!/mi from /.test(near.textContent))
+          throw new Error('the distance does not name the stop: ' + near.textContent);
+        btn.click();
+        if (document.getElementById('sp2Pool'))
+          throw new Error('the pool stayed after it was dismissed');
+      } finally {
+        sp2ShowPool = keepPool; sp2PoolBtn();
+        sp2Facet = keepF; sp2VrPick(keepView);
+      }
+    });
+
+    if (V2) step('a run says where its first load runs out', () => {
+      const keepView = sp2ViewOn;
+      try {
+        sp2VrPick('vPlanned');
+        const runs = [...document.querySelectorAll('.sp2-dg:not(.none)')];
+        if (!runs.length) throw new Error('Planned draws no runs');
+        let seen = 0;
+        runs.forEach(g => {
+          const k = g.dataset.k;
+          const ids = [...g.querySelectorAll('.sp2-card[data-id]')].map(c => c.dataset.id);
+          const list = ids.map(id => SP2_ORDERS.filter(o => o.id === id)[0]);
+          // a run reads in the order the day runs it
+          for (let i = 1; i < list.length; i++)
+            if (list[i].t < list[i - 1].t)
+              throw new Error(SP2_DRIVERS[k].name + '\u2019s run is out of order');
+          const cap = sp2RigCap(k);
+          let run = 0, cut = -1;
+          list.forEach((o, i) => { run += sp2Gal(o); if (cut < 0 && run > cap) cut = i; });
+          const line = g.querySelectorAll('.sp2-dg-cut');
+          if (cut < 0) {
+            if (line.length) throw new Error(SP2_DRIVERS[k].name +
+              '\u2019s run fits one load and still says it does not');
+            return;
+          }
+          seen++;
+          if (line.length !== 1)
+            throw new Error(line.length + ' load lines in ' + SP2_DRIVERS[k].name + '\u2019s run');
+          // it sits above the card that tips the load over, and says what it costs
+          const after = line[0].nextElementSibling;
+          const id = after && after.querySelector('.sp2-card[data-id]');
+          if (!id || id.dataset.id !== list[cut].id)
+            throw new Error('the line is not above the order that breaks the load');
+          const read = line[0].textContent.replace(/\s+/g, ' ');
+          if (read.indexOf(SP2_DRIVERS[k].truck) < 0 || read.indexOf(cap.toLocaleString()) < 0)
+            throw new Error('the line does not say what the rig holds: ' + read);
+          const loads = Math.ceil(list.reduce((n, o) => n + sp2Gal(o), 0) / cap);
+          if (read.indexOf(loads + ' loads') < 0)
+            throw new Error('the line does not say it takes ' + loads + ' loads: ' + read);
+        });
+        if (!seen) throw new Error('no run in the day asks for more than one load');
+      } finally { sp2VrPick(keepView); }
+    });
+
+    if (V2) await astep('a status chip is one state, and a way into the list', async () => {
+      const keepF = JSON.parse(JSON.stringify(sp2Facet));
+      const keepShow = sp2ShowFilters;
+      try {
+        sp2Facet.ostatus = ['Planned', 'Unplanned'];
+        sp2ShowFilters = true;
+        sp2Render();
+        const chips = [...document.querySelectorAll('#sp2ShelfO .sp2-chipf')];
+        const read = chips.map(c => c.textContent.replace(/\s+/g, ' ').trim());
+        if (!read.some(t => /Unplanned/.test(t)) ||
+            !read.some(t => /Planned/.test(t) && !/Unplanned/.test(t)))
+          throw new Error('the two states are not two chips: ' + read.join(' | '));
+        if (document.querySelector('#sp2ShelfO .sp2-chipf-n'))
+          throw new Error('status is still a count with its states a hover away');
+        // the orders nobody has taken are one run at the foot of the list
+        const run = document.getElementById('sp2Unplanned');
+        if (!run) throw new Error('the unplanned orders are not a run of their own');
+        const sc = document.getElementById('sp2TlWrap');
+        sc.scrollTop = 0;
+        const away = run.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+        if (away < 200) throw new Error('the unplanned run is already in view; nothing to jump to');
+        // and the chip is what takes you to it
+        const go = [...document.querySelectorAll('#sp2ShelfO .sp2-chipf')]
+          .find(c => /Unplanned/.test(c.textContent)).querySelector('.sp2-chipf-go');
+        if (!go) throw new Error('the chip cannot be followed, only removed');
+        if (getComputedStyle(go).cursor !== 'pointer')
+          throw new Error('the chip does not read as a way in');
+        go.click();
+        // the ride is smooth and long, so wait for the column to come to rest
+        let last = -1;
+        for (let i = 0; i < 40 && sc.scrollTop !== last; i++) { last = sc.scrollTop; await settle(80); }
+        const now = run.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+        if (Math.abs(now) > 8)
+          throw new Error('the list stopped ' + Math.round(now) + 'px off the unplanned run');
+      } finally {
+        sp2Facet = keepF; sp2ShowFilters = keepShow; sp2Render();
+        document.getElementById('sp2TlWrap').scrollTop = 0;
+      }
     });
 
     if (V2) step('the filter panel says which list it is filtering', () => {
@@ -2883,7 +3284,13 @@
       // It opened on the one rig the day plans past its tanks, where nothing
       // can be added: every order read "No room" and no split was on offer,
       // because none is possible there.
-      const k0 = sp2Driver;
+      const k0 = sp2FirstPlannable();
+      if (!k0) throw new Error('no rig in the column can be planned into');
+      sp2PickDriver(k0);
+      const lanes0 = [...document.querySelectorAll('.sp2-ln')].map(l => l.dataset.k);
+      const head = lanes0.find(k => sp2RigRoom(k).free > 0 && !sp2RigRoom(k).over);
+      if (head !== k0)
+        throw new Error('the column opens on ' + k0 + ', not on ' + head + ' at its head');
       const r0 = sp2RigRoom(k0);
       if (r0.over)
         throw new Error('the planner opens on a rig that is ' + r0.over + ' gal over capacity');
@@ -3724,10 +4131,13 @@
 
       // what is over capacity is in the banner, and only there
       const cap = sp2RigCap(k);
-      let run = 0;
+      // keep putting orders on until it is genuinely past its tanks - the
+      // day's rigs are not all loaded to the same point any more
+      const planned = () => SP2_ORDERS.filter(o => o.driver === k)
+        .reduce((n, o) => n + sp2Gal(o), 0);
       SP2_ORDERS.filter(o => !o.driver).forEach(o => {
-        if (run > cap * 1.2) return;
-        o.driver = k; run += sp2Gal(o) + cap;
+        if (planned() > cap) return;
+        o.driver = k;
       });
       sp2RenderUnit();
       const l2 = document.querySelector('.sp2-ln[data-k="' + k + '"]');
@@ -3902,17 +4312,121 @@
         throw new Error('clearing took the orders off the rig as well');
     });
 
-    if (V2) step('the rig being planned leads the column and holds its top', () => {
+    if (V2) await astep('choosing a rig carries it to the top as it opens', async () => {
+      sp2Worked = {};
+      const host = document.getElementById('sp2V2');
+      const hb = () => host.getBoundingClientRect();
+      const lanes = () => [...host.querySelectorAll('.sp2-ln')].map(l => l.dataset.k);
+      host.scrollTop = 0;
+      // one that is on screen, so it grows from the height it had. The open
+      // card can be taller than the column, so look further down if need be.
+      const collapsed = () => [...host.querySelectorAll('.sp2-ln')]
+        .filter(l => { const r = l.getBoundingClientRect();
+                       return r.top > hb().top + 4 && r.top < hb().bottom - 40 &&
+                              !l.classList.contains('on'); });
+      if (!collapsed().length) host.scrollTop = Math.max(0, host.scrollHeight - host.clientHeight);
+      const seen = [...host.querySelectorAll('.sp2-ln')]
+        .filter(l => { const r = l.getBoundingClientRect();
+                       return r.top > hb().top + 4 && r.top < hb().bottom - 40 &&
+                              !l.classList.contains('on'); });
+      const el0 = seen[seen.length - 1];
+      if (!el0) throw new Error('no collapsed lane is on screen to press');
+      const k = el0.dataset.k;
+      const was = lanes();
+      const h0 = el0.getBoundingClientRect().height;
+      const from = host.scrollTop;
+      sp2LaneClick(k);
+      const el = () => host.querySelector('.sp2-ln[data-k="' + k + '"]');
+      const where = () => el().getBoundingClientRect().top - hb().top;
+      const far = where();
+      // it grows rather than appearing at its full height
+      const cs = getComputedStyle(el());
+      if (parseFloat(cs.height) >= h0 + 1 && !cs.transition.includes('height'))
+        throw new Error('the card opened without growing into it');
+      // beat one is a short lift, not the whole journey: while the card is
+      // still growing the column has moved a little way and no further
+      await settle(160);
+      const lift = host.scrollTop - from;
+      if (far > 300 && lift > 140)
+        throw new Error('the column moved ' + Math.round(lift) +
+                        'px while the card was still opening');
+      // and the orders column waits its turn: nothing re-ranks while the card
+      // is still on its way up
+      if (sp2Sort === 'fit')
+        throw new Error('the orders re-ranked before the card had settled');
+      await settle();
+      // the motion leaves no inline height behind
+      if (el().style.height || el().style.transition)
+        throw new Error('the card kept the styles the motion gave it');
+      // and it comes to rest in the MIDDLE of the column, wherever it sat in
+      // the list - the first cards cannot be scrolled that far down and hold
+      // at the top instead, which is the only place a card may stop short.
+      const lb = el().getBoundingClientRect(), cb = hb();
+      const offCentre = (lb.top + lb.bottom) / 2 - (cb.top + cb.bottom) / 2;
+      if (host.scrollTop > 1 && Math.abs(offCentre) > 3)
+        throw new Error('the card stopped ' + Math.round(offCentre) + 'px off the middle');
+      if (host.scrollTop <= 1 && lb.top - cb.top > 2)
+        throw new Error('at the head of the list the card is not at the top');
+      // there is room under the last lane for it to reach the middle as well
+      const last = [...host.querySelectorAll('.sp2-ln')].pop();
+      if (parseFloat(getComputedStyle(host).paddingBottom) <
+          (host.clientHeight - el().getBoundingClientRect().height) / 2 - 1)
+        throw new Error('the column has no room under it to centre the last lane');
+      if (lanes().join() !== was.join()) throw new Error('the motion reordered the column');
+
+      // and the orders re-rank themselves against the rig now in hand: best
+      // match first, then the ones that only go on as a split, then the ones
+      // with nowhere to go. The rig's own orders lead whatever the order is.
+      for (let i = 0; i < 20 && sp2Sort !== 'fit'; i++) await settle(120);
+      if (sp2Sort !== 'fit') throw new Error('the column did not rank itself for the rig');
+      if (document.getElementById('sp2SortN').textContent !== 'Best match')
+        throw new Error('the sort does not say it ranks by match');
+      const rank = [...document.querySelectorAll('#sp2Tl .sp2-card[data-id]')]
+        .map(c => SP2_ORDERS.filter(o => o.id === c.dataset.id)[0])
+        .filter(o => o && o.driver !== sp2Driver)
+        .map(o => { const f = sp2FitFor(sp2Driver, o);
+                    const band = f.fits ? (f.splits ? 1 : 2) : 0;
+                    return band * 1000 + (band ? f.match : 0); });
+      if (rank.length < 4) throw new Error('too few orders to read a ranking from');
+      for (let i = 1; i < rank.length; i++)
+        if (rank[i] > rank[i - 1])
+          throw new Error('the order at ' + (i + 1) + ' matches better than the one above it');
+      // and the cards shuffle into that order rather than blinking into it
+      sp2SetSort('time');
+      sp2RankForRig();
+      const sliding = document.querySelectorAll('.sp2-vrow.sp2-shuffling').length;
+      if (!sliding) throw new Error('the cards did not slide to their new places');
+      await settle();
+      if (document.querySelectorAll('.sp2-vrow.sp2-shuffling').length)
+        throw new Error('a card is still sliding when the shuffle is over');
+      if ([...document.querySelectorAll('.sp2-vrow')].some(r => r.style.transform))
+        throw new Error('the shuffle left a card off its place');
+      host.scrollTop = 0;
+      sp2SetSort('time');
+    });
+
+    if (V2) step('the rig being planned opens where it sits', () => {
       sp2Worked = {};
       const host = document.getElementById('sp2V2');
       const keys = () => [...host.querySelectorAll('.sp2-ln')].map(l => l.dataset.k);
       const all = keys();
-      // a rig from further down the list, so leading is not where it already sat
+      // a rig from further down the list, so staying put is a real answer
       const k = all[Math.min(3, all.length - 1)];
       if (!k) throw new Error('the column has no lanes');
+      const was = all.indexOf(k);
       sp2PickDriver(k);
-      if (keys()[0] !== k)
-        throw new Error('the chosen rig is at ' + keys().indexOf(k) + ', not the top');
+      if (keys().join() !== all.join())
+        throw new Error('choosing a rig reordered the column');
+      if (keys().indexOf(k) !== was)
+        throw new Error('choosing it moved it from ' + was + ' to ' + keys().indexOf(k));
+      // it is the one that is open, and every other lane is collapsed
+      const open = [...host.querySelectorAll('.sp2-ln.on')];
+      if (open.length !== 1 || open[0].dataset.k !== k)
+        throw new Error(open.length + ' lanes are open, and the chosen one is ' +
+                        (open[0] ? open[0].dataset.k : 'none'));
+      if ([...host.querySelectorAll('.sp2-ln')]
+            .some(l => l.dataset.k !== k && l.querySelector('.sp2-two')))
+        throw new Error('another lane is open under it');
 
       // the card itself scrolls with the list — what holds at the top once it
       // has gone is the folded strip
@@ -5286,18 +5800,20 @@
         throw new Error('the bar moved when the lanes scrolled');
       host.scrollTop = 0;
 
-      // the six readings, in the order they were asked for
+      // the readings, in the order they were asked for - coverage leads, since
+      // how much of the day is on a truck is the one live score
       const reads = [...bar.querySelectorAll('.sp2-day-i')];
-      if (reads.length !== 6)
-        throw new Error('the bar carries ' + reads.length + ' readings, not six');
-      const want = [/load plans done/, /trucks available/, /planned orders pending/,
+      if (reads.length !== 8)
+        throw new Error('the bar carries ' + reads.length + ' readings, not eight');
+      const want = [/of the day.s gallons planned/, /of its orders/,
+                    /load plans done/, /trucks available/, /planned orders pending/,
                     /unplanned orders pending/, /gal.*pending/, /gal.*compartment space free/];
       reads.forEach((r, i) => {
         if (!r.querySelector('b')) throw new Error('a reading has no number');
         if (!want[i].test(r.textContent))
           throw new Error('reading ' + (i + 1) + ' is "' + r.textContent.trim() + '"');
       });
-      if (bar.querySelectorAll('.sp2-day-sep').length !== 5)
+      if (bar.querySelectorAll('.sp2-day-sep').length !== reads.length - 1)
         throw new Error('the readings are not kept apart');
       if (bar.scrollWidth - bar.clientWidth > 1)
         throw new Error('the bar overflows its own line');
