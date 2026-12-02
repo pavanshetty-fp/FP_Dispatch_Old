@@ -638,20 +638,42 @@
           if (row().querySelectorAll('.sp2-mt-foot .sp2-btn').length !== 1)
             throw new Error('a match offers more than one act');
 
-          // the bar is grey until it fills, and its fill is the colour of the
-          // level the rig would end up at
+          // the rig is drawn, not barred: who is driving, what they drive, and
+          // the vehicles themselves — a trailer too, when one is hitched
+          if (document.querySelector('#sp2HosSheet .sp2-mt-bar'))
+            throw new Error('the progress bar is back on the rig');
           [...document.querySelectorAll('#sp2HosSheet .sp2-mt')].forEach(x => {
-            const bar = x.querySelector('.sp2-mt-bar');
+            const rg = x.querySelector('.sp2-mt-card.rig');
             const r2 = recs.filter(y => x.textContent.indexOf(y.orders[0]) >= 0)[0];
             if (!r2) return;
-            const want = r2.after >= 95 ? 'high' : r2.after >= 60 ? 'mid' : 'low';
-            if (!bar.classList.contains(want))
-              throw new Error(SP2_DRIVERS[r2.k].truck + ' ends at ' + r2.after +
-                              '% and the bar reads ' + bar.className);
-            const fill = getComputedStyle(bar.querySelector('i')).backgroundColor;
-            const track = getComputedStyle(bar).backgroundColor;
-            if (fill === track) throw new Error('the fill cannot be told from the track');
+            const dd = SP2_DRIVERS[r2.k];
+            if (!rg.querySelector('.sp2-mt-who .sp2-face'))
+              throw new Error(dd.name + ' has no photo on the rig card');
+            if (rg.querySelector('.sp2-mt-drv').textContent.trim() !== dd.name)
+              throw new Error('the rig card names the wrong driver');
+            if (rg.querySelector('.sp2-mt-rig .sp2-sg-id').textContent.indexOf(dd.truck) < 0)
+              throw new Error('the rig card does not name the truck');
+            const svgs = rg.querySelectorAll('.sp2-mt-art .sp2-sv');
+            if (svgs.length !== (dd.trailer ? 2 : 1))
+              throw new Error(dd.truck + ' is drawn as ' + svgs.length + ' vehicle(s)');
+            if ([...svgs].some(v => v.getBoundingClientRect().width >
+                                    rg.getBoundingClientRect().width))
+              throw new Error('the drawing is wider than the card it is in');
+            // the compartments are drawn to the levels the rig is actually at
+            if (!rg.querySelector('.sp2-mt-art .sp2-tank, .sp2-mt-art rect'))
+              throw new Error('the drawing has no tanks');
+            // and the kind of truck closes the card, without a compartment count
+            const kind = rg.querySelector('.sp2-mt-kind');
+            if (!kind || kind.textContent.indexOf(SP2_TRUCKS[dd.truck].type) < 0)
+              throw new Error('the rig card does not say what kind of truck it is');
+            if (/compartment/i.test(rg.textContent))
+              throw new Error('the rig card still counts its compartments');
           });
+          // and the rig gets the wider half of the pair
+          const cols = getComputedStyle(row().querySelector('.sp2-mt-pair'))
+            .gridTemplateColumns.split(' ').map(parseFloat);
+          if (!(cols[1] > cols[0] + 10))
+            throw new Error('the two sides are ' + cols.join(' and '));
 
           // applying it holds the row, marks it, says what it did, and counts down
           const id = recs[0].orders[0], onto = recs[0].k;

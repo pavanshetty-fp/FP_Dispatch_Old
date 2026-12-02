@@ -3859,3 +3859,42 @@ so the card is as wide as its widest line, and the padding went to 12/14.
 and with the sheet open. The step now checks the card is shut at load - by
 computed display, not just by its class - that nothing opens it on hover, and
 that every line of it sits inside the padding.
+
+## Round 109 - the rig side is the rig, drawn
+
+The two halves of a match were the same width, and the wrong way round: the
+orders are words and numbers and the rig was a bar. The pair is 0.82 / 1.18
+now, and the rig half carries the lane's own drawing - the same tanks, filled
+to the same levels, and the trailer under the truck when one is hitched.
+
+The card reads: the driver's photo and name on one side of the head, the truck
+icon and its name - plus the trailer's - on the other; the drawing under them;
+the gallons free; what the rig would end up at; and, closing the card, what
+kind of truck it is. The compartment count came off: the drawing counts them.
+
+The progress bar is gone, and the three fill-ramp tokens from round 105 with
+it. A bar said how full the rig would be in the abstract. The tanks say it in
+the thing itself.
+
+The drawing is made at a fixed 230px and scaled to the column, because the
+sheet cannot know how wide the column is while it is building the row, and an
+SVG does not mind.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean at rest, on all four tabs and on a
+hitched rig. The step checks the photo, the driver, the truck's name, one
+drawing per vehicle, that no drawing is wider than its card, that the kind of
+truck closes it with no compartment count, and that the rig gets the wider half.
+
+### Correction - the "bundle-only failures" were the window, not the bundle
+
+Three pushes carried a line about eight failures the merged bundle had and the
+single screen did not. They were not the bundle's. The suite has to run at
+1512x950 - it says so in its own first line - and the bundle runs were being
+made at whatever width the pane had reset to. At 1512x950 the bundle has been
+green the whole time, at round 108's code and at round 107's.
+
+So round 108's commit message is wrong where it says the breakdown card
+standing open was what those failures were. The card WAS standing open, and
+that was a real bug worth fixing; it had nothing to do with the eight.

@@ -906,14 +906,6 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
   --fp-emphasis-hover:#e4e6ea;
   --ring:#fa6400;
 
-  /* how full a rig would end up, read as a colour: the brand orange while
-     there is room going spare, amber in the middle, green once the load is
-     practically full. Nothing in the palette is a true yellow, so the middle
-     stop is declared here rather than mixed into mud out of orange and green. */
-  --sp2-fill-low:#fa6400;
-  --sp2-fill-mid:#d2a106;
-  --sp2-fill-high:#15803d;
-
   --status-caution:#b45309;
   --status-info:#1d4ed8;
   --status-success:#15803d;
@@ -1428,7 +1420,9 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 #scr-plan .sp2-mt-list{display:flex;flex-direction:column;gap:12px;margin-top:16px;}
 #scr-plan .sp2-mt{border:1px solid var(--fp-outline-1);border-radius:var(--r-md);
   background:var(--fp-surface-1b);overflow:hidden;}
-#scr-plan .sp2-mt-pair{display:grid;grid-template-columns:1fr 1fr;align-items:stretch;}
+/* the orders are words and numbers; the rig is a picture, and wants the room */
+#scr-plan .sp2-mt-pair{display:grid;grid-template-columns:minmax(0,0.82fr) minmax(0,1.18fr);
+  align-items:stretch;}
 /* the reading and the act share the row's foot line */
 #scr-plan .sp2-mt-sum{flex:1;min-width:0;font-size:12px;color:var(--fp-ink-3);
   font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -1464,16 +1458,19 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
   font-variant-numeric:tabular-nums;}
 #scr-plan .sp2-mt-lines{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap;
   font-size:12px;color:var(--fp-ink-1);}
-#scr-plan .sp2-mt-bar{display:block;margin-top:9px;height:6px;border-radius:9999px;
-  background:var(--fp-emphasis);overflow:hidden;display:flex;}
-/* what is already on the rig, then what this recommendation would add — both
-   in the colour of where the rig ENDS UP, so the bar reads as one level */
-#scr-plan .sp2-mt-bar>i{display:block;height:100%;background:var(--sp2-fill);}
-#scr-plan .sp2-mt-bar>u{display:block;height:100%;text-decoration:none;
-  background:color-mix(in oklab,var(--sp2-fill) 55%,var(--fp-emphasis));}
-#scr-plan .sp2-mt-bar.low{--sp2-fill:var(--sp2-fill-low);}
-#scr-plan .sp2-mt-bar.mid{--sp2-fill:var(--sp2-fill-mid);}
-#scr-plan .sp2-mt-bar.high{--sp2-fill:var(--sp2-fill-high);}
+/* the rig, drawn: head on one line, the vehicles under it */
+#scr-plan .sp2-mt-h.rig{justify-content:space-between;gap:10px;}
+#scr-plan .sp2-mt-who,#scr-plan .sp2-mt-rig{display:inline-flex;align-items:center;gap:7px;min-width:0;}
+#scr-plan .sp2-mt-drv{font-size:13px;color:var(--fp-ink-1);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;}
+#scr-plan .sp2-av.sm{width:22px;height:22px;flex-shrink:0;}
+#scr-plan .sp2-mt-art{margin:8px 0 2px;}
+/* drawn at a fixed width and scaled to the card: the sheet cannot know how
+   wide the column is at render time, and an SVG does not mind */
+#scr-plan .sp2-mt-art .sp2-sv{display:block;width:100%;height:auto;}
+#scr-plan .sp2-mt-art .sp2-sv + .sp2-sv{margin-top:2px;}
+#scr-plan .sp2-mt-kind{margin-top:8px;padding-top:8px;border-top:1px solid var(--fp-stroke-hairline);
+  font-size:12px;color:var(--fp-ink-3);}
 #scr-plan .sp2-mt-to{margin-top:6px;font-size:12px;color:var(--fp-ink-3);
   font-variant-numeric:tabular-nums;}
 /* the two cards sit side by side; the rig's own ground is what separates them */
@@ -11471,6 +11468,14 @@ function sp2RecTabPick(e, k) {
   sp2FleetDraw();
 }
 function sp2FleetClose() { sp2FleetOn = false; sp2HosClose(); }
+// the lane's drawing, small and bare, for the sheet: no numbers on the tanks,
+// no drop target — it is a picture of the rig, not a place to drop an order
+function sp2MtArt(k) {
+  sp2RigBare = true;
+  var art = sp2RigSvg(k, 230);
+  sp2RigBare = false;
+  return art;
+}
 function sp2FleetDraw() {
   if (!sp2FleetOn) return;
   var all = sp2FleetRecs();
@@ -11492,9 +11497,7 @@ function sp2FleetDraw() {
   var rows = recs.map(function (r) {
     var os = sp2RecsOrders(r);
     if (!os.length) return '';
-    var d = SP2_DRIVERS[r.k], done = sp2RecsDone(r), rr = sp2RigRoom(r.k);
-    var have = rr.cap ? Math.min(100, Math.round(rr.used / rr.cap * 100)) : 0;
-    var adds = done ? 0 : (rr.cap ? Math.min(100 - have, Math.round(r.gal / rr.cap * 100)) : 0);
+    var k = r.k, d = SP2_DRIVERS[k], done = sp2RecsDone(r), rr = sp2RigRoom(k);
     return '<div class="sp2-mt' + (done ? ' done' : '') + '">' +
         '<div class="sp2-mt-pair">' +
           // ── the orders ──
@@ -11547,24 +11550,31 @@ function sp2FleetDraw() {
           '</div>' +
 
           // ── the rig ──
+          // Who is driving on one side, what they are driving on the other,
+          // and the rig itself drawn underneath \u2014 the same drawing the lane
+          // uses, filled to the same levels, trailer and all. A bar said how
+          // full it was in the abstract; the tanks say it in the thing itself.
           '<div class="sp2-mt-card rig">' +
-            '<div class="sp2-mt-h">' +
-              '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-              'stroke-width="2"><rect x="1" y="3" width="15" height="13"/>' +
-              '<polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>' +
-              '<circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
-              '<span class="sp2-sg-id">' + d.truck + '</span>' +
+            '<div class="sp2-mt-h rig">' +
+              '<span class="sp2-mt-who">' +
+                '<span class="sp2-av sm">' + sp2Face(d.name) + '</span>' +
+                '<span class="sp2-mt-drv">' + d.name + '</span>' +
+              '</span>' +
+              '<span class="sp2-mt-rig">' +
+                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+                'stroke-width="2"><rect x="1" y="3" width="15" height="13"/>' +
+                '<polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>' +
+                '<circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
+                '<span class="sp2-sg-id">' + d.truck +
+                  (d.trailer ? ' + ' + d.trailer : '') + '</span>' +
+              '</span>' +
             '</div>' +
-            '<div class="sp2-mt-ship">' + d.name + '</div>' +
-            '<div class="sp2-mt-sub">' + SP2_TRUCKS[d.truck].type + ' \u00b7 ' +
-              SP2_TRUCKS[d.truck].comps.length + ' compartments</div>' +
+            '<div class="sp2-mt-art">' + sp2MtArt(k) + '</div>' +
             '<div class="sp2-mt-big">' + rr.free.toLocaleString() + ' gal free</div>' +
-            '<span class="sp2-mt-bar ' +
-              (r.after >= 95 ? 'high' : r.after >= 60 ? 'mid' : 'low') + '">' +
-              '<i style="width:' + have + '%;"></i>' +
-              '<u style="width:' + adds + '%;"></u></span>' +
             '<div class="sp2-mt-to">' + (done ? 'now' : 'would be') + ' ' + r.after +
               '% of ' + rr.cap.toLocaleString() + ' gal</div>' +
+            '<div class="sp2-mt-kind">' + SP2_TRUCKS[d.truck].type +
+              (d.trailer ? ' with a trailer' : '') + '</div>' +
           '</div>' +
         '</div>' +
         // the reading and the act on one line: what this is, then what to do
