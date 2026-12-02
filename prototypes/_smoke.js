@@ -284,7 +284,8 @@
       if (document.querySelectorAll('[data-v]').length !== 2)
         throw new Error('the view switch is not down to two');
       sp2SetView('v');
-      if (!document.querySelector('.sp2-vt-rail')) throw new Error('vertical rail missing');
+      if (!document.querySelector('.sp2-vt-rail,.sp2-dg-rail'))
+        throw new Error('vertical rail missing');
       if (document.querySelector('.sp2-ruler')) throw new Error('vertical view still draws the top axis');
       sp2SetView('h');
       if (!document.querySelector('.sp2-ruler')) throw new Error('horizontal lost its axis');
@@ -362,9 +363,15 @@
         sp2Facet = keepF;
         sp2SetSort(keepS);
       }
-      // back in time order the day is one list again
-      if (document.querySelector('.sp2-dg')) throw new Error('blocks outlived the driver sort');
-      if (!document.querySelector('.sp2-vt-rail')) throw new Error('the ungrouped rail did not come back');
+      // back in time order the day is one list again, but for the rig being
+      // worked on, whose orders lead it as a block of their own
+      const heads = [...document.querySelectorAll('.sp2-dg-hd')];
+      if (heads.length > 1) throw new Error('blocks outlived the driver sort');
+      if (heads.length && SP2_DRIVERS[sp2Driver] &&
+          heads[0].textContent.indexOf(SP2_DRIVERS[sp2Driver].name) < 0)
+        throw new Error('the one block left is not the rig being worked on');
+      if (!document.querySelector('.sp2-vt-rail,.sp2-dg-rail'))
+        throw new Error('the ungrouped rail did not come back');
     });
     step('one box searches the whole filter menu', () => {
       sp2FpClear();
@@ -433,6 +440,117 @@
       sp2FpClear();
       sp2FpClose();
     });
+    if (V2) step('V2 puts the offers in a sheet and the breakdown on the reading', () => {
+      const k = sp2Driver;
+      const d = SP2_DRIVERS[k];
+      const keepLoad = JSON.parse(JSON.stringify(d.load));
+      const keepT = JSON.parse(JSON.stringify(d.tload));
+      const keepDrv = SP2_ORDERS.map(o => o.driver);
+      try {
+        sp2VerPick('v2');
+        // V1's two units are gone
+        if (document.querySelector('.sp2-ln.on .sp2-ln-stops'))
+          throw new Error('V2 still draws the chips unit');
+        if (document.querySelector('.sp2-ln.on .sp2-sg'))
+          throw new Error('V2 still draws the fill section');
+        // the head says the share and the tanks it is a share of, once
+        const cap = document.querySelector('.sp2-ln.on .sp2-ln-cap').textContent.trim();
+        if (!/^\d+% of [\d,]+ gal$/.test(cap))
+          throw new Error('the head reads "' + cap + '"');
+        // and the breakdown hangs off it: a row per order, with a total
+        const table = document.querySelector('.sp2-ln.on .sp2-cap-hv .sp2-util');
+        if (!table) throw new Error('hovering the share shows no breakdown');
+        const bodyRows = [...table.querySelectorAll('.sp2-util-r')].filter(r => !r.classList.contains('tot'));
+        const mine = SP2_ORDERS.filter(o => o.driver === k);
+        if (bodyRows.length !== mine.length)
+          throw new Error('the breakdown has ' + bodyRows.length + ' rows for ' +
+                          mine.length + ' orders');
+        if (!table.querySelector('.sp2-util-r.tot')) throw new Error('the breakdown has no total');
+        if (getComputedStyle(document.querySelector('.sp2-ln.on .sp2-cap-hv .sp2-hv-card'))
+              .visibility !== 'hidden')
+          throw new Error('the breakdown is showing before it is hovered');
+
+        // the offers are behind a button beside the drawing
+        const btn = document.querySelector('.sp2-ln.on .sp2-rig-box .sp2-rec-btn');
+        if (!btn) throw new Error('V2 has no Recommendation button by the drawing');
+        if (!/recommendation/i.test(btn.textContent))
+          throw new Error('the button does not name itself: ' + btn.textContent);
+        btn.click();
+        const sh = document.getElementById('sp2HosSheet');
+        if (!sh.classList.contains('on')) throw new Error('the sheet did not open');
+        if (sh.dataset.size !== 'rec') throw new Error('the sheet is not the recommendation size');
+        if (!sh.querySelector('.sp2-rec-art .sp2-sv'))
+          throw new Error('the sheet does not draw the rig');
+        const offers = [...sh.querySelectorAll('.sp2-rec-row')];
+        if (!offers.length) throw new Error('the sheet offers nothing on a rig with room');
+        if (!offers[0].querySelector('.sp2-rec-match'))
+          throw new Error('an offer does not carry its match');
+        if (!/\d+% match/.test(offers[0].querySelector('.sp2-rec-match').textContent))
+          throw new Error('the match is not said in the words the cards use');
+
+        // adding fills the rig IN the sheet, and leaves it open
+        const readBefore = sh.querySelector('.sp2-rec-read').textContent;
+        const firstId = offers[0].querySelector('.sp2-sg-id').textContent;
+        const cardsBefore = offers.length;
+        offers[0].querySelector('.sp2-sg-add').click();
+        if (!document.getElementById('sp2HosSheet').classList.contains('on'))
+          throw new Error('adding closed the sheet');
+        const readAfter = document.querySelector('#sp2HosSheet .sp2-rec-read').textContent;
+        if (readAfter === readBefore)
+          throw new Error('the rig in the sheet did not fill: ' + readAfter);
+
+        // the card stays, says it is added, and offers the way back off
+        const card = () => [...document.querySelectorAll('#sp2HosSheet .sp2-rec-row')]
+          .find(c => c.querySelector('.sp2-sg-id').textContent === firstId);
+        if (!card()) throw new Error('the card left the sheet when it was added');
+        if (document.querySelectorAll('#sp2HosSheet .sp2-rec-row').length < cardsBefore)
+          throw new Error('the sheet lost cards on an add');
+        // a tick says it is on the rig — the card itself does not change colour
+        const mark = card().querySelector('.sp2-rec-added');
+        if (!mark) throw new Error('the added card carries no mark');
+        if (!mark.querySelector('svg')) throw new Error('the mark has no tick');
+        if (!/Added/.test(mark.textContent)) throw new Error('it does not say it is added');
+        const plainBg = getComputedStyle([...document.querySelectorAll('#sp2HosSheet .sp2-rec-row')]
+          .find(c => !c.classList.contains('on')) || card()).backgroundColor;
+        if (getComputedStyle(card()).backgroundColor !== plainBg)
+          throw new Error('the added card changed colour');
+        const off = card().querySelector('.sp2-btn.out');
+        if (!off || !/Remove/.test(off.textContent))
+          throw new Error('an added card offers no way to take it off');
+        if (card().querySelector('.sp2-sg-add'))
+          throw new Error('an added card still offers Add');
+
+        // and taking it off puts the card, and the rig, back as they were
+        off.click();
+        if (!card()) throw new Error('the card left the sheet when it was removed');
+        if (card().querySelector('.sp2-rec-added')) throw new Error('it still reads as added');
+        if (!card().querySelector('.sp2-sg-add')) throw new Error('it cannot be added again');
+        if (document.querySelector('#sp2HosSheet .sp2-rec-read').textContent !== readBefore)
+          throw new Error('the rig did not come back to where it was');
+        // put it back on, so Apply has something to land
+        card().querySelector('.sp2-sg-add').click();
+
+        // Apply closes it, and the board behind says the same thing
+        document.querySelector('#sp2HosSheet .sp2-rec-apply .sp2-btn').click();
+        if (document.getElementById('sp2HosSheet').classList.contains('on'))
+          throw new Error('Apply did not close the sheet');
+        const now = document.querySelector('.sp2-ln.on .sp2-ln-cap').textContent.trim();
+        const r2 = sp2RigRoom(k);
+        if (now.indexOf(r2.usedPct + '%') < 0)
+          throw new Error('the board reads "' + now + '", the tanks are ' + r2.usedPct + '% full');
+      } finally {
+        sp2VerPick('v1');
+        SP2_ORDERS.forEach((o, i) => { o.driver = keepDrv[i]; });
+        d.load = keepLoad; d.tload = keepT;
+        sp2Render();
+      }
+      // and V1 has its units back
+      if (!document.querySelector('.sp2-ln.on .sp2-ln-stops'))
+        throw new Error('V1 lost the chips unit');
+      if (document.querySelector('.sp2-ln.on .sp2-rec-btn'))
+        throw new Error('V1 carries V2\u2019s button');
+    });
+
     step('a whole block goes onto a rig in one drag', () => {
       // The point of the block: a driver's orders are planned onto their rig
       // together, not one card at a time, and corrected on the rig afterwards.
@@ -598,9 +716,11 @@
     step('the selected lane is drawn, the rest are bars', () => {
       openLanes();
       const lanes = [...document.querySelectorAll('.sp2-ln')];
-      const svgs = document.querySelectorAll('.sp2-sv');
+      // tankers ON THE LANES: V2's recommendation sheet draws one of its own,
+      // which stays in the closed sheet's body
+      const svgs = document.querySelectorAll('.sp2-ln .sp2-sv');
       if (svgs.length !== 1)
-        throw new Error('expected one tanker on screen, got ' + svgs.length);
+        throw new Error('expected one tanker on the lanes, got ' + svgs.length);
       const sel = lanes.find(l => l.classList.contains('on'));
       if (!sel) throw new Error('no lane is selected');
       if (!sel.querySelector('.sp2-sv')) throw new Error('the tanker is not on the selected lane');
@@ -2047,8 +2167,17 @@
       const add = vr.querySelector('.sp2-vr-add');
       if (b.getBoundingClientRect().left < add.getBoundingClientRect().right)
         throw new Error('the switch is not at the end of the row');
-      if (vr.getBoundingClientRect().right - b.getBoundingClientRect().right > 16)
-        throw new Error('the switch is not against the end of the row');
+      // the row ends with the version switch now, and the filter switch sits
+      // just inside it
+      const ver = vr.querySelector('.sp2-vr-ver');
+      if (!ver) throw new Error('the row carries no version switch');
+      if (ver.getBoundingClientRect().left < b.getBoundingClientRect().right)
+        throw new Error('the version switch is not after the filter switch');
+      if (vr.getBoundingClientRect().right - ver.getBoundingClientRect().right > 16)
+        throw new Error('the version switch is not against the end of the row');
+      const vb = [...ver.querySelectorAll('.sp2-seg-btn')].map(x => x.textContent.trim());
+      if (vb.join('|') !== 'V1|V2') throw new Error('the versions are not V1 and V2: ' + vb);
+      if (!ver.querySelector('.sp2-seg-btn.on')) throw new Error('no version is chosen');
       if (!/Show applied filters/.test(b.textContent))
         throw new Error('the switch does not say what it does');
       // it shows a narrowing, it does not make one: its mark cannot be the
@@ -2217,12 +2346,41 @@
         if (o.driver === k) throw new Error(o.id + ' is on the selected rig and sits below the rest');
       });
 
-      // and the card carries the driver: avatar, name, rig, between the window
-      // and the products
-      const card = document.querySelector('.sp2-card[data-id="' + seq[0].id + '"]');
+      // The chosen rig's own orders lead the list as a block, and a block says
+      // the driver once on its head card. So the line belongs to the planned
+      // cards BELOW it — somebody else's orders.
+      const lead = document.querySelector('.sp2-dg.on');
+      if (!lead) throw new Error('the chosen rig\u2019s orders are not a block');
+      if (lead.querySelector('.sp2-ord-drv'))
+        throw new Error('a card inside the block repeats what its head card says');
+      if (lead.querySelector('.sp2-dg-hd').textContent.indexOf(SP2_DRIVERS[k].name) < 0)
+        throw new Error('the block is not headed by the chosen driver');
+      // it leads the column, and it holds exactly that driver's orders
+      const vt = document.querySelector('#sp2Tl .sp2-vt');
+      if (vt.firstElementChild !== lead)
+        throw new Error('the block does not lead the column');
+      const inIds = [...lead.querySelectorAll('.sp2-card')].map(c => c.dataset.id).sort();
+      const hisIds = seq.filter(o => o.driver === k).map(o => o.id).sort();
+      if (inIds.join() !== hisIds.join())
+        throw new Error('the block holds ' + inIds.length + ' of the rig\u2019s ' +
+                        hisIds.length + ' visible orders');
+      if (lead.querySelector('.sp2-dg-hd').getAttribute('draggable') !== 'true')
+        throw new Error('the block cannot be dragged onto a rig like any other');
+      // and the same holds in the Planned view, where every card has a driver
+      sp2SetQuick('planned');
+      const pLead = document.querySelector('#sp2Tl .sp2-vt').firstElementChild;
+      if (!pLead || !pLead.classList.contains('sp2-dg'))
+        throw new Error('Planned does not lead with the chosen rig\u2019s block');
+      if (pLead.querySelector('.sp2-ord-drv'))
+        throw new Error('a card in the Planned block repeats its head card');
+      if (pLead.querySelector('.sp2-vgap'))
+        throw new Error('a wait label came back inside the block');
+      sp2SetQuick('all');
+      const other = seq.slice(his)[0];
+      const card = document.querySelector('.sp2-card[data-id="' + other.id + '"]');
       const row = card.querySelector('.sp2-ord-drv');
       if (!row) throw new Error('a planned card does not say whose order it is');
-      const d = SP2_DRIVERS[k];
+      const d = SP2_DRIVERS[other.driver];
       if (row.textContent.indexOf(d.name) < 0) throw new Error('it does not name the driver');
       if (row.textContent.indexOf(d.truck) < 0) throw new Error('it does not name the rig');
       const av = row.querySelector('.sp2-av');

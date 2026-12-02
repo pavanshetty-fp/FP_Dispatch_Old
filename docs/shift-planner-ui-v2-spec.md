@@ -3376,3 +3376,104 @@ longer exists.
 90 steps green at 1512x950, clip check clean at rest, after a press inside the
 open rig, and after moving to another one. The collapse step now presses inside
 the open card and fails if it shuts.
+
+## Round 91 - the rig you are working on leads the list as a block
+
+The chosen rig's orders have led the column since round 64, but as the first
+few rows of a long list. In its natural order the column now leads with the
+BLOCK the Driver sort draws - head card, driver, rig, "4 orders · 7,750 gal" -
+and the rest of the list follows under it. Planned, All, or any other view: if
+a rig is chosen, its orders are one thing at the top.
+
+Inside the block the cards drop their driver line, as in any block, and the
+"1h later" labels go: the block answers what this driver is carrying, not the
+shape of the day. The rest of the list keeps both. The head card is draggable
+like any other block's, so the rig's whole run can be re-planned in one move.
+
+It holds only where the list has a natural order (`sp2Sort === 'time'`). Ranked
+by utilization the list is a ranking of candidates, so it stays a flat ranked
+list; sorted by driver the whole column is already blocks.
+
+### Cost
+
+90 steps green at 1512x950, clip check clean in All, Planned, grouped by driver
+and unplanned. The step checks the block leads the column, holds exactly that
+rig's visible orders, is headed by the driver, carries no repeated driver line
+or wait label, and that the planned cards below it still say whose they are.
+
+## Round 92 - V2, switched in place
+
+**One screen, two versions.** A V1 / V2 segment at the far right of the saved-
+views row, after the filters switch. `sp2Ver` is the whole of the state and
+`sp2V2()` the whole of the test; nothing is duplicated, so a change to the card,
+the chips or the drawing lands in both unless it is explicitly one or the other.
+
+**The head reads once, in both versions.** `74% · 7,750 of 10,500 gal` became
+`74% of 10,500 gal`. What is in the tanks and what is free is on the bar under
+the compartments, a few lines below; saying it twice on one card was the same
+sentence in two places.
+
+### What V2 changes
+
+**The offers move into a sheet.** "Fill the compartments with room left" is
+gone from the lane; a **Recommendation** button sits in the corner of the
+drawing's box and opens a 560px sheet: the rig drawn at the top with what is in
+its tanks and what is free, then an offer per recommendation - order, type,
+ship-to, address, match, gallons, window, run from the rack, its product lines,
+and where the fuel would land - each with **Add**. Adding plans it and redraws
+the sheet, so the drawing fills under the hand that is choosing. **Apply**
+closes it; the board behind has been moving with every Add.
+
+**The utilization moves onto the reading.** The "Truck utilization" chips are
+gone; hovering the share in the head brings up the table they stood for - a row
+per order with its product, the compartments it is in, its gallons and its
+share of the truck, and a total.
+
+### Cost
+
+91 steps green at 1512x950, clip check clean in V1, in V2, with the breakdown
+open and with the sheet open. The V2 step walks the whole path - both units
+gone, the head's wording, the breakdown's rows against the orders on the rig,
+the button, the sheet's size and drawing, an offer's match, Add filling the
+sheet without closing it, Apply closing it with the board agreeing - and puts
+the day back as it found it.
+
+## Round 93 - the recommendation card stays
+
+A card the sheet has shown once stays on it, added or not. Add it and the card
+does not change: a green tick and the word **Added** appear on its foot line,
+the line names the compartments its fuel went into ("In C4 and C5"), and the
+act beside it becomes **Remove**, which takes it off the rig and hands the card
+back as it was. The rig at the top of the sheet moves both ways with it.
+Tinting the whole card said the same thing a second time, loudly, and was taken
+back out (round 93a).
+
+The list only grows while the sheet is open: `sp2RecSeen` keeps the order the
+cards first appeared in and whatever the picker offers next joins the end, so
+nothing re-sorts under the hand. Each card keeps the match it was offered at
+(`sp2RecMatch`), since that is the number you decided on. When nothing more
+fits, the line that used to replace the list now sits under it: "Nothing else
+fits on LT-31 as it stands."
+
+### Cost
+
+91 steps green at 1512x950, clip check clean with the sheet open, after an add
+and after a remove. The step adds, checks the card stayed, carries a tick that
+says Added, did NOT change colour, offers Remove and no longer offers Add, then
+removes and checks the card and the rig both come back to where they were.
+
+## Round 94 - two corrections to V2
+
+**The added card keeps its colour.** A tinted card said the same thing the mark
+says, and louder. Added now reads as a green tick and the word **Added** on the
+card's foot line, with **Remove** beside it; the card itself is the card,
+whatever state it is in.
+
+**The Recommendation button sits top right** of the drawing's box, 10px from
+each edge, clear of the rig.
+
+### Cost
+
+91 steps green at 1512x950, clip check clean in V1, in V2 and with the sheet
+open. The step now checks the added card carries a tick and did NOT change
+colour.
