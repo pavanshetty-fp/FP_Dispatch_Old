@@ -659,6 +659,10 @@
             if ([...svgs].some(v => v.getBoundingClientRect().width >
                                     rg.getBoundingClientRect().width))
               throw new Error('the drawing is wider than the card it is in');
+            // held between a floor and a ceiling, and never stretched to the card
+            const aw = svgs[0].getBoundingClientRect().width;
+            if (aw < SP2_MT_MIN - 1 || aw > SP2_MT_MAX + 1)
+              throw new Error(dd.truck + ' is drawn ' + Math.round(aw) + 'px wide');
             // the compartments are drawn to the levels the rig is actually at
             if (!rg.querySelector('.sp2-mt-art .sp2-tank, .sp2-mt-art rect'))
               throw new Error('the drawing has no tanks');
@@ -669,6 +673,20 @@
             if (/compartment/i.test(rg.textContent))
               throw new Error('the rig card still counts its compartments');
           });
+          // a rig with fewer tanks is drawn shorter, not blown up to the column
+          const byComps = {};
+          [...document.querySelectorAll('#sp2HosSheet .sp2-mt')].forEach(x => {
+            const r3 = recs.filter(y => x.textContent.indexOf(y.orders[0]) >= 0)[0];
+            if (!r3) return;
+            const n = SP2_TRUCKS[SP2_DRIVERS[r3.k].truck].comps.length;
+            const v = x.querySelector('.sp2-mt-art .sp2-sv');
+            if (v) byComps[n] = Math.round(v.getBoundingClientRect().width);
+          });
+          const ns = Object.keys(byComps).map(Number).sort((a, b) => a - b);
+          for (let i = 1; i < ns.length; i++)
+            if (byComps[ns[i]] <= byComps[ns[i - 1]])
+              throw new Error('a longer rig is not drawn longer: ' +
+                              ns.map(n => n + ' tanks ' + byComps[n] + 'px').join(', '));
           // and the rig gets the wider half of the pair
           const cols = getComputedStyle(row().querySelector('.sp2-mt-pair'))
             .gridTemplateColumns.split(' ').map(parseFloat);
@@ -796,6 +814,13 @@
         if (rs.backgroundColor !== 'rgba(0, 0, 0, 0)' && rs.backgroundColor !== 'transparent')
           throw new Error('the rig\u2019s offer still carries a fill');
         if (btn.querySelector('svg')) throw new Error('the rig\u2019s offer still carries a mark');
+        // and it sits under the drawing, centred on it, clear of a trailer
+        const artBox = document.querySelector('.sp2-ln.on .sp2-rig-mid').getBoundingClientRect();
+        const bb = btn.getBoundingClientRect();
+        if (bb.top < artBox.bottom - 1)
+          throw new Error('the offer is level with the drawing, not under it');
+        if (Math.abs((bb.left + bb.right) / 2 - (artBox.left + artBox.right) / 2) > 2)
+          throw new Error('the offer is not centred on the drawing');
         btn.click();
         const sh = document.getElementById('sp2HosSheet');
         if (!sh.classList.contains('on')) throw new Error('the sheet did not open');

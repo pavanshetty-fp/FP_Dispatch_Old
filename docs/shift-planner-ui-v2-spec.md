@@ -3898,3 +3898,26 @@ green the whole time, at round 108's code and at round 107's.
 So round 108's commit message is wrong where it says the breakdown card
 standing open was what those failures were. The card WAS standing open, and
 that was a real bug worth fixing; it had nothing to do with the eight.
+
+## Round 110 - the drawing keeps its own length, and the offer moves under it
+
+A compartment never draws narrower than its floor, so every rig comes back from
+the drawing at its own width: a three-tank wagon is a short picture, a
+five-tank transport a long one. Stretching each one to fill the column threw
+that away and magnified the short rigs - a bobtail came out the length of a
+road train, and looked enormous for it.
+
+One factor is applied to every drawing in the sheet instead, held between 150
+and 300px. Three tanks now draw 208px, four 248px, five 289px, and the sheet
+reads as a fleet of different vehicles rather than one vehicle at one length.
+
+On the lane card, the rig's own Recommendation sat at the top right of the
+drawing's box, which on a hitched rig is where the trailer is. It sits under
+the drawing now, centred on it.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean at rest, on a hitched rig's lane
+and on all four tabs of the sheet. The step checks every drawing is inside the
+floor and ceiling, that a rig with more tanks is drawn longer than one with
+fewer, and that the offer is below the drawing and centred on it.

@@ -607,9 +607,9 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
   overflow:hidden;text-overflow:ellipsis;}
 .sp2-av.sm{width:22px;height:22px;flex-shrink:0;}
 .sp2-mt-art{margin:8px 0 2px;}
-/* drawn at a fixed width and scaled to the card: the sheet cannot know how
-   wide the column is at render time, and an SVG does not mind */
-.sp2-mt-art .sp2-sv{display:block;width:100%;height:auto;}
+/* at the width it was drawn at, never stretched to the card */
+.sp2-mt-art{display:flex;flex-direction:column;align-items:flex-start;}
+.sp2-mt-art .sp2-sv{display:block;width:auto;max-width:100%;height:auto;}
 .sp2-mt-art .sp2-sv + .sp2-sv{margin-top:2px;}
 .sp2-mt-kind{margin-top:8px;padding-top:8px;border-top:1px solid var(--fp-stroke-hairline);
   font-size:12px;color:var(--fp-ink-3);}
@@ -718,7 +718,9 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-rec-apply{align-items:center;gap:10px;}
 /* beside the drawing: one rig's own offer, which is a word rather than a
    button — the board's entry is the one that carries the violet and the mark */
-.sp2-rec-btn{position:absolute;right:12px;top:12px;border:none;background:none;padding:0;
+/* under the drawing and centred on it: at the top right it sat on the trailer
+   of a hitched rig, which is drawn taller than the box has air for */
+.sp2-rec-btn{align-self:center;margin-top:6px;border:none;background:none;padding:0;
   color:var(--fp-ink-2);font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;}
 .sp2-rec-btn:hover{color:var(--fp-ink-1);text-decoration:underline;}
 /* the version switch, at the far right of the view row */
@@ -7616,13 +7618,26 @@ function sp2RecTabPick(e, k) {
   sp2FleetDraw();
 }
 function sp2FleetClose() { sp2FleetOn = false; sp2HosClose(); }
-// the lane's drawing, small and bare, for the sheet: no numbers on the tanks,
-// no drop target — it is a picture of the rig, not a place to drop an order
+// The lane's drawing, small and bare, for the sheet: no numbers on the tanks,
+// no drop target — it is a picture of the rig, not a place to drop an order.
+//
+// A compartment never draws narrower than its floor, so every rig comes back
+// at ITS OWN width: a two-tank wagon is a short drawing, a five-tank transport
+// a long one. Stretched to fill the column they all came out the same length,
+// which magnified the short rigs until a bobtail looked like a road train. So
+// one factor is applied to every drawing in the sheet — the lengths keep their
+// proportions — and the result is held between a floor and a ceiling.
+var SP2_MT_ART = 0.6, SP2_MT_MIN = 150, SP2_MT_MAX = 300;
 function sp2MtArt(k) {
   sp2RigBare = true;
   var art = sp2RigSvg(k, 230);
   sp2RigBare = false;
-  return art;
+  return art.replace(/<svg([^>]*?)width="(\d+)"([^>]*?)height="(\d+)"/g,
+    function (m, a, w, b, h) {
+      var want = Math.max(SP2_MT_MIN, Math.min(SP2_MT_MAX, Math.round(+w * SP2_MT_ART)));
+      return '<svg' + a + 'width="' + want + '"' + b +
+             'height="' + Math.round(+h * (want / +w)) + '"';
+    });
 }
 function sp2FleetDraw() {
   if (!sp2FleetOn) return;
