@@ -3173,3 +3173,108 @@ deleted, like `_clip.js`.
 
 90 steps green at 1512x950, clip check clean with all six view tooltips forced
 open and at rest.
+
+## Round 83 - the reading is a match, and a banner
+
+**"No compartment on BT-4 can take it" was on every card.** It is a property of
+the RIG, not of any one order, so it is said once: a banner over the orders
+list (`#sp2Bn`, 8px each side, above the scroller), and only while it is true of
+every unplanned order on the list. The per-card sentence for that case is gone;
+the card's own reading still says "No room on BT-4", which is the part that is
+about the card.
+
+**The reading is a MATCH now, not a share of free space.** The question the
+utilization sort asks is whether the gallons ordered meet the gallons free, so
+that is what it answers: `fits / total`, the share of the ORDER the rig can
+take. 2,750 gal ordered against 2,750 free is **100% match**; 4,000 against
+2,800 is **70% match - needs a split order**. The old number was the inverse
+reading - how much of the free space the order would take - which answered a
+question nobody was asking at that moment and went past 100% on anything too
+big.
+
+**And it is a banner on the card, not a pill in its head.** `.sp2-fitbar` is the
+card's first child, `margin:-12px -14px 10px` so it runs edge to edge with no
+air above it or at its sides; the card's own `overflow:hidden` rounds its top
+corners. Green for a whole match, info-blue for one that needs a split, quiet
+grey for no room. The head is back to the order, its type, its status and the
+chevron.
+
+A splittable order still carries the sentence under its window saying what the
+split would put on, in gallons and compartments - the banner says how much, the
+sentence says what and where.
+
+### Cost
+
+90 steps green at 1512x950, clip check clean ranked, with the banner up, and in
+time order. The step now reads the bar's text against `f.pct`, checks the bar is
+the card's first child and flush to its rim on three sides, and checks the list
+banner is up only when every order on the list is stuck.
+
+## Round 84 - air above the folded strip
+
+The strip that holds at the top of the Driver & truck column once the open rig
+has scrolled past was sitting against the column's own header. It now has 10px
+above it.
+
+**Padding, not margin, and the strip spans the column.** `.sp2-fold` keeps its
+contract - a negative bottom margin equal to its own height, so showing and
+hiding it moves nothing - and `offsetHeight` counts padding but not margin, so
+the air had to be padding or the cancel would stop cancelling. The 16px gutters
+moved from margin to padding too, which leaves the card exactly where it was
+and gives the strip the full width of the column; with an opaque background
+that air masks the lanes instead of letting them scroll through it.
+
+### Cost
+
+90 steps green at 1512x950, clip check clean folded and at the top of the list.
+The fold step now checks the card sits at least 8px below the strip's top, that
+the strip spans the column, and that it is not transparent.
+
+## Round 85 - only the rig being worked on is open
+
+Every other lane is collapsed to its two head rows: who is driving, and what
+they are driving. Twenty expanded lanes were a column you scrolled past; now
+the whole roster is scannable and the open rig is the one thing with detail in
+it.
+
+**A collapsed lane says what the load plan occupies.** The truck row already
+carried the reading, so nothing new was needed: an untouched rig reads
+`Transport · 5 compartments · 10,500 gal`, and a partly planned one reads
+`4 orders · 73% · 2,050 of 2,800 gal` - how much of its tanks the plan has
+taken. Collapsed lanes are 68px against the open rig's 530.
+
+**The state is simpler than it was.** `sp2LaneShut` was a map of individually
+shut lanes that nothing ever wrote except the column's own tool, and lanes
+started open. It is one flag now - `sp2LanesOpen`, false by default - and
+`sp2LaneIsShut(k)` is `k !== sp2Driver && !sp2LanesOpen`. The tool opens them
+all and puts them back; the rig being worked on is open either way.
+
+**The suite follows the board.** Eleven steps read what is INSIDE an unselected
+lane - its bars, route, shift, warning banner, chips - so they open the lanes
+first through `openLanes()`, the way the tool does. The step that asserts the
+tool's own state asks for the default back first, since by then another step
+has opened them.
+
+### Cost
+
+90 steps green at 1512x950, clip check clean collapsed, expanded, and collapsed
+again.
+
+## Round 86 - the collapsed lane wears its fill
+
+A bar under the two head rows: the track is the rig's capacity, the fill is
+what is in its tanks. The numbers beside the rig say the same thing, but a
+column of twenty is read by its bars - 73, 78, 78, 80, 80, 86 down the roster
+is a shape you take in at a glance and a list of percentages you do not.
+
+It is `.sp2-ct-bar` again, the bar the compartments already wear, once for the
+whole rig: 6px, pill, `--fp-card-1` track, `--fp-ink-1` fill. An untouched rig
+shows an empty track, which answers "what is the full capacity" on its own.
+The open rig does not carry it - it has the compartments table, the drawing and
+the readings bar instead.
+
+### Cost
+
+90 steps green at 1512x950, clip check clean collapsed and expanded. The step
+now checks every collapsed lane carries the bar, that its width matches the
+tanks to within a point, and that the open rig does not carry it as well.

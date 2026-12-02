@@ -760,8 +760,14 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    negative bottom margin, so showing and hiding it moves nothing — otherwise
    the content it is triggered by would shift and it would flicker on and off.
    The list runs underneath it. */
+/* Air above it, so it does not sit against the column's own header: the strip
+   runs the full width and carries the gutters as padding, which keeps the card
+   where it was and gives the padding something opaque to be — a transparent
+   gap would let the lanes scroll through it. The top padding is INSIDE
+   offsetHeight, so the negative bottom margin still cancels the whole strip
+   and showing it moves nothing. */
 .sp2-fold{position:sticky;top:0;z-index:7;display:none;flex-direction:column;
-  margin:0 16px;cursor:pointer;}
+  margin:0;padding:10px 16px 0;background:var(--fp-surface-1b);cursor:pointer;}
 .sp2-fold.on{display:flex;}
 .sp2-fold-card{display:flex;align-items:center;gap:9px;padding:8px 12px;
   background:var(--fp-surface-1b);border:1px solid var(--fp-selected-border);
@@ -869,6 +875,12 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-ln-truck-id{font-size:14px;font-weight:600;color:var(--fp-ink-1);}
 .sp2-ln-comps{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 .sp2-ln-cap{margin-left:auto;font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;white-space:nowrap;}
+/* the same bar the compartments wear, once for the whole rig: the track is the
+   capacity, the fill is what is in the tanks */
+.sp2-ln-bar{display:block;margin-top:9px;height:6px;border-radius:9999px;
+  background:var(--fp-card-1);overflow:hidden;}
+.sp2-ln-bar>i{display:block;height:100%;background:var(--fp-ink-1);
+  transition:width .3s ease;}
 .sp2-ln-cap b{font-size:14px;font-weight:600;color:var(--fp-ink-1);}
 .sp2-trl-btn.sm{height:26px;padding:0 9px;font-size:12px;}
 
@@ -1067,6 +1079,27 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .sp2-ord-drv-t{margin-left:auto;font-size:12px;color:var(--fp-ink-3);white-space:nowrap;
   font-variant-numeric:tabular-nums;}
+/* The fit reading is the card's own banner: edge to edge across its top, no
+   air above it or at its sides, because it speaks for the whole card. The
+   card's overflow:hidden rounds its corners for it. */
+.sp2-fitbar{margin:-12px -14px 10px;padding:0 14px;height:26px;
+  display:flex;align-items:center;font-size:12px;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background:var(--chip);color:var(--fp-ink-3);}
+.sp2-fitbar.perfect{background:color-mix(in oklab,var(--status-success) 14%,var(--fp-surface-1b));
+  color:color-mix(in oklab,var(--status-success) 84%,#0b0d12);}
+.sp2-fitbar.split{background:color-mix(in oklab,var(--status-info) 13%,var(--fp-surface-1b));
+  color:color-mix(in oklab,var(--status-info) 82%,#0b0d12);}
+/* Said once over the list, not on every card: the banner unit, 8px each side. */
+.sp2-bn{display:flex;align-items:center;gap:8px;margin:8px 8px 0;padding:9px 12px;
+  border:1px solid color-mix(in oklab,var(--status-caution) 38%,var(--fp-surface-1b));
+  border-radius:var(--r-md);
+  background:color-mix(in oklab,var(--status-caution) 12%,var(--fp-surface-1b));
+  color:color-mix(in oklab,var(--status-caution) 82%,#0b0d12);
+  font-size:12px;line-height:1.45;}
+.sp2-bn[hidden]{display:none;}
+.sp2-bn>svg{flex-shrink:0;}
+.sp2-bn b{font-weight:600;}
 /* ranked by fit, the reading is a pill beside the order number */
 /* a flex box drops the whitespace between its children, so "100%" and
    "utilization" need the gap putting back */
@@ -1708,6 +1741,8 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
         <!-- unit.chip-shelf — this column's share of what the head applied -->
         <div class="sp2-shelf" id="sp2ShelfO" style="display:none;"></div>
       </div>
+
+      <div class="sp2-bn" id="sp2Bn" hidden></div>
 
       <div class="sp2-tl-wrap" id="sp2TlWrap">
         <div class="sp2-tl" id="sp2Tl"></div>
@@ -3166,34 +3201,33 @@ function sp2FitChip(o) {
     return od ? '<span class="sp2-who" title="Planned on ' + od.name + '">' +
                   od.name.split(' ')[0] + ' \u00b7 ' + od.truck + '</span>' : '';
   }
+  return '';
+}
+// The reading is the card's own banner, across the top of it: it is about the
+// whole card, not one more fact in the head's row. And it is a MATCH — the
+// gallons asked for against the gallons free — because that is the question
+// the sort is asking. 100% is the whole order; anything less is the share a
+// split would put on.
+function sp2FitBar(o) {
+  if (o.driver) return '';
   var f = sp2FitFor(sp2Driver, o);
   if (!f) return '';
   var d = SP2_DRIVERS[sp2Driver];
-  var why = 'Against ' + d.name + ' · ' + d.truck + ' — ' + f.fits.toLocaleString() +
+  var why = 'Against ' + d.name + ' \u00b7 ' + d.truck + ' \u2014 ' + f.fits.toLocaleString() +
             ' of ' + f.total.toLocaleString() + ' gal would load, taking the truck to ' +
             f.rigPct + '% of its ' + f.cap.toLocaleString() + ' gal';
-  // The reading is against the capacity that is actually free: how much of it
-  // this order would take up. Only an order that goes on WHOLE gets a
-  // percentage — one that needs splitting is not 100% of anything, and one the
-  // compartments cannot take at all is not a percentage of anything.
-  if (!f.fits) {
-    var rr = sp2RigRoom(sp2Driver);
-    return '<span class="sp2-fit none" title="' + why + '. ' +
-      (rr.over
-        ? d.truck + ' is ' + rr.over.toLocaleString() + ' gal over capacity, so nothing ' +
-          'can be added until an order comes off it'
-        : 'Every compartment with room is holding another product, so none of it can go on') +
-      '.">No room</span>';
-  }
-  // A split is a choice, not a requirement: no pill. The sentence under the
-  // window already says what splitting it would put on, which is the whole of
-  // what there is to say.
-  if (f.splits) return '';
-  var pct = f.room ? Math.round(f.total / f.room * 100) : 0;
-  var cls = pct >= 95 ? 'perfect' : pct >= 70 ? 'full' : pct >= 35 ? 'part' : 'low';
-  return '<span class="sp2-fit ' + cls + '" title="' + why + '. It takes ' + pct +
-    '% of the ' + f.room.toLocaleString() + ' gal that is free.">' +
-    '<b>' + pct + '%</b> of free space</span>';
+  // Why nothing fits is the same sentence on every card, so it is said once,
+  // in the banner over the list.
+  if (!f.fits)
+    return '<div class="sp2-fitbar none" title="' + why + '.">No room on ' + d.truck + '</div>';
+  var pct = f.pct;
+  return '<div class="sp2-fitbar ' + (pct >= 100 ? 'perfect' : 'split') + '" title="' + why +
+    '. The ' + f.room.toLocaleString() + ' gal free covers ' + pct + '% of the ' +
+    f.total.toLocaleString() + ' gal ordered.">' +
+    (pct >= 100
+      ? '100% match'
+      : pct + '% match \u2014 needs a split order') +
+    '</div>';
 }
 // What splitting it would actually put on, in gallons and compartments. Not a
 // pill: a pill is a reading, and this is a sentence about what would happen.
@@ -3214,16 +3248,9 @@ function sp2FitSplitLine(o) {
   var f = sp2FitFor(sp2Driver, o);
   if (!f) return '';
   var d = SP2_DRIVERS[sp2Driver];
-  // Nothing places. The pill says "No room"; the line says why, because the
-  // reason decides what to do about it — take an order off, or try another rig.
-  if (!f.fits) {
-    var rr = sp2RigRoom(sp2Driver);
-    return '<div class="sp2-fitsplit none">' + (rr.over
-      ? '<b>' + d.truck + '</b> is ' + rr.over.toLocaleString() + ' gal over capacity. ' +
-        'Take an order off it before adding this one.'
-      : 'No compartment on <b>' + d.truck + '</b> can take it — every one with room is ' +
-        'holding another product.') + '</div>';
-  }
+  // Nothing places. The card's banner says "No room"; WHY is the same sentence
+  // on every card in the list, so it is said once, above the list.
+  if (!f.fits) return '';
   // It goes on whole: the pill carries the reading, and there is no split to
   // describe.
   if (!f.splits) return '';
@@ -3391,6 +3418,9 @@ function sp2CardV3(o, style) {
       'draggable="true" ondragstart="sp2DragStart(event,\'' + o.id + '\')" ondragend="sp2DragEnd()" ' +
       'onclick="sp2PickOrder(\'' + o.id + '\')" title="Drag onto the truck to load it">' +
 
+    // ── the reading, edge to edge across the card's top ──
+    (!planned && SP2_DRIVERS[sp2Driver] ? sp2FitBar(o) : '') +
+
     // ── unit 1 · which order, where it goes, when ──
     '<div class="sp2-card-top">' +
       // the tick gathers orders to drag onto a rig; a planned order is already
@@ -3400,11 +3430,9 @@ function sp2CardV3(o, style) {
           'onclick="sp2TogglePick(event,\'' + o.id + '\')"></button>') +
       '<span class="sp2-ord">' + o.id + '</span>' +
       '<span class="sp2-kind" title="' + o.type + '">' + o.type.charAt(0) + '</span>' +
-      // A driver is selected, so what this order would do to that rig is always
-      // worth knowing \u2014 it used to render only while the list was sorted by
-      // utilization, which hid the reading and the split line the moment the
-      // list went back to time order.
-      (!planned && SP2_DRIVERS[sp2Driver] ? sp2FitChip(o) : '') +
+      // Nothing about the rig in the head: an unplanned order's reading is the
+      // card's banner, and a planned one names its driver under the window.
+
       (o.split
         ? '<span class="sp2-pill sp2-pill-split" title="' +
             (o.split.of
@@ -3524,20 +3552,23 @@ function sp2CardsAll() {
 // \u2014 the two head rows \u2014 and everything under them is what the press opens or
 // shuts: the shift, the route, the load and the stops. Lanes start open, so
 // the first press collapses.
-var sp2LaneShut = {};
+// Only the rig being worked on is open. Every other lane is collapsed to its
+// two head rows \u2014 who is driving and what they are driving, with what the load
+// plan already occupies of the tanks \u2014 because a column of twenty expanded
+// lanes is a column you scroll past, not one you read. The column's own tool
+// opens them all when you want to compare.
+var sp2LanesOpen = false;
+function sp2LaneIsShut(k) { return k !== sp2Driver && !sp2LanesOpen; }
 function sp2LanesAll() {
-  var any = Object.keys(sp2LaneShut).length > 0;
-  sp2LaneShut = {};
-  if (!any) sp2DriverKeys().forEach(function (k) { sp2LaneShut[k] = true; });
+  sp2LanesOpen = !sp2LanesOpen;
   sp2RenderUnit();
 }
 function sp2LanesAllBtn() {
   var b = document.getElementById('sp2LaneAllBtn');
   if (!b) return;
-  var shut = Object.keys(sp2LaneShut).length > 0;
-  b.classList.toggle('on', shut);
-  b.title = shut ? 'Expand every lane' : 'Collapse every lane';
-  b.innerHTML = shut ? sp2IcoExpand() : sp2IcoCollapse();
+  b.classList.toggle('on', !sp2LanesOpen);
+  b.title = sp2LanesOpen ? 'Collapse the other lanes' : 'Expand every lane';
+  b.innerHTML = sp2LanesOpen ? sp2IcoCollapse() : sp2IcoExpand();
 }
 function sp2CardsAllBtn() {
   var b = document.getElementById('sp2AllBtn');
@@ -3719,6 +3750,32 @@ function sp2RenderVertical(orders) {
     (ranked ? '' : '<div class="sp2-vt-rail"></div>') + rows + '</div>';
 }
 
+// Why nothing on this list can go on the chosen rig is a property of the RIG,
+// not of any one order \u2014 the same sentence on every card. So it is said once,
+// over the list, and only while it is true of every order there.
+function sp2BnDraw() {
+  var el = document.getElementById('sp2Bn');
+  if (!el) return;
+  var d = SP2_DRIVERS[sp2Driver];
+  var open = sp2Visible().filter(function (o) { return !sp2Planned(o); });
+  var stuck = d && open.length && open.every(function (o) {
+    var f = sp2FitFor(sp2Driver, o);
+    return f && !f.fits;
+  });
+  if (!stuck) { el.hidden = true; el.innerHTML = ''; return; }
+  var rr = sp2RigRoom(sp2Driver);
+  el.hidden = false;
+  el.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="13"/>' +
+      '<line x1="12" y1="16.5" x2="12.01" y2="16.5"/></svg>' +
+    '<span>' + (rr.over
+      ? '<b>' + d.truck + '</b> is ' + rr.over.toLocaleString() + ' gal over capacity \u2014 ' +
+        'take an order off it before anything else goes on.'
+      : 'No compartment on <b>' + d.truck + '</b> can take any of these orders \u2014 ' +
+        'every one with room is holding another product.') + '</span>';
+}
+
 function sp2RenderTimeline() {
   var orders = sp2Visible();
   var tl = document.getElementById('sp2Tl');
@@ -3728,6 +3785,7 @@ function sp2RenderTimeline() {
     tl.style.padding = '0';
     tl.innerHTML = sp2RenderVertical(orders);
     sp2Counts();
+    sp2BnDraw();
     return;
   }
   tl.classList.remove('sp2-flow');
@@ -3748,6 +3806,7 @@ function sp2RenderTimeline() {
     tl.innerHTML = '<div class="sp2-ruler">' + ruler + '</div>' +
       '<div class="sp2-empty">No orders in this window — widen the shift range or clear the filter.</div>';
     sp2Counts();
+    sp2BnDraw();
     return;
   }
 
@@ -3790,6 +3849,7 @@ function sp2RenderTimeline() {
     '<div class="sp2-lanes" style="width:' + trackW + 'px;">' + lanesHtml + '</div>';
   sp2FitLanes();
   sp2Counts();
+  sp2BnDraw();
 }
 
 // The constants above are an estimate made before the cards are in the page,
@@ -6671,7 +6731,7 @@ function sp2StopChips(k, mine, over) {
 }
 
 function sp2LaneHtml(k) {
-  var shut = !!sp2LaneShut[k];
+  var shut = sp2LaneIsShut(k);
   var d = SP2_DRIVERS[k], t = SP2_TRUCKS[d.truck];
   var caps = t.comps.map(function (c) { return c.cap; });
   var trl = d.trailer ? SP2_TRAILERS[d.trailer] : null;
@@ -6779,6 +6839,15 @@ function sp2LaneHtml(k) {
         // beside the gallons they change — not in a row about what the rig IS.
         '' +
       '</div>' +
+
+      // Collapsed, the lane still shows the fill as a shape: one track the
+      // width of the tanks, filled by what is in them. The numbers beside the
+      // rig say the same thing, but a row of twenty is read by its bars.
+      (shut
+        ? '<span class="sp2-ln-bar" title="' + q.toLocaleString() + ' of ' +
+            cap.toLocaleString() + ' gal in the tanks"><i style="width:' + pct +
+            '%;"></i></span>'
+        : '') +
 
       // A shut lane with nothing planned on it says so, and nothing else:
       // five empty boxes and a "0 orders" are a row of furniture.

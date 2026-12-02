@@ -11,6 +11,11 @@
   const fire = (el, ev) => el.dispatchEvent(new Event(ev, { bubbles: true }));
   // V2 asks before it clears a rig; V1 does not. Tests want the act itself.
   const unloadRig = k => (window.sp2ClearGo || window.sp2UnloadGo || window.sp2Unload)(k);
+  // Only the rig being worked on is open; the rest are collapsed to their two
+  // head rows. A step that reads what is INSIDE another lane opens them first,
+  // the way the column's own tool does.
+  const openLanes = () => { if (typeof sp2LanesOpen !== 'undefined' && !sp2LanesOpen) sp2LanesAll(); };
+  const shutLanes = () => { if (typeof sp2LanesOpen !== 'undefined' && sp2LanesOpen) sp2LanesAll(); };
 
   if (out.page.startsWith('create-order')) {
     step('pick customer', () => {
@@ -591,6 +596,7 @@
       sp2PickDriver('d0');
     });
     step('the selected lane is drawn, the rest are bars', () => {
+      openLanes();
       const lanes = [...document.querySelectorAll('.sp2-ln')];
       const svgs = document.querySelectorAll('.sp2-sv');
       if (svgs.length !== 1)
@@ -791,6 +797,7 @@
       }
     });
     step('bars show the level without the truck', () => {
+      openLanes();
       const lane = [...document.querySelectorAll('.sp2-ln')].find(l => !l.classList.contains('on'));
       const k = lane.dataset.k, d = SP2_DRIVERS[k];
       let caps = SP2_TRUCKS[d.truck].comps.map(c => c.cap), load = d.load.slice();
@@ -1123,6 +1130,7 @@
       if (cab.left > tank.left) throw new Error('the cab is still behind the tank');
     });
     step('an unselected lane is one box, divided', () => {
+      openLanes();
       const lane = [...document.querySelectorAll('.sp2-ln')].find(l => !l.classList.contains('on'));
       const boxes = lane.querySelectorAll('.sp2-barbox');
       if (!boxes.length) throw new Error('no box');
@@ -1199,21 +1207,16 @@
         // under the window instead, since splitting is a choice, not a verdict
         const o2 = V2 ? SP2_ORDERS.filter(x => x.id === c.dataset.id)[0] : null;
         const sp2 = o2 && !o2.driver && sp2Driver ? sp2FitFor(sp2Driver, o2) : null;
-        if (sp2 && sp2.splits) {
-          if (c.querySelector('.sp2-card-top .sp2-fit'))
-            throw new Error(c.dataset.id + ' can be split and still wears a pill');
-          if (!c.querySelector('.sp2-fitsplit'))
-            throw new Error(c.dataset.id + ' can be split and the card says nothing');
-          return;
-        }
-        if (V2 && !c.querySelector('.sp2-card-top .sp2-fit'))
+        if (sp2 && sp2.splits && !c.querySelector('.sp2-fitsplit'))
+          throw new Error(c.dataset.id + ' can be split and the card says nothing');
+        if (V2 && !c.querySelector('.sp2-fitbar'))
           throw new Error('an unplanned card carries no reading against the rig');
         if (!V2 && !c.querySelector('.sp2-fit'))
           throw new Error('an unplanned card has no fit on it');
       });
       // a planned order is already on a truck; fit means nothing for it
       sp2SetQuick('planned');
-      if (document.querySelector('.sp2-card .sp2-fit'))
+      if (document.querySelector('.sp2-card .sp2-fitbar'))
         throw new Error('a planned order still carries a fit');
       sp2SetQuick('unplanned');
     });
@@ -1283,7 +1286,7 @@
           throw new Error('the fit did not change with the driver');
         return;
       }
-      const first = () => document.querySelector('.sp2-card .sp2-fit').textContent;
+      const first = () => document.querySelector('.sp2-card .sp2-fitbar').textContent;
       const a = first();
       sp2PickDriver('d2');                       // a bigger truck
       if (first() === a) throw new Error('the fit did not change with the driver');
@@ -1321,6 +1324,7 @@
     });
     step(V2 ? 'a lane gives the shift, and the hours one hover away'
             : 'every lane carries the four Samsara clocks', () => {
+      openLanes();
       const lanes = [...document.querySelectorAll('.sp2-ln')];
       if (!lanes.length) throw new Error('no lanes on screen');
       if (V2) {
@@ -1387,6 +1391,7 @@
       });
     });
     step('a driver out of hours is flagged where it matters', () => {
+      openLanes();
       // the warning is only worth anything on a driver you could still pick
       const tight = Object.keys(SP2_DRIVERS)
         .filter(k => sp2HosWorst(SP2_DRIVERS[k].hos) !== 'ok' && sp2Avail(SP2_DRIVERS[k]));
@@ -2268,6 +2273,7 @@
     });
 
     if (V2) step('both columns carry the same two tools', () => {
+      shutLanes();                      // back to how the board opens
       // whatever one column can do to itself, the other can too
       const ords = document.querySelector('.sp2-col-orders .sp2-tools-r');
       const drvs = document.querySelector('.sp2-col-unit .sp2-tools-r');
@@ -2282,28 +2288,51 @@
       // and the lanes collapse the way the cards do, by the same icon
       const lb = document.getElementById('sp2LaneAllBtn');
       if (!lb) throw new Error('the driver column has no expand-all');
-      if (!/Collapse/.test(lb.title)) throw new Error('lanes start open, so it should offer to collapse');
-      if (lb.querySelectorAll('circle').length !== 1)
-        throw new Error('collapse-all is not the one-line icon');
+      // Only the rig being worked on is open, so the tool starts by offering
+      // to expand the rest — the opposite of the cards, which start open.
+      if (!/Expand/.test(lb.title))
+        throw new Error('the other lanes start collapsed, so it should offer to expand');
+      if (lb.querySelectorAll('circle').length !== 3)
+        throw new Error('expand-all is not the three-line icon');
       const lanes = () => [...document.querySelectorAll('.sp2-ln')];
-      if (!lanes().length) throw new Error('no lanes to collapse');
-      const tall = lanes()[0].getBoundingClientRect().height;
-      lb.click();
-      if (document.querySelector('.sp2-ln .sp2-rt,.sp2-ln .sp2-ln-stops'))
+      const other = () => lanes().find(l => !l.classList.contains('on'));
+      if (!lanes().length) throw new Error('no lanes to expand');
+      // a collapsed lane keeps its two head rows and nothing else
+      if (document.querySelector('.sp2-ln:not(.on) .sp2-rt,.sp2-ln:not(.on) .sp2-ln-stops'))
         throw new Error('a collapsed lane still shows its day');
       if (!lanes().every(l => l.querySelector('.sp2-ln-truck')))
         throw new Error('a collapsed lane dropped its rig');
-      if (lanes()[0].getBoundingClientRect().height >= tall)
-        throw new Error('collapsing the lanes saved no height');
-      if (!/Expand/.test(lb.title)) throw new Error('shut, it does not offer to expand');
-      if (lb.querySelectorAll('circle').length !== 3)
-        throw new Error('expand-all is not the three-line icon');
+      // and it shows the fill as a shape, not only as a number
+      lanes().filter(l => !l.classList.contains('on')).forEach(l => {
+        const k2 = l.dataset.k, bar = l.querySelector('.sp2-ln-bar > i');
+        if (!bar) throw new Error(SP2_DRIVERS[k2].truck + ' is collapsed with no fill bar');
+        const r2 = sp2RigRoom(k2);
+        const want = r2.cap ? Math.round(r2.used / r2.cap * 100) : 0;
+        if (Math.abs(parseFloat(bar.style.width) - want) > 1)
+          throw new Error(SP2_DRIVERS[k2].truck + '\u2019s bar reads ' + bar.style.width +
+                          ', its tanks hold ' + want + '%');
+      });
+      const openLane = lanes().find(l => l.classList.contains('on'));
+      if (openLane && openLane.querySelector('.sp2-ln-bar'))
+        throw new Error('the open rig carries the collapsed bar as well as its table');
+      const short = other().getBoundingClientRect().height;
       lb.click();
-      if (lanes()[0].getBoundingClientRect().height !== tall)
-        throw new Error('expanding did not put the lanes back');
+      if (other().getBoundingClientRect().height <= short)
+        throw new Error('expanding the lanes added no height');
+      if (!/Collapse/.test(lb.title)) throw new Error('open, it does not offer to collapse');
+      if (lb.querySelectorAll('circle').length !== 1)
+        throw new Error('collapse-all is not the one-line icon');
+      lb.click();
+      if (other().getBoundingClientRect().height !== short)
+        throw new Error('collapsing did not put the lanes back');
+      // and the rig being worked on is open either way
+      const sel = lanes().find(l => l.classList.contains('on'));
+      if (sel && !sel.querySelector('.sp2-two'))
+        throw new Error('the rig being worked on is collapsed too');
     });
 
     if (V2) step('the planner opens on a rig that can still be planned', () => {
+      openLanes();
       // It opened on the one rig the day plans past its tanks, where nothing
       // can be added: every order read "No room" and no split was on offer,
       // because none is possible there.
@@ -2343,6 +2372,7 @@
     });
 
     if (V2) step('the day shows a rig planned past its tanks', () => {
+      openLanes();
       // the banner, its readings and the split are all behind one state; a day
       // that never reaches it hides the lot
       const over = [...document.querySelectorAll('.sp2-ln')]
@@ -2583,52 +2613,54 @@
       // the reading is about the rig, not about the sort: a driver is selected,
       // so it stands in time order too
       sp2SetSort('time');
-      if (!document.querySelector('.sp2-card .sp2-fit, .sp2-card .sp2-fitsplit'))
+      if (!document.querySelector('.sp2-card .sp2-fitbar'))
         throw new Error('the reading vanishes when the list is not ranked by it');
 
       sp2SetSort('fit');
       const cards = [...document.querySelectorAll('.sp2-card')];
       if (!cards.length) throw new Error('nothing in the list');
       const first = cards[0];
-      if (!first.querySelector('.sp2-fit, .sp2-fitsplit'))
+      if (!first.querySelector('.sp2-fitbar'))
         throw new Error('ranked by fit, the card does not say what the fit is');
+      // the reading is the card's own banner: its first child, edge to edge
+      // across the top, nothing between it and the card's rim
+      const bar0 = first.querySelector('.sp2-fitbar');
+      if (first.firstElementChild !== bar0)
+        throw new Error('the reading is not the first thing on the card');
+      const bb = bar0.getBoundingClientRect(), cb = first.getBoundingClientRect();
+      if (bb.top - cb.top > 2 || bb.left - cb.left > 2 || cb.right - bb.right > 2)
+        throw new Error('the reading is inset from the card by ' +
+          Math.round(Math.max(bb.top - cb.top, bb.left - cb.left, cb.right - bb.right)) + 'px');
 
       // every reading is the model's, and it is a percentage
       cards.slice(0, 8).forEach(c => {
         const o = SP2_ORDERS.filter(x => x.id === c.dataset.id)[0];
         if (!o || o.driver) return;
         const f = sp2FitFor(k, o);
-        const said = c.querySelector('.sp2-fit');
-        // An order that would have to be split wears no pill: a split is a
-        // possibility the dispatcher may take, not a requirement, so the
-        // sentence under the window is the whole of what is said about it.
-        if (f.fits && f.splits) {
-          if (said)
-            throw new Error(o.id + ' can be split and still wears a pill: ' + said.textContent);
-        } else if (!said) throw new Error(o.id + ' carries no reading');
-        // Read against the capacity that is actually free. Only an order that
-        // goes on whole is a percentage of anything: one that would have to be
-        // split is not 100% of the free space, and one no compartment can take
-        // is not a percentage at all.
+        const said = c.querySelector('.sp2-fitbar');
+        if (!said) throw new Error(o.id + ' carries no reading');
+        // The reading is a MATCH: the gallons ordered against the gallons free.
+        // 100% is the whole order; anything less is what a split would put on;
+        // nothing placeable is not a percentage at all.
         if (!f.fits) {
           if (!/No room/.test(said.textContent))
             throw new Error(o.id + ' can load nothing and does not say so: ' + said.textContent);
           if (/%/.test(said.textContent))
             throw new Error(o.id + ' can load nothing and still shows a percentage');
-        } else if (f.splits) {
-          /* no pill at all — asserted above */
         } else {
-          const want = Math.round(f.total / f.room * 100);
-          if (said.textContent.indexOf(want + '%') < 0)
-            throw new Error(o.id + ' says "' + said.textContent.trim() + '", it takes ' + want +
-                            '% of the free space');
-          if (!/free space/.test(said.textContent))
-            throw new Error('the reading does not say what it is of: ' + said.textContent);
-          if (want > 100)
-            throw new Error(o.id + ' takes more than the free space and reads as whole');
+          const want = f.pct;
+          if (said.textContent.indexOf(want + '% match') < 0)
+            throw new Error(o.id + ' says "' + said.textContent.trim() + '", the free space covers ' +
+                            want + '% of what was ordered');
+          if (f.splits && !/needs a split/.test(said.textContent))
+            throw new Error(o.id + ' needs splitting and the reading does not say so');
+          if (!f.splits && want !== 100)
+            throw new Error(o.id + ' goes on whole and reads as ' + want + '%');
+          if (!f.splits && /needs a split/.test(said.textContent))
+            throw new Error(o.id + ' goes on whole and still asks for a split');
         }
-        if (said && said.closest('.sp2-card-top') === null)
-          throw new Error('the fit pill is not beside the order number');
+        if (said.closest('.sp2-card-top'))
+          throw new Error('the reading is back inside the head row');
         // Every card against a chosen rig carries a line as well as a pill:
         // what a split would put on, or why nothing places at all.
         const sp = c.querySelector('.sp2-fitsplit');
@@ -2652,12 +2684,9 @@
           if (whole !== share && sp.textContent.indexOf(whole + '%') >= 0)
             throw new Error('the split reads the whole order as a share of the free space');
         } else if (!f.fits) {
-          if (!sp || !sp.classList.contains('none'))
-            throw new Error(o.id + ' places nothing and the card does not say why');
-          if (!/over capacity|another product/.test(sp.textContent))
-            throw new Error('it does not give the reason: ' + sp.textContent);
-          if (/%/.test(sp.textContent))
-            throw new Error('a card that places nothing still shows a percentage');
+          // why nothing places is the same sentence on every card, so it is
+          // said once over the list, never card by card
+          if (sp) throw new Error(o.id + ' repeats the reason the whole list shares');
         } else if (sp) {
           throw new Error(o.id + ' goes on whole and still carries a split line');
         }
@@ -2689,6 +2718,30 @@
             throw new Error(seq[i] + ' takes ' + pb + '% of the free space and ranks below ' +
                             seq[i - 1] + ' at ' + pa + '%');
         }
+      }
+
+      // why nothing places is said ONCE, over the list, and only while it is
+      // true of every order on it
+      const bn = document.getElementById('sp2Bn');
+      if (!bn) throw new Error('the orders list has no banner of its own');
+      const openNow = sp2Visible().filter(o => !sp2Planned(o));
+      const allStuck = openNow.length > 0 &&
+        openNow.every(o => { const f2 = sp2FitFor(k, o); return f2 && !f2.fits; });
+      if (allStuck) {
+        if (bn.hidden) throw new Error('nothing on the list can go on and the list does not say so');
+        if (!/over capacity|another product/.test(bn.textContent))
+          throw new Error('the banner gives no reason: ' + bn.textContent);
+        if (bn.textContent.indexOf(SP2_DRIVERS[k].truck) < 0)
+          throw new Error('the banner does not name the rig it is about');
+        // on top of the list, 8px each side, as every banner is
+        const col = document.querySelector('.sp2-col-orders').getBoundingClientRect();
+        const bnb = bn.getBoundingClientRect();
+        if (Math.round(bnb.left - col.left) !== 8 || Math.round(col.right - bnb.right) !== 8)
+          throw new Error('the banner is not 8px from each side of the column');
+        if (bnb.top > document.getElementById('sp2TlWrap').getBoundingClientRect().top)
+          throw new Error('the banner is not above the list');
+      } else if (!bn.hidden) {
+        throw new Error('the banner is up while some of the list can still go on');
       }
 
       // nothing may be offered that the rig has no room to be committed to
@@ -2997,6 +3050,7 @@
     });
 
     if (V2) step('the chips say how well each order fits, and which fit best', () => {
+      openLanes();
       sp2SetDrvFilter('available');
       const lane = [...document.querySelectorAll('.sp2-ln')]
         .find(l => SP2_ORDERS.filter(o => o.driver === l.dataset.k).length >= 3);
@@ -3271,6 +3325,16 @@
       if (Math.abs(fb.top - hb.top) > 1)
         throw new Error('the strip slid to ' + (fb.top - hb.top).toFixed(1) + 'px');
       if (!fold.classList.contains('on')) throw new Error('it let go on the way down');
+
+      // it does not sit against the column's header: air above it, and the
+      // strip spans the column so the lanes cannot scroll through that air
+      const fcard = fold.querySelector('.sp2-fold-card').getBoundingClientRect();
+      const air = Math.round(fcard.top - fb.top);
+      if (air < 8) throw new Error('the folded card sits ' + air + 'px under the header');
+      if (Math.round(fb.width) !== Math.round(hb.width))
+        throw new Error('the strip does not span the column, so the air above it is see-through');
+      if (getComputedStyle(fold).backgroundColor === 'rgba(0, 0, 0, 0)')
+        throw new Error('the strip is transparent and the lanes show through its air');
 
       // the banner sits against the card, with the fill of the tanks in it
       const card = fold.querySelector('.sp2-fold-card');
@@ -3788,6 +3852,7 @@
     });
 
     if (V2) step('a loaded driver card runs the day down a rail', () => {
+      openLanes();
       sp2SetDrvFilter('all');
       const k = Object.keys(SP2_DRIVERS)
         .find(x => SP2_ORDERS.filter(o => o.driver === x).length >= 2);
@@ -4086,7 +4151,7 @@
       });
       if (V2) {
         // unplanned: how it would fit · planned: who already has it
-        if (!head.querySelector('.sp2-fit,.sp2-who'))
+        if (!head.querySelector('.sp2-who'))
           throw new Error('the head says neither the fit nor who has it');
         if (!L.querySelector('.sp2-meta')) throw new Error('the window and the run are not in the band');
         if (!L.querySelector('.sp2-when')) throw new Error('the card does not state its delivery window');
@@ -4237,6 +4302,7 @@
       sp2ResetWidth();
     });
     step('an assigned order leaves the orders column', () => {
+      openLanes();
       sp2SetQuick('unplanned');
       const un = SP2_ORDERS.filter(o => !o.driver)[0];
       const onList = () => [...document.querySelectorAll('.sp2-card .sp2-ord')].some(e => e.textContent === un.id);
@@ -4266,6 +4332,7 @@
         throw new Error('nothing said why it was refused');
     });
     step('too many gallons is flagged, with ways out', () => {
+      openLanes();
       // load a rig past its capacity and see what the lane says
       const lane = [...document.querySelectorAll('.sp2-ln')].find(l => !l.classList.contains('on'));
       const k = lane.dataset.k;
@@ -4544,6 +4611,7 @@
       sp2FitRig();
     });
     step('every lane states its load', () => {
+      openLanes();
       document.querySelectorAll('.sp2-ln').forEach(l => {
         if (!l.querySelector('.sp2-ln-truck-id').textContent.trim()) throw new Error('a lane has no truck');
         const planned = SP2_ORDERS.some(o => o.driver === l.dataset.k);
