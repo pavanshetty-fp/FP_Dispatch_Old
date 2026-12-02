@@ -460,6 +460,15 @@
       try {
         const btn = document.getElementById('sp2RecsBtn');
         if (!btn) throw new Error('the driver column has no recommendations entry');
+        // the board's entry is the Unified View's button: the sparkle, the
+        // violet outline, the count in a wash of the same violet
+        if (!btn.querySelector('.sp2-recs-spark'))
+          throw new Error('the recommendations button has no sparkle');
+        const bs = getComputedStyle(btn);
+        if (bs.borderTopStyle === 'none' || Number(bs.borderTopWidth.replace('px', '')) < 1)
+          throw new Error('the recommendations button is not outlined');
+        if (bs.borderTopColor === bs.color)
+          throw new Error('the outline is not the sparkle\u2019s violet');
         const rule = document.querySelector('.sp2-col-unit .sp2-tools-rule');
         if (!rule) throw new Error('nothing divides it from the column\u2019s icons');
         if (rule.getBoundingClientRect().left < document.querySelector('.sp2-col-unit .sp2-pop-out')
@@ -511,6 +520,20 @@
 
         // the tabs at the head: the whole day, then each kind of pairing
         const tabs = [...sh.querySelectorAll('.sp2-rec-tabs .sp2-seg-btn')];
+        // they sit on the sheet's own padding, not an extra line below it
+        const bodyTop = document.getElementById('sp2HosBody').getBoundingClientRect().top;
+        const air = Math.round(sh.querySelector('.sp2-rec-tabs').getBoundingClientRect().top
+                               - bodyTop);
+        if (air > 20) throw new Error('there is ' + air + 'px of air above the tabs');
+        // and the day has enough drops of several grades to show what they
+        // look like — a one-product order is the easy case
+        const several = recs.filter(r => r.orders.some(id => {
+          const o = SP2_ORDERS.filter(x => x.id === id)[0];
+          return o && sp2Lines(o).length > 1;
+        }));
+        if (several.length < 4)
+          throw new Error('only ' + several.length +
+                          ' recommendations carry an order of several grades');
         if (tabs.length !== 4)
           throw new Error('the sheet has ' + tabs.length + ' tabs');
         if (!tabs[0].classList.contains('on')) throw new Error('the sheet did not open on All');
@@ -568,19 +591,34 @@
           if (prow.querySelectorAll('svg').length !== 1)
             throw new Error('the products line carries ' +
                             prow.querySelectorAll('svg').length + ' marks');
-          const prods = prow.querySelectorAll('.sp2-mt-prod');
+          const prods = [...prow.querySelectorAll('.sp2-mt-prod')];
+          const gals = [...prow.querySelectorAll('.sp2-mt-prods > b')];
           const first = SP2_ORDERS.filter(x => x.id === recs[0].orders[0])[0];
           if (prods.length !== sp2Lines(first).length)
             throw new Error('the card lists ' + prods.length + ' of ' +
                             sp2Lines(first).length + ' products');
-          prods.forEach(e => {
-            if (!/\d[\d,]* gal$/.test(e.textContent.trim()))
-              throw new Error('a product with no gallons: ' + e.textContent);
+          if (gals.length !== prods.length)
+            throw new Error('a product without its gallons');
+          gals.forEach(e => {
+            if (!/^[\d,]+ gal$/.test(e.textContent.trim()))
+              throw new Error('gallons that do not read as gallons: ' + e.textContent);
           });
-          if ([...prods].reduce((a, e) =>
-                a + Number(e.querySelector('b').textContent.replace(/[^\d]/g, '')), 0)
+          if (gals.reduce((a, e) => a + Number(e.textContent.replace(/[^\d]/g, '')), 0)
               !== sp2Gal(first))
             throw new Error('the products do not add up to the order');
+          // several products stack, one to a line, with their gallons lined up
+          const many = [...document.querySelectorAll('#sp2HosSheet .sp2-mt-row.prods')]
+            .find(x => x.querySelectorAll('.sp2-mt-prod').length > 1);
+          if (many) {
+            const tops = [...many.querySelectorAll('.sp2-mt-prod')]
+              .map(e => Math.round(e.getBoundingClientRect().top));
+            if (new Set(tops).size !== tops.length)
+              throw new Error('two products share a line: ' + tops.join(', '));
+            const xs = [...many.querySelectorAll('.sp2-mt-prods > b')]
+              .map(e => Math.round(e.getBoundingClientRect().left));
+            if (new Set(xs).size !== 1)
+              throw new Error('the gallons are not in one column: ' + xs.join(', '));
+          }
           if (!oc.querySelector('.sp2-pill')) throw new Error('the order card has no state');
           // the sheet leads with the tabs, not with a paragraph
           if (document.querySelector('#sp2HosSheet .sp2-rec-lead'))
@@ -721,6 +759,14 @@
         if (!btn) throw new Error('V2 has no Recommendation button by the drawing');
         if (!/recommendation/i.test(btn.textContent))
           throw new Error('the button does not name itself: ' + btn.textContent);
+        // a rig's own offer is a word, not a second button competing with the
+        // board's entry: no outline, no fill, no mark
+        const rs = getComputedStyle(btn);
+        if (rs.borderTopStyle !== 'none' && Number(rs.borderTopWidth.replace('px', '')) > 0)
+          throw new Error('the rig\u2019s offer is still drawn as a button');
+        if (rs.backgroundColor !== 'rgba(0, 0, 0, 0)' && rs.backgroundColor !== 'transparent')
+          throw new Error('the rig\u2019s offer still carries a fill');
+        if (btn.querySelector('svg')) throw new Error('the rig\u2019s offer still carries a mark');
         btn.click();
         const sh = document.getElementById('sp2HosSheet');
         if (!sh.classList.contains('on')) throw new Error('the sheet did not open');

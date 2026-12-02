@@ -3784,3 +3784,56 @@ the low stop is the brand orange, the high stop the success green.
 checks the products line carries exactly one mark, that every product on it
 shows gallons, that they add up to the order, that the compartment sentence is
 gone, and that each bar's class and colour match where its rig would end up.
+
+## Round 106 - one product to a line, and the Unified View's button
+
+Three products wrapped across a line read as one long string of names and
+numbers. They stack now, one to a line, with the gallons in a column of their
+own beside them, so a four-product blend reads down instead of across. The
+single mark stays on the first line, and the Blend pill holds the right edge of
+that line - it marks the group, not a product.
+
+The board's Recommendations entry is now the one Unified View already uses on
+3PL's recurring orders: an outline in the sparkle's violet, the grayscale
+sparkle, and the count in a light wash of the same violet. Nothing in FP DS
+changed - the button was read from `prototypes/unified-view/threepl/
+RuleRecommendations.tsx` and rebuilt here in this prototype's own vocabulary,
+which keeps the violet as a fallback value rather than declaring the token.
+
+A rig's own offer, beside the drawing, is a word now - no outline, no fill, no
+mark. Two buttons of equal weight on one screen made the board-wide answer and
+one rig's answer look like the same size of thing, and they are not.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean at rest, on all four tabs of the
+board's sheet and in a rig's own sheet. The step checks the sparkle and the
+violet outline on the board's entry, that the rig's offer carries no border,
+fill or mark, and that several products stack with their gallons in one column.
+
+## Round 107 - the tabs sit closer, and the day has drops of several grades
+
+With the lead paragraph gone the tabs kept its air: 32px above them against
+18px below. They sit on the sheet's own padding now, 18px either side.
+
+The second change is in the data. Every pass that cut an order to a rig cut it
+to ONE grade, so the board's answers were a column of single-product orders
+with the occasional blend. A drop of two or three grades into two or three
+tanks is just as ordinary a day, and the sheet should show what one looks like.
+So beside the four-order load, five more untouched rigs each get one unplanned
+order cut across two or three of their own compartments.
+
+Six of the fourteen recommendations now carry an order of several grades, two
+of them at 100%.
+
+A first attempt put the multi-grade cut inside the pass that sizes orders to
+the fleet. It changed nothing: that pass only takes rigs with nothing to be
+offered, which are the nearly-full ones, and a nearly-full rig has one empty
+tank, not two. It came out again rather than sit there unexercised.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean at rest, on all four tabs and in a
+rig's own sheet. The step now checks there is no more than 20px of air above
+the tabs, and that at least four recommendations carry an order of several
+grades.

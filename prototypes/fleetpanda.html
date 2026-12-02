@@ -1450,10 +1450,16 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 #scr-plan .sp2-mt-row > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 #scr-plan .sp2-mt-row .sp2-mt-ship{margin-top:0;font-size:13px;}
 #scr-plan .sp2-mt-row .sp2-pill{flex-shrink:0;}
-#scr-plan .sp2-mt-row.prods{flex-wrap:wrap;gap:4px 10px;}
-#scr-plan .sp2-mt-prod{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
-  color:var(--fp-ink-2);}
-#scr-plan .sp2-mt-prod b{font-weight:600;color:var(--fp-ink-1);font-variant-numeric:tabular-nums;}
+/* a product to a line, the gallons in a column of their own beside them */
+#scr-plan .sp2-mt-row.prods{align-items:flex-start;}
+#scr-plan .sp2-mt-row.prods>svg{margin-top:1px;}
+#scr-plan .sp2-mt-prods{display:grid;grid-template-columns:auto auto;justify-content:start;
+  align-items:center;gap:3px 10px;min-width:0;}
+#scr-plan .sp2-mt-prod{display:flex;align-items:center;gap:5px;min-width:0;color:var(--fp-ink-2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#scr-plan .sp2-mt-prods>b{font-weight:600;color:var(--fp-ink-1);white-space:nowrap;
+  font-variant-numeric:tabular-nums;}
+#scr-plan .sp2-mt-row.prods .sp2-pill{margin-left:auto;}
 #scr-plan .sp2-mt-big{margin-top:8px;font-size:17px;font-weight:600;color:var(--fp-ink-1);
   font-variant-numeric:tabular-nums;}
 #scr-plan .sp2-mt-lines{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap;
@@ -1522,7 +1528,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 /* which kind of recommendation you are looking at: order side → rig side */
 /* the labels differ in length, so each tab is its own width and the track
    hugs them — an equal split gave “All” a quarter of the sheet */
-#scr-plan .sp2-rec-tabs{display:inline-flex;gap:2px;margin:14px 0 2px;padding:2px;
+#scr-plan .sp2-rec-tabs{display:inline-flex;gap:2px;margin:0 0 2px;padding:2px;
   background:var(--muted);border-radius:var(--r-md,8px);max-width:100%;}
 #scr-plan .sp2-rec-apply{display:flex;justify-content:flex-end;margin-top:20px;}
 /* the breakdown: the chips the unit used to carry, and the same numbers drawn */
@@ -1547,23 +1553,28 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 #scr-plan .sp2-pie-list{min-width:0;}
 /* the board's own recommendations, in the column's tools after a rule */
 #scr-plan .sp2-tools-rule{width:1px;height:18px;margin:0 2px;background:var(--fp-outline-1);flex-shrink:0;}
-#scr-plan .sp2-recs-btn{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;
-  border:none;border-radius:var(--r-md);background:transparent;color:var(--fp-ink-1);
+/* The Unified View's recommendations button, as 3PL's recurring orders wear it:
+   an outline in the sparkle's violet, the grayscale sparkle, and the count in a
+   light wash of the same violet. */
+#scr-plan .sp2-recs-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;
+  border:1px solid var(--accent-violet,#7c5cff);border-radius:var(--r-md);
+  background:var(--fp-surface-1b);color:var(--fp-ink-1);
   font-family:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;}
 #scr-plan .sp2-recs-btn:hover{background:var(--fp-emphasis-hover);}
 #scr-plan .sp2-recs-btn.none{color:var(--fp-ink-3);}
+#scr-plan .sp2-recs-spark{flex-shrink:0;}
 #scr-plan .sp2-recs-n{display:inline-flex;align-items:center;justify-content:center;min-width:18px;
-  height:18px;padding:0 5px;border-radius:9999px;background:var(--fp-selected);
-  color:var(--fp-ink-1);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;}
+  height:18px;padding:0 5px;border-radius:var(--r-sm,4px);
+  background:color-mix(in oklab,var(--accent-violet,#7c5cff) 12%,transparent);
+  color:var(--fp-ink-1);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;}
 #scr-plan .sp2-recs-btn.none .sp2-recs-n{background:var(--chip);color:var(--fp-ink-3);}
 #scr-plan .sp2-rec-left{flex:1;font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 #scr-plan .sp2-rec-apply{align-items:center;gap:10px;}
-/* the button beside the drawing that opens it */
-#scr-plan .sp2-rec-btn{position:absolute;right:10px;top:10px;display:inline-flex;align-items:center;
-  gap:6px;height:28px;padding:0 11px;border:1px solid var(--fp-outline-1);
-  border-radius:9999px;background:var(--fp-surface-1b);color:var(--fp-ink-1);
-  font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;}
-#scr-plan .sp2-rec-btn:hover{border-color:var(--fp-outline-2);background:var(--fp-emphasis-hover);}
+/* beside the drawing: one rig's own offer, which is a word rather than a
+   button — the board's entry is the one that carries the violet and the mark */
+#scr-plan .sp2-rec-btn{position:absolute;right:12px;top:12px;border:none;background:none;padding:0;
+  color:var(--fp-ink-2);font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;}
+#scr-plan .sp2-rec-btn:hover{color:var(--fp-ink-1);text-decoration:underline;}
 /* the version switch, at the far right of the view row */
 #scr-plan .sp2-vr-ver{display:inline-flex;align-self:flex-end;margin:0 0 4px 10px;gap:2px;padding:2px;
   background:var(--muted);border:1px solid var(--fp-outline-1);border-radius:var(--r-md);
@@ -3859,6 +3870,16 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
             <span class="sp2-tools-rule" aria-hidden="true"></span>
             <button class="sp2-recs-btn" id="sp2RecsBtn" onclick="sp2FleetOpen(event)"
               title="Match the day&#39;s orders to the rigs that can take them">
+              <svg class="sp2-recs-spark" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                <defs><linearGradient id="sp2Spark" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="color-mix(in oklab, var(--fp-ink-3) 55%, white)"/>
+                  <stop offset="0.5" stop-color="var(--fp-ink-3)"/>
+                  <stop offset="1" stop-color="var(--fp-ink-1)"/>
+                </linearGradient></defs>
+                <path fill="url(#sp2Spark)" d="M10 5C12.72 10.78 12.72 10.78 18.5 13.5C12.72 16.22 12.72 16.22 10 22C7.28 16.22 7.28 16.22 1.5 13.5C7.28 10.78 7.28 10.78 10 5Z"/>
+                <path fill="url(#sp2Spark)" d="M18.5 1.5C19.46 3.54 19.46 3.54 21.5 4.5C19.46 5.46 19.46 5.46 18.5 7.5C17.54 5.46 17.54 5.46 15.5 4.5C17.54 3.54 17.54 3.54 18.5 1.5Z"/>
+                <path fill="url(#sp2Spark)" d="M21.5 8.2C22.08 9.42 22.08 9.42 23.3 10C22.08 10.58 22.08 10.58 21.5 11.8C20.92 10.58 20.92 10.58 19.7 10C20.92 9.42 20.92 9.42 21.5 8.2Z"/>
+              </svg>
               Recommendations<span class="sp2-recs-n" id="sp2RecsN">0</span></button>
           </div>
         </div>
@@ -6546,6 +6567,44 @@ var SP2_ORDERS = (function buildOrders() {
     o.addr = near.st[1];
     o.t = Math.max(sh.from, sh.to - [240, 210, 180, 150][i]);
     o.prods = [{ p: grades[i], q: caps[i] }];
+  });
+
+  // ── and five orders of several grades, one to a rig ──
+  // An order of one product is the easy case. A drop of two or three grades
+  // into two or three tanks is just as ordinary, and the board's answers
+  // should show it: five more untouched rigs each get ONE unplanned order cut
+  // across two or three of their own compartments.
+  var spare = Object.keys(SP2_DRIVERS).filter(function (x) {
+    var dd = SP2_DRIVERS[x];
+    if (x === k || !dd || dd.state === 'off-duty' || !SP2_TRUCKS[dd.truck]) return false;
+    var rr = sp2RigRoom(x);
+    return rr.used === 0 && !rr.over && SP2_TRUCKS[dd.truck].comps.length >= 2;
+  }).slice(0, 5);
+
+  var left = pool.slice(0, -4);
+  var mix = [['UNL87', 'CLR DSL'], ['Kerosene', 'Htg oil #2', 'UNL93'],
+             ['DYED DSL', 'UNL88'], ['REC90', 'CLR DSL', 'Kerosene'],
+             ['Htg oil #1', 'UNL87']];
+  spare.forEach(function (x, i) {
+    var o = left.pop();
+    if (!o) return;
+    var dx = SP2_DRIVERS[x], shx = SP2_SHIFTS[dx.shift];
+    var cx = SP2_TRUCKS[dx.truck].comps.map(function (c) { return c.cap; });
+
+    var nearX = null, tx = sp2TimeLeft(x), maxX = Math.floor((tx.left - 30) / 2);
+    SP2_SHIPTOS.forEach(function (st) {
+      if (!sp2InRegion(dx.hub, st[1])) return;
+      var mi = 2 + (sp2Hash(dx.hub + '|' + st[0]) % 280) / 10;
+      var min = sp2Drive(mi, x);
+      if (min <= maxX && (!nearX || min < nearX.min)) nearX = { st:st, min:min };
+    });
+    if (!nearX) return;
+
+    var gs = mix[i].slice(0, Math.min(mix[i].length, cx.length));
+    o.ship = nearX.st[0];
+    o.addr = nearX.st[1];
+    o.t = Math.max(shx.from, shx.to - 210);
+    o.prods = gs.map(function (nm, n) { return { p: nm, q: cx[n] }; });
   });
 })();
 
@@ -11467,11 +11526,14 @@ function sp2FleetDraw() {
                       'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
                       'stroke-linejoin="round"><path d="M12 2.7S5.5 9.3 5.5 14a6.5 6.5 0 0 0 13 0' +
                       'c0-4.7-6.5-11.3-6.5-11.3z" fill="currentColor" fill-opacity=".22"/></svg>' +
-                    ls.map(function (pr) {
-                      return '<span class="sp2-mt-prod">' +
-                          '<i class="sp2-dot" style="background:' + sp2ProdCol(pr.p) + ';"></i>' +
-                          pr.p + '<b>' + pr.q.toLocaleString() + ' gal</b></span>';
-                    }).join('') +
+                    '<span class="sp2-mt-prods">' +
+                      ls.map(function (pr) {
+                        return '<span class="sp2-mt-prod">' +
+                            '<i class="sp2-dot" style="background:' + sp2ProdCol(pr.p) + ';"></i>' +
+                            pr.p + '</span>' +
+                          '<b>' + pr.q.toLocaleString() + ' gal</b>';
+                      }).join('') +
+                    '</span>' +
                     (sp2HasBlend(o) ? '<span class="sp2-pill sp2-pill-blend">Blend</span>' : '') +
                   '</div>' +
                 '</div>';
@@ -11672,10 +11734,7 @@ function sp2LaneHtml(k) {
                 (sp2V2()
                   ? '<button class="sp2-rec-btn" onclick="sp2RecOpen(event,\'' + k + '\')" ' +
                       'title="What would fill the room left on ' + d.truck + '">' +
-                      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" ' +
-                      'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-                      'stroke-linejoin="round"><path d="M12 3l2.1 4.6 5 .6-3.7 3.4 1 4.9L12 14l-4.4 2.5 1-4.9' +
-                      'L4.9 8.2l5-.6z"/></svg>Recommendation</button>'
+                      'Recommendation</button>'
                   : '') +
               '</div></div>' +
             '</div>' +
