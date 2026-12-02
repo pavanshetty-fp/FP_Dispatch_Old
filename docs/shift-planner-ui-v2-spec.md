@@ -3837,3 +3837,25 @@ tank, not two. It came out again rather than sit there unexercised.
 rig's own sheet. The step now checks there is no more than 20px of air above
 the tabs, and that at least four recommendations carry an order of several
 grades.
+
+## Round 108 - the breakdown was never shut
+
+The donut's breakdown came up on hover as well as on a press (round 102), which
+put it over the lane whenever the pointer crossed the readings line. It opens
+on a press now, and a press shuts it.
+
+Underneath that was a plainer bug: the card was showing on EVERY lane all the
+time. `.sp2-rig-foot span{display:inline-flex}` is a blanket rule on the foot,
+and it outranks a single class, so `.sp2-pie-pop{display:none}` never applied.
+Both of the card's rules are scoped to the foot now, which is enough to win.
+
+The chips ran into the card's edge because hovering capped it at 340px while
+its contents needed 377. The cap is one width now, the chips stack a line each
+so the card is as wide as its widest line, and the padding went to 12/14.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean at rest, with the breakdown open
+and with the sheet open. The step now checks the card is shut at load - by
+computed display, not just by its class - that nothing opens it on hover, and
+that every line of it sits inside the padding.

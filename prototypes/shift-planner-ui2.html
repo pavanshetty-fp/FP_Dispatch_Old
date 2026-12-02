@@ -680,15 +680,22 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
   border:none;border-radius:var(--r-sm,6px);background:transparent;color:var(--fp-ink-1);
   cursor:pointer;}
 .sp2-pie-btn:hover,.sp2-pie-btn.on{background:var(--fp-emphasis);}
-/* shut by default, shown on hover of the mark, pinned by a press \u2014 and only
-   as wide as the chips inside it */
-.sp2-pie-pop{display:none;position:absolute;left:-10px;bottom:calc(100% + 8px);z-index:60;
-  align-items:center;gap:14px;width:max-content;max-width:min(340px,60vw);padding:10px 12px;
+/* Shut until the mark is pressed. It came up on hover as well, which put
+   it over the lane whenever the pointer crossed the readings line, so it
+   read as a breakdown that was simply open. A press opens it and shuts it. */
+/* scoped to the foot it lives in: a blanket `.sp2-rig-foot span{display:
+   inline-flex}` outranks a single class, and had been holding this card open
+   on every lane since the day it was added */
+.sp2-rig-foot .sp2-pie-pop{display:none;position:absolute;left:-10px;bottom:calc(100% + 8px);z-index:60;
+  align-items:center;gap:14px;width:max-content;max-width:min(460px,70vw);padding:12px 14px;
   border:1px solid var(--fp-outline-1);border-radius:var(--r-md);background:var(--fp-surface-1b);
   box-shadow:0 8px 20px -6px rgba(3,4,5,.18);cursor:default;}
-.sp2-pie-wrap:hover .sp2-pie-pop,.sp2-pie-pop:hover,.sp2-pie-pop.pinned{display:flex;}
-.sp2-pie-pop.pinned{max-width:min(460px,70vw);}
-.sp2-pie-pop .sp2-util-chips{flex-wrap:wrap;}
+.sp2-rig-foot .sp2-pie-pop.pinned{display:flex;}
+/* One order to a line. Laid in a row and wrapped, the card took its whole
+   460px and the widest line still ran into the padding; stacked, the card
+   is as wide as its widest line and nothing reaches the edge. */
+.sp2-pie-pop .sp2-util-chips{flex-direction:column;align-items:flex-start;
+  flex-wrap:nowrap;gap:5px;}
 .sp2-pie-art{flex-shrink:0;}
 .sp2-pie-c{font-size:15px;font-weight:600;fill:var(--fp-ink-1);
   font-family:inherit;font-variant-numeric:tabular-nums;}
@@ -7139,11 +7146,10 @@ function sp2RigRoomFoot(k) {
       '<button class="sp2-pie-btn' + (sp2PieOn === k ? ' on' : '') + '" ' +
         'title="How the tanks are taken up" aria-expanded="' + (sp2PieOn === k ? 'true' : 'false') +
         '" onclick="sp2PieToggle(event,\'' + k + '\')">' + mark + '</button>' +
-      // the donut and the share it is a share OF come up either way \u2014 hovering
-      // and pinned are the same answer, one of them just stays
+      // the donut and the share it is a share OF, once the mark is pressed
       '<span class="sp2-pie-pop' + (sp2PieOn === k ? ' pinned' : '') +
         '" onclick="event.stopPropagation()">' +
-        '<span class="sp2-pie-art">' + sp2UtilPie(k, sp2PieOn === k ? 92 : 76) + '</span>' +
+        '<span class="sp2-pie-art">' + sp2UtilPie(k, 92) + '</span>' +
         '<span class="sp2-pie-list">' + sp2UtilChips(k) + '</span>' +
       '</span>' +
     '</span>';

@@ -714,29 +714,36 @@
         if (typeof sp2PieOn !== 'undefined' && sp2PieOn) sp2PieToggle(null, sp2PieOn);
         const pop = document.querySelector('.sp2-ln.on .sp2-pie-pop');
         if (!pop) throw new Error('the mark opens nothing');
-        // not pinned, and shut unless the pointer is on it — computed display
-        // cannot be read here, since the mouse may be sitting on the lane
+        // shut until the mark is pressed, whatever the pointer is doing
         if (pop.classList.contains('pinned'))
           throw new Error('the breakdown is pinned before it is asked for');
-        const showsOnHover = [...document.styleSheets].flatMap(sh => {
+        if (getComputedStyle(pop).display !== 'none')
+          throw new Error('the breakdown is open before it is asked for');
+        const opensOnHover = [...document.styleSheets].flatMap(sh => {
           try { return [...sh.cssRules]; } catch (x) { return []; }
-        }).some(r2 => r2.selectorText && /sp2-pie-wrap:hover \.sp2-pie-pop/.test(r2.selectorText) &&
-                      r2.style.display === 'flex');
-        if (!showsOnHover) throw new Error('nothing opens the breakdown on hover');
+        }).some(r2 => r2.selectorText && /sp2-pie(-wrap)?[^,]*:hover/.test(r2.selectorText) &&
+                      /sp2-pie-pop/.test(r2.selectorText) && r2.style.display === 'flex');
+        if (opensOnHover) throw new Error('the breakdown still opens on hover');
         const rr = sp2RigRoom(k);
-        [false, true].forEach(pin => {
-          if (pin) document.querySelector('.sp2-ln.on .sp2-pie-btn').click();
-          const now = document.querySelector('.sp2-ln.on .sp2-pie-pop');
-          if (!now.querySelector('.sp2-pie'))
-            throw new Error('the breakdown has no donut when ' + (pin ? 'pinned' : 'hovered'));
-          const mid = now.querySelector('.sp2-pie-c');
-          if (!mid || mid.textContent !== rr.usedPct + '%')
-            throw new Error('the donut does not say the share: ' + (mid && mid.textContent));
-          if (!now.querySelectorAll('.sp2-stopw').length)
-            throw new Error('the breakdown has no chips when ' + (pin ? 'pinned' : 'hovered'));
+        document.querySelector('.sp2-ln.on .sp2-pie-btn').click();
+        const shown = document.querySelector('.sp2-ln.on .sp2-pie-pop');
+        if (!shown.classList.contains('pinned'))
+          throw new Error('pressing the mark did not open the breakdown');
+        if (!shown.querySelector('.sp2-pie')) throw new Error('the breakdown has no donut');
+        const mid = shown.querySelector('.sp2-pie-c');
+        if (!mid || mid.textContent !== rr.usedPct + '%')
+          throw new Error('the donut does not say the share: ' + (mid && mid.textContent));
+        if (!shown.querySelectorAll('.sp2-stopw').length)
+          throw new Error('the breakdown has no chips');
+        // and every line of it sits inside the card, clear of the padding
+        const pb = shown.getBoundingClientRect();
+        const pad = parseFloat(getComputedStyle(shown).paddingRight);
+        [...shown.querySelectorAll('.sp2-stopw')].forEach(c => {
+          const cb = c.getBoundingClientRect();
+          if (cb.right > pb.right - pad + 0.5 || cb.left < pb.left + pad - 0.5)
+            throw new Error('a line of the breakdown runs into the card: ' +
+                            Math.round(cb.right) + ' against ' + Math.round(pb.right - pad));
         });
-        if (!document.querySelector('.sp2-ln.on .sp2-pie-pop').classList.contains('pinned'))
-          throw new Error('pressing the mark did not pin the breakdown');
         document.querySelector('.sp2-ln.on .sp2-pie-btn').click();   // put it back
 
         // the breakdown is the chips the unit used to carry: one per order,
