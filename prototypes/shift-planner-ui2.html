@@ -1159,10 +1159,18 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 /* The fit reading is the card's own banner: edge to edge across its top, no
    air above it or at its sides, because it speaks for the whole card. The
    card's overflow:hidden rounds its corners for it. */
-.sp2-fitbar{margin:-12px -14px 10px;padding:0 14px;height:26px;
-  display:flex;align-items:center;font-size:12px;font-weight:600;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+.sp2-fitbar{position:relative;margin:-12px -14px 10px;padding:0 14px;height:26px;
+  display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;
   background:var(--chip);color:var(--fp-ink-3);}
+.sp2-fitbar-t{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* the i, and the answer under it \u2014 held inside the card's own width so the
+   card's overflow never cuts it */
+.sp2-fitbar-i{flex-shrink:0;display:inline-flex;align-items:center;color:inherit;
+  opacity:.75;cursor:help;}
+.sp2-fitbar-i:hover{opacity:1;}
+.sp2-fitbar-tip{left:12px;right:12px;top:calc(100% + 4px);max-width:none;
+  font-weight:400;color:var(--fp-ink-1);}
+.sp2-fitbar-i:hover ~ .sp2-fitbar-tip,.sp2-fitbar-tip:hover{display:block;}
 .sp2-fitbar.perfect{background:color-mix(in oklab,var(--status-success) 14%,var(--fp-surface-1b));
   color:color-mix(in oklab,var(--status-success) 84%,#0b0d12);}
 .sp2-fitbar.split{background:color-mix(in oklab,var(--status-info) 13%,var(--fp-surface-1b));
@@ -3316,10 +3324,21 @@ function sp2FitBar(o) {
   var m = f.match;
   // green when it goes on as it is, blue when it would have to be split: the
   // colour says what you can do, the number says how well it meets the room.
+  // A split raises a question the banner cannot answer in a line, so the line
+  // carries an i and the answer waits under it.
   return '<div class="sp2-fitbar ' + (f.splits ? 'split' : 'perfect') + '" title="' + why +
     '. ' + f.total.toLocaleString() + ' gal ordered against ' + f.room.toLocaleString() +
     ' gal free.">' +
-    m + '% match' + (f.splits ? ' \u2014 needs a split order' : '') +
+    '<span class="sp2-fitbar-t">' + m + '% match' +
+      (f.splits ? ' \u2014 needs a split order' : '') + '</span>' +
+    (f.splits
+      ? '<span class="sp2-fitbar-i" aria-hidden="true">' +
+          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+          'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/>' +
+          '<line x1="12" y1="7.5" x2="12.01" y2="7.5"/></svg></span>' +
+        '<span class="sp2-tip sp2-fitbar-tip" role="tooltip">' + sp2SplitWords(o) + '</span>'
+      : '') +
     '</div>';
 }
 // What splitting it would actually put on, in gallons and compartments. Not a
@@ -3347,14 +3366,20 @@ function sp2FitSplitLine(o) {
   // It goes on whole: the pill carries the reading, and there is no split to
   // describe.
   if (!f.splits) return '';
+  return '';
+}
+// What splitting it would put on, in gallons, in compartments, and as the share
+// of free space it fills. It used to be a sentence under the window on every
+// splittable card; it is the same words, now behind the i on the banner that
+// raises the question.
+function sp2SplitWords(o) {
+  var f = sp2FitFor(sp2Driver, o);
+  if (!f || !f.fits || !f.splits) return '';
   var into = sp2FillNames(sp2WouldFill(sp2Driver, o.prods));
-  // What splitting it would put on, in gallons, in compartments, and as the
-  // share of free space it fills — the utilization reading the whole order
-  // cannot be given, since the whole order does not go on.
-  return '<div class="sp2-fitsplit">Split it and <b>' + f.fits.toLocaleString() +
-    ' gal</b> goes in' + (into.length ? ' — ' + sp2CompAll(into) : '') +
+  return 'Split it and <b>' + f.fits.toLocaleString() +
+    ' gal</b> goes in' + (into.length ? ' \u2014 ' + sp2CompAll(into) : '') +
     ', filling <b>' + f.roomPct + '%</b> of the ' + f.room.toLocaleString() +
-    ' gal free. ' + f.over.toLocaleString() + ' gal stays for another truck.</div>';
+    ' gal free. ' + f.over.toLocaleString() + ' gal stays for another truck.';
 }
 
 // The card is the same in every view; only where it sits changes.
@@ -4958,7 +4983,7 @@ function sp2Attr(t) {
 // Two versions of this screen, switched in place rather than kept as two
 // files: V1 is what is built; V2 is V1 with the rig's offers behind a
 // Recommendation sheet and its utilization behind the reading.
-var sp2Ver = 'v1';
+var sp2Ver = 'v2';          // V2 is what the screen opens on
 function sp2V2() { return sp2Ver === 'v2'; }
 function sp2VerPick(v) {
   if (sp2Ver === v) return;

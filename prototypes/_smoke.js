@@ -225,6 +225,16 @@
     };
     sp2ResetWidth();
 
+    if (V2) step('the screen opens on V2, and V1 is a switch away', () => {
+      if (typeof sp2Ver === 'undefined') throw new Error('the screen has no version');
+      if (sp2Ver !== 'v2') throw new Error('it opens on ' + sp2Ver + ', not V2');
+      if (!document.querySelector('.sp2-vr-ver .sp2-seg-btn.on'))
+        throw new Error('the version switch marks nothing');
+      // the rest of the run reads V1, which is the fuller screen; the V2 step
+      // switches for itself, and the last step hands V2 back
+      sp2VerPick('v1');
+      if (sp2Ver !== 'v1') throw new Error('the switch does not switch');
+    });
     step('orders on the timeline', () => {
       if (document.querySelectorAll('.sp2-card').length < 3) throw new Error('too few order cards');
       // runs before anything touches the view, so this is the state it opened in
@@ -1331,8 +1341,8 @@
         // under the window instead, since splitting is a choice, not a verdict
         const o2 = V2 ? SP2_ORDERS.filter(x => x.id === c.dataset.id)[0] : null;
         const sp2 = o2 && !o2.driver && sp2Driver ? sp2FitFor(sp2Driver, o2) : null;
-        if (sp2 && sp2.splits && !c.querySelector('.sp2-fitsplit'))
-          throw new Error(c.dataset.id + ' can be split and the card says nothing');
+        if (sp2 && sp2.splits && !c.querySelector('.sp2-fitbar-i'))
+          throw new Error(c.dataset.id + ' can be split and the card offers nothing to ask');
         if (V2 && !c.querySelector('.sp2-fitbar'))
           throw new Error('an unplanned card carries no reading against the rig');
         if (!V2 && !c.querySelector('.sp2-fit'))
@@ -2855,13 +2865,14 @@
           throw new Error('the reading is back inside the head row');
         // Every card against a chosen rig carries a line as well as a pill:
         // what a split would put on, or why nothing places at all.
-        const sp = c.querySelector('.sp2-fitsplit');
+        // the words are behind the i on the banner now, not a line on the card
+        const sp = c.querySelector('.sp2-fitbar-tip');
         if (f.splits) {
+          if (!c.querySelector('.sp2-fitbar-i'))
+            throw new Error(o.id + ' can be split and carries no i to ask');
           if (!sp) throw new Error(o.id + ' can be split and does not say so');
-          if (sp.classList.contains('none'))
-            throw new Error(o.id + ' can be split and the line reads as no room');
-          if (sp.tagName === 'SPAN' && /pill/.test(sp.className))
-            throw new Error('the split reads as a pill');
+          if (getComputedStyle(sp).display !== 'none')
+            throw new Error('the split detail is showing before the i is hovered');
           if (sp.textContent.indexOf(f.fits.toLocaleString() + ' gal') < 0)
             throw new Error(o.id + '\u2019s split does not say the gallons: ' + sp.textContent);
           if (sp.textContent.indexOf(f.over.toLocaleString() + ' gal') < 0)
@@ -2886,11 +2897,11 @@
 
       // a rig with room still offers splits \u2014 further down, after the matches
       if (sp2RigRoom(k).free > 0) {
-        const anySplit = [...cards].some(c => c.querySelector('.sp2-fitsplit:not(.none)'));
+        const anySplit = [...cards].some(c => c.querySelector('.sp2-fitbar-i'));
         const anyBig = SP2_ORDERS.some(o2 => !o2.driver && sp2Gal(o2) > sp2RigRoom(k).free &&
                                              sp2FitFor(k, o2).fits > 0);
         if (anyBig && !anySplit)
-          throw new Error('orders too big for the room left carry no split line');
+          throw new Error('orders too big for the room left carry no i to ask');
       }
 
       // the list runs: what goes on whole, by how much of the free space it
@@ -4975,6 +4986,15 @@
         throw new Error('the breakdown made the page scroll sideways');
       bar.click();
       if (!more.hidden) throw new Error('pressing it again did not close it');
+    });
+
+    if (V2) step('the run hands the screen back on V2', () => {
+      sp2VerPick('v2');
+      if (sp2Ver !== 'v2') throw new Error('the screen did not go back to V2');
+      if (document.querySelector('.sp2-ln.on .sp2-sg'))
+        throw new Error('V2 is showing V1\u2019s fill section');
+      if (!document.querySelector('.sp2-ln.on .sp2-rec-btn'))
+        throw new Error('V2 lost its Recommendation button');
     });
 
     step('the run gives back the column width it borrowed', () => {

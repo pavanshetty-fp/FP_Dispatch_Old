@@ -3477,3 +3477,28 @@ each edge, clear of the rig.
 91 steps green at 1512x950, clip check clean in V1, in V2 and with the sheet
 open. The step now checks the added card carries a tick and did NOT change
 colour.
+
+## Round 95 - the split detail moves behind an i, and V2 is the default
+
+**The banner asks, the i answers.** A card reading "31% match — needs a split
+order" now carries an **i** at the end of that line. Hovering it gives the
+words that used to be a sentence under the window: "Split it and 2,750 gal goes
+in — C4 and C5, filling 100% of the 2,750 gal free. 6,150 gal stays for another
+truck." The sentence is gone from the card; the same words, on demand, where
+the question is raised.
+
+The card clips its own overflow, so the tooltip is held inside the card's width
+(`left:12px; right:12px` off the banner, which spans it) and drops just under
+the banner. The bar itself stops hiding its overflow - its words truncate on
+their own span instead - or it would cut the tooltip off at 26px.
+
+**The screen opens on V2.** `sp2Ver` starts at `'v2'`; V1 is one switch away at
+the end of the views row. The suite reads V1 for its body - it is the fuller
+screen - so its first step asserts the default and switches, and its last step
+hands V2 back.
+
+### Cost
+
+93 steps green at 1512x950, clip check clean. Two new steps: the screen opens
+on V2, and the run gives it back on V2. The split assertions now read the
+tooltip's words and check it is hidden until the i is hovered.
