@@ -3921,3 +3921,23 @@ the drawing now, centred on it.
 and on all four tabs of the sheet. The step checks every drawing is inside the
 floor and ceiling, that a rig with more tanks is drawn longer than one with
 fewer, and that the offer is below the drawing and centred on it.
+
+## Round 111 - the rig card carries its weight across
+
+Everything on the rig side of a match hung off the left edge: the drawing, then
+the gallons free under it, then what the rig would end up at. The card was all
+weight on one side with air down the other.
+
+The reading holds the left now and the rig the right, on one line between them.
+The head and the kind of truck still run the card's full width.
+
+The drawings came down a notch with it - 0.54 rather than 0.6, so 187 / 224 /
+260px for three, four and five tanks - because at the old size a five-tank
+transport left the reading 153px and "would be 100% of 10,500 gal" wrapped. It
+is one line on every card now.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean at rest, on all four tabs and on a
+hitched rig. The step checks the rig sits to the right of the reading and
+reaches the card's edge, and that the would-be line does not wrap.

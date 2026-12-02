@@ -1454,6 +1454,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 #scr-plan .sp2-mt-prods>b{font-weight:600;color:var(--fp-ink-1);white-space:nowrap;
   font-variant-numeric:tabular-nums;}
 #scr-plan .sp2-mt-row.prods .sp2-pill{margin-left:auto;}
+#scr-plan .sp2-mt-read .sp2-mt-big{margin-top:0;}
 #scr-plan .sp2-mt-big{margin-top:8px;font-size:17px;font-weight:600;color:var(--fp-ink-1);
   font-variant-numeric:tabular-nums;}
 #scr-plan .sp2-mt-lines{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap;
@@ -1464,9 +1465,13 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 #scr-plan .sp2-mt-drv{font-size:13px;color:var(--fp-ink-1);white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;}
 #scr-plan .sp2-av.sm{width:22px;height:22px;flex-shrink:0;}
-#scr-plan .sp2-mt-art{margin:8px 0 2px;}
+
+/* the reading holds the left, the rig the right */
+#scr-plan .sp2-mt-body{display:flex;align-items:center;justify-content:space-between;
+  gap:12px;margin-top:10px;}
+#scr-plan .sp2-mt-read{flex:1;min-width:0;}
 /* at the width it was drawn at, never stretched to the card */
-#scr-plan .sp2-mt-art{display:flex;flex-direction:column;align-items:flex-start;}
+#scr-plan .sp2-mt-art{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0;}
 #scr-plan .sp2-mt-art .sp2-sv{display:block;width:auto;max-width:100%;height:auto;}
 #scr-plan .sp2-mt-art .sp2-sv + .sp2-sv{margin-top:2px;}
 #scr-plan .sp2-mt-kind{margin-top:8px;padding-top:8px;border-top:1px solid var(--fp-stroke-hairline);
@@ -11479,7 +11484,7 @@ function sp2FleetClose() { sp2FleetOn = false; sp2HosClose(); }
 // which magnified the short rigs until a bobtail looked like a road train. So
 // one factor is applied to every drawing in the sheet — the lengths keep their
 // proportions — and the result is held between a floor and a ceiling.
-var SP2_MT_ART = 0.6, SP2_MT_MIN = 150, SP2_MT_MAX = 300;
+var SP2_MT_ART = 0.54, SP2_MT_MIN = 140, SP2_MT_MAX = 270;
 function sp2MtArt(k) {
   sp2RigBare = true;
   var art = sp2RigSvg(k, 230);
@@ -11584,10 +11589,16 @@ function sp2FleetDraw() {
                   (d.trailer ? ' + ' + d.trailer : '') + '</span>' +
               '</span>' +
             '</div>' +
-            '<div class="sp2-mt-art">' + sp2MtArt(k) + '</div>' +
-            '<div class="sp2-mt-big">' + rr.free.toLocaleString() + ' gal free</div>' +
-            '<div class="sp2-mt-to">' + (done ? 'now' : 'would be') + ' ' + r.after +
-              '% of ' + rr.cap.toLocaleString() + ' gal</div>' +
+            // the reading on one side, the rig on the other, so the card
+            // carries its weight across rather than down one edge
+            '<div class="sp2-mt-body">' +
+              '<div class="sp2-mt-read">' +
+                '<div class="sp2-mt-big">' + rr.free.toLocaleString() + ' gal free</div>' +
+                '<div class="sp2-mt-to">' + (done ? 'now' : 'would be') + ' ' + r.after +
+                  '% of ' + rr.cap.toLocaleString() + ' gal</div>' +
+              '</div>' +
+              '<div class="sp2-mt-art">' + sp2MtArt(k) + '</div>' +
+            '</div>' +
             '<div class="sp2-mt-kind">' + SP2_TRUCKS[d.truck].type +
               (d.trailer ? ' with a trailer' : '') + '</div>' +
           '</div>' +

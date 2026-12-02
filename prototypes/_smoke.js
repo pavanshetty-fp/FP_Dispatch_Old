@@ -663,6 +663,18 @@
             const aw = svgs[0].getBoundingClientRect().width;
             if (aw < SP2_MT_MIN - 1 || aw > SP2_MT_MAX + 1)
               throw new Error(dd.truck + ' is drawn ' + Math.round(aw) + 'px wide');
+            // the reading holds the left of the card, the rig the right
+            const rd = rg.querySelector('.sp2-mt-read').getBoundingClientRect();
+            const av = rg.querySelector('.sp2-mt-art').getBoundingClientRect();
+            if (av.left < rd.right - 1)
+              throw new Error('the rig is not to the right of the reading');
+            if (Math.abs(av.right - (rg.getBoundingClientRect().right -
+                parseFloat(getComputedStyle(rg).paddingRight))) > 2)
+              throw new Error('the rig does not reach the card\u2019s right edge');
+            // and the reading says its two facts on a line each
+            if (rg.querySelector('.sp2-mt-to').getBoundingClientRect().height > 20)
+              throw new Error('the would-be line wraps: ' +
+                              rg.querySelector('.sp2-mt-to').textContent);
             // the compartments are drawn to the levels the rig is actually at
             if (!rg.querySelector('.sp2-mt-art .sp2-tank, .sp2-mt-art rect'))
               throw new Error('the drawing has no tanks');
