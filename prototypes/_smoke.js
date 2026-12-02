@@ -450,6 +450,207 @@
       sp2FpClear();
       sp2FpClose();
     });
+    if (V2) step('the board recommends what should go where', () => {
+      const keepDrv = SP2_ORDERS.map(o => o.driver);
+      const keepLoad = {};
+      Object.keys(SP2_DRIVERS).forEach(k => {
+        keepLoad[k] = { l: JSON.parse(JSON.stringify(SP2_DRIVERS[k].load)),
+                        t: JSON.parse(JSON.stringify(SP2_DRIVERS[k].tload)) };
+      });
+      try {
+        const btn = document.getElementById('sp2RecsBtn');
+        if (!btn) throw new Error('the driver column has no recommendations entry');
+        const rule = document.querySelector('.sp2-col-unit .sp2-tools-rule');
+        if (!rule) throw new Error('nothing divides it from the column\u2019s icons');
+        if (rule.getBoundingClientRect().left < document.querySelector('.sp2-col-unit .sp2-pop-out')
+              .getBoundingClientRect().right)
+          throw new Error('the rule is not after the two icons');
+        const recs = sp2FleetRecs();
+        const open = recs.filter(r => !sp2RecsDone(r)).length;
+        if (document.getElementById('sp2RecsN').textContent !== String(open))
+          throw new Error('the count says ' + document.getElementById('sp2RecsN').textContent +
+                          ', there are ' + open);
+
+        // every recommendation is whole orders onto a rig that can run them,
+        // and a rig may be given more than one
+        recs.forEach(r => {
+          if (!r.orders.length) throw new Error('a recommendation with no orders');
+          if (r.k === r.from) throw new Error('an order is recommended onto the rig it is on');
+          let gal = 0;
+          r.orders.forEach(id => {
+            const o = SP2_ORDERS.filter(x => x.id === id)[0];
+            if (!o) throw new Error(id + ' is not an order');
+            if (sp2CanRun(r.k, o))
+              throw new Error(o.id + ' cannot be run by ' + SP2_DRIVERS[r.k].truck +
+                              ': ' + sp2CanRun(r.k, o));
+            gal += sp2Gal(o);
+          });
+          if (gal !== r.gal) throw new Error('the gallons do not add up on ' + r.k);
+          if (gal > sp2RigRoom(r.k).free + 1)
+            throw new Error(SP2_DRIVERS[r.k].truck + ' is offered more than it has room for');
+          if (r.match > 100) throw new Error('a match over 100%');
+          if (r.after > 100) throw new Error(SP2_DRIVERS[r.k].truck + ' ends at ' + r.after + '%');
+        });
+        // no rig and no order is spoken for twice
+        const ks = recs.map(r => r.k), ids = recs.reduce((a, r) => a.concat(r.orders), []);
+        if (new Set(ks).size !== ks.length) throw new Error('a rig is recommended two orders');
+        if (new Set(ids).size !== ids.length) throw new Error('an order is recommended twice');
+        // and they run best first
+        for (let i = 1; i < recs.length; i++)
+          if (recs[i].match > recs[i - 1].match + 0.01)
+            throw new Error('the recommendations climb: ' +
+                            recs.map(r => r.match).join(' then '));
+
+        btn.click();
+        const sh = document.getElementById('sp2HosSheet');
+        if (!sh.classList.contains('on')) throw new Error('the sheet did not open');
+        if (sh.dataset.size !== 'match') throw new Error('the sheet is not the match width');
+        if (sh.querySelectorAll('.sp2-mt').length !== recs.length)
+          throw new Error('the sheet shows ' + sh.querySelectorAll('.sp2-mt').length +
+                          ' of ' + recs.length);
+
+        // the tabs at the head: the whole day, then each kind of pairing
+        const tabs = [...sh.querySelectorAll('.sp2-rec-tabs .sp2-seg-btn')];
+        if (tabs.length !== 4)
+          throw new Error('the sheet has ' + tabs.length + ' tabs');
+        if (!tabs[0].classList.contains('on')) throw new Error('the sheet did not open on All');
+        if (tabs[0].querySelector('.sp2-seg-n').textContent !== String(open))
+          throw new Error('All says ' + tabs[0].querySelector('.sp2-seg-n').textContent +
+                          ', the header says ' + open);
+        ['all', 'empty', 'top', 'move'].forEach((kind, i) => {
+          tabs[i].click();
+          const want = recs.filter(r => kind === 'all' || r.kind === kind);
+          const shown = [...sh.querySelectorAll('.sp2-mt')];
+          if (shown.length !== want.length)
+            throw new Error(kind + ' shows ' + shown.length + ' of ' + want.length);
+          if (!want.length && !sh.querySelector('.sp2-rec-none'))
+            throw new Error(kind + ' is empty and says nothing');
+          const n = want.filter(r => !sp2RecsDone(r)).length;
+          if (sh.querySelectorAll('.sp2-rec-tabs .sp2-seg-btn')[i]
+                .querySelector('.sp2-seg-n').textContent !== String(n))
+            throw new Error('the ' + kind + ' tab miscounts');
+        });
+        // every recommendation is one of the three kinds, and only one
+        recs.forEach(r => {
+          if (['empty', 'top', 'move'].indexOf(r.kind) < 0)
+            throw new Error('a recommendation of no kind: ' + r.kind);
+          if ((r.kind === 'move') !== !!r.from)
+            throw new Error('a move that moves nothing off a rig');
+        });
+        sh.querySelectorAll('.sp2-rec-tabs .sp2-seg-btn')[0].click();
+
+        // a match is drawn: the order one side, the rig the other, the match
+        // between them, and one act under it
+        if (recs.length) {
+          const row = () => [...document.querySelectorAll('#sp2HosSheet .sp2-mt')]
+            .find(x => x.querySelector('.sp2-sg-id').textContent === recs[0].orders[0]);
+          // a card per order on one side, the rig on the other
+          const orderCards = row().querySelectorAll('.sp2-mt-orders .sp2-mt-card');
+          if (orderCards.length !== recs[0].orders.length)
+            throw new Error('the match shows ' + orderCards.length + ' of ' +
+                            recs[0].orders.length + ' orders');
+          if (!row().querySelector('.sp2-mt-card.rig')) throw new Error('the rig is not drawn');
+          // and an order card reads as the one in the column does: ship-to,
+          // window and products, each behind its own mark
+          const oc = orderCards[0];
+          const marks = oc.querySelectorAll('.sp2-mt-row > svg');
+          if (marks.length !== oc.querySelectorAll('.sp2-mt-row').length || marks.length < 3)
+            throw new Error('the order card has ' + marks.length + ' marks on ' +
+                            oc.querySelectorAll('.sp2-mt-row').length + ' lines');
+          if (!oc.querySelector('.sp2-mt-ship').textContent.trim())
+            throw new Error('the order card does not say where it goes');
+          if (!/\d.*(AM|PM).*\u2013.*(AM|PM)/.test(oc.querySelectorAll('.sp2-mt-row')[1].textContent))
+            throw new Error('the order card does not say when: ' +
+                            oc.querySelectorAll('.sp2-mt-row')[1].textContent);
+          // one mark on the products line, and every product with its gallons
+          const prow = oc.querySelector('.sp2-mt-row.prods');
+          if (!prow) throw new Error('the order card does not say what is on it');
+          if (prow.querySelectorAll('svg').length !== 1)
+            throw new Error('the products line carries ' +
+                            prow.querySelectorAll('svg').length + ' marks');
+          const prods = prow.querySelectorAll('.sp2-mt-prod');
+          const first = SP2_ORDERS.filter(x => x.id === recs[0].orders[0])[0];
+          if (prods.length !== sp2Lines(first).length)
+            throw new Error('the card lists ' + prods.length + ' of ' +
+                            sp2Lines(first).length + ' products');
+          prods.forEach(e => {
+            if (!/\d[\d,]* gal$/.test(e.textContent.trim()))
+              throw new Error('a product with no gallons: ' + e.textContent);
+          });
+          if ([...prods].reduce((a, e) =>
+                a + Number(e.querySelector('b').textContent.replace(/[^\d]/g, '')), 0)
+              !== sp2Gal(first))
+            throw new Error('the products do not add up to the order');
+          if (!oc.querySelector('.sp2-pill')) throw new Error('the order card has no state');
+          // the sheet leads with the tabs, not with a paragraph
+          if (document.querySelector('#sp2HosSheet .sp2-rec-lead'))
+            throw new Error('the lead paragraph is back');
+          // the reading shares the act's line, as one line, not between the cards
+          const pct = row().querySelector('.sp2-mt-foot .sp2-mt-pct');
+          if (!pct) throw new Error('the match is not on the act\u2019s line');
+          if (row().querySelector('.sp2-mt-link .sp2-mt-pct'))
+            throw new Error('the match is back between the cards');
+          if (pct.textContent.replace(/\s+/g, ' ') !== recs[0].match + '% match')
+            throw new Error('the match does not read as one line: ' + pct.textContent);
+          const act = row().querySelector('.sp2-mt-foot .sp2-btn');
+          if (Math.abs(pct.getBoundingClientRect().top - act.getBoundingClientRect().top) > 10)
+            throw new Error('the match and the act are not on the same line');
+          if (row().querySelector('.sp2-mt-link'))
+            throw new Error('the connector is back between the cards');
+          if (row().querySelectorAll('.sp2-mt-foot .sp2-btn').length !== 1)
+            throw new Error('a match offers more than one act');
+
+          // the bar is grey until it fills, and its fill is the colour of the
+          // level the rig would end up at
+          [...document.querySelectorAll('#sp2HosSheet .sp2-mt')].forEach(x => {
+            const bar = x.querySelector('.sp2-mt-bar');
+            const r2 = recs.filter(y => x.textContent.indexOf(y.orders[0]) >= 0)[0];
+            if (!r2) return;
+            const want = r2.after >= 95 ? 'high' : r2.after >= 60 ? 'mid' : 'low';
+            if (!bar.classList.contains(want))
+              throw new Error(SP2_DRIVERS[r2.k].truck + ' ends at ' + r2.after +
+                              '% and the bar reads ' + bar.className);
+            const fill = getComputedStyle(bar.querySelector('i')).backgroundColor;
+            const track = getComputedStyle(bar).backgroundColor;
+            if (fill === track) throw new Error('the fill cannot be told from the track');
+          });
+
+          // applying it holds the row, marks it, says what it did, and counts down
+          const id = recs[0].orders[0], onto = recs[0].k;
+          row().querySelector('.sp2-mt-foot .sp2-btn').click();
+          if (!row()) throw new Error('the row left the sheet when it was applied');
+          if (!row().classList.contains('done')) throw new Error('the row is not marked');
+          if (!/Added/.test(row().textContent)) throw new Error('it does not say it is added');
+          if (row().querySelector('.sp2-mt-row.where'))
+            throw new Error('the compartment sentence is back on the card');
+          if (!/^now /.test(row().querySelector('.sp2-mt-to').textContent))
+            throw new Error('the rig does not say where it ended up');
+          if (SP2_ORDERS.filter(x => x.id === id)[0].driver !== onto)
+            throw new Error(id + ' did not land on the rig it was recommended to');
+          if (document.getElementById('sp2RecsN').textContent !== String(open - 1))
+            throw new Error('the count did not come down');
+
+          // and it is reversible from the same row
+          const undo = row().querySelector('.sp2-btn.out');
+          if (!undo || !/Remove/.test(undo.textContent))
+            throw new Error('an applied match cannot be taken back');
+          undo.click();
+          if (row().classList.contains('done')) throw new Error('it still reads as added');
+          if (SP2_ORDERS.filter(x => x.id === id)[0].driver === onto)
+            throw new Error(id + ' is still on the rig after Remove');
+          if (document.getElementById('sp2RecsN').textContent !== String(open))
+            throw new Error('the count did not come back');
+        }
+      } finally {
+        sp2FleetClose();
+        SP2_ORDERS.forEach((o, i) => { o.driver = keepDrv[i]; });
+        Object.keys(keepLoad).forEach(k => {
+          SP2_DRIVERS[k].load = keepLoad[k].l; SP2_DRIVERS[k].tload = keepLoad[k].t;
+        });
+        sp2Render();
+      }
+    });
+
     if (V2) step('V2 puts the offers in a sheet and the breakdown on the reading', () => {
       const k = sp2Driver;
       const d = SP2_DRIVERS[k];
@@ -468,14 +669,49 @@
         if (!/^\d+% of [\d,]+ gal$/.test(cap))
           throw new Error('the head reads "' + cap + '"');
         // and the breakdown hangs off it: a row per order, with a total
-        const table = document.querySelector('.sp2-ln.on .sp2-cap-hv .sp2-util');
-        if (!table) throw new Error('hovering the share shows no breakdown');
-        const bodyRows = [...table.querySelectorAll('.sp2-util-r')].filter(r => !r.classList.contains('tot'));
+        // the mark on the readings line opens the same breakdown with the
+        // donut beside it, hovering or pinned, and the donut says the share
+        const pieWrap = document.querySelector('.sp2-ln.on .sp2-pie-wrap');
+        if (!pieWrap) throw new Error('the readings line has no breakdown mark');
+        if (typeof sp2PieOn !== 'undefined' && sp2PieOn) sp2PieToggle(null, sp2PieOn);
+        const pop = document.querySelector('.sp2-ln.on .sp2-pie-pop');
+        if (!pop) throw new Error('the mark opens nothing');
+        // not pinned, and shut unless the pointer is on it — computed display
+        // cannot be read here, since the mouse may be sitting on the lane
+        if (pop.classList.contains('pinned'))
+          throw new Error('the breakdown is pinned before it is asked for');
+        const showsOnHover = [...document.styleSheets].flatMap(sh => {
+          try { return [...sh.cssRules]; } catch (x) { return []; }
+        }).some(r2 => r2.selectorText && /sp2-pie-wrap:hover \.sp2-pie-pop/.test(r2.selectorText) &&
+                      r2.style.display === 'flex');
+        if (!showsOnHover) throw new Error('nothing opens the breakdown on hover');
+        const rr = sp2RigRoom(k);
+        [false, true].forEach(pin => {
+          if (pin) document.querySelector('.sp2-ln.on .sp2-pie-btn').click();
+          const now = document.querySelector('.sp2-ln.on .sp2-pie-pop');
+          if (!now.querySelector('.sp2-pie'))
+            throw new Error('the breakdown has no donut when ' + (pin ? 'pinned' : 'hovered'));
+          const mid = now.querySelector('.sp2-pie-c');
+          if (!mid || mid.textContent !== rr.usedPct + '%')
+            throw new Error('the donut does not say the share: ' + (mid && mid.textContent));
+          if (!now.querySelectorAll('.sp2-stopw').length)
+            throw new Error('the breakdown has no chips when ' + (pin ? 'pinned' : 'hovered'));
+        });
+        if (!document.querySelector('.sp2-ln.on .sp2-pie-pop').classList.contains('pinned'))
+          throw new Error('pressing the mark did not pin the breakdown');
+        document.querySelector('.sp2-ln.on .sp2-pie-btn').click();   // put it back
+
+        // the breakdown is the chips the unit used to carry: one per order,
+        // each saying how much of the truck it takes
+        const broke = document.querySelector('.sp2-ln.on .sp2-cap-hv .sp2-util-chips');
+        if (!broke) throw new Error('hovering the share shows no breakdown');
+        const chips = [...broke.querySelectorAll('.sp2-stopw')];
         const mine = SP2_ORDERS.filter(o => o.driver === k);
-        if (bodyRows.length !== mine.length)
-          throw new Error('the breakdown has ' + bodyRows.length + ' rows for ' +
+        if (chips.length !== mine.length)
+          throw new Error('the breakdown has ' + chips.length + ' chips for ' +
                           mine.length + ' orders');
-        if (!table.querySelector('.sp2-util-r.tot')) throw new Error('the breakdown has no total');
+        if (!chips.every(c => /% of truck/.test(c.textContent)))
+          throw new Error('a chip does not say its share of the truck');
         if (getComputedStyle(document.querySelector('.sp2-ln.on .sp2-cap-hv .sp2-hv-card'))
               .visibility !== 'hidden')
           throw new Error('the breakdown is showing before it is hovered');
@@ -2873,19 +3109,28 @@
           if (!sp) throw new Error(o.id + ' can be split and does not say so');
           if (getComputedStyle(sp).display !== 'none')
             throw new Error('the split detail is showing before the i is hovered');
+          // ONE tooltip: the bar drops the browser's own where it has an i
+          if (c.querySelector('.sp2-fitbar').getAttribute('title'))
+            throw new Error(o.id + ' would show two tooltips at once');
+          // and the i is at the bar's own end
+          const bar = c.querySelector('.sp2-fitbar').getBoundingClientRect();
+          const ic = c.querySelector('.sp2-fitbar-i').getBoundingClientRect();
+          if (bar.right - ic.right > 16)
+            throw new Error('the i is ' + Math.round(bar.right - ic.right) +
+                            'px off the end of the banner');
           if (sp.textContent.indexOf(f.fits.toLocaleString() + ' gal') < 0)
             throw new Error(o.id + '\u2019s split does not say the gallons: ' + sp.textContent);
           if (sp.textContent.indexOf(f.over.toLocaleString() + ' gal') < 0)
             throw new Error(o.id + '\u2019s split does not say what is left over');
-          // the share belongs to what the split PUTS ON, against the free
-          // space \u2014 never to the whole order, which does not go on whole
-          const share = Math.round(f.fits / f.room * 100);
-          if (sp.textContent.indexOf(share + '%') < 0)
-            throw new Error(o.id + '\u2019s split does not say how much of the free space it ' +
-                            'fills: ' + sp.textContent);
-          const whole = Math.round(f.total / f.room * 100);
-          if (whole !== share && sp.textContent.indexOf(whole + '%') >= 0)
-            throw new Error('the split reads the whole order as a share of the free space');
+          // two short lines and no arithmetic to follow: what goes on, where
+          // it goes, and what still needs a truck — no percentages at all
+          if (!/^Split it/.test(sp.textContent))
+            throw new Error('the split does not open by naming the act: ' + sp.textContent);
+          if (!/needs another truck/.test(sp.textContent))
+            throw new Error('it does not say the rest needs another truck');
+          if (/%/.test(sp.textContent))
+            throw new Error('the split is back to doing arithmetic: ' + sp.textContent);
+          if (!sp.querySelector('br')) throw new Error('the split is not two lines');
         } else if (!f.fits) {
           // why nothing places is the same sentence on every card, so it is
           // said once over the list, never card by card
@@ -3051,7 +3296,10 @@
           throw new Error(word + ' reads "' + el.textContent.trim() + '", the rig has ' +
                           gal.toLocaleString());
       });
-      const lastEl = [...read.querySelectorAll('span')].pop();
+      // the free reading by its own class: the readings group also carries the
+      // button that opens the breakdown, which used to be the last span here
+      const lastEl = read.querySelector('.sp2-rig-over,.sp2-rig-free');
+      if (!lastEl) throw new Error('the bar says neither what is free nor what is over');
       if (room.over) {
         if (lastEl.textContent.indexOf('over capacity') < 0)
           throw new Error('a rig planned past its tanks does not say so: ' + lastEl.textContent);
@@ -3260,41 +3508,8 @@
       if (!lane) throw new Error('no lane carries three orders');
       const k = lane.dataset.k;
       const mine = SP2_ORDERS.filter(o => o.driver === k);
-      const chips = [...lane.querySelectorAll('.sp2-stopw')];
-      if (chips.length !== mine.length)
-        throw new Error('the lane shows ' + chips.length + ' chips for ' + mine.length + ' orders');
-
-      // the unit says what it is, above its chips
-      const hd = lane.querySelector('.sp2-ln-stops .sp2-stops-hd');
-      if (!hd) throw new Error('the chips are not under a heading');
-      if (!/truck utilization/i.test(hd.textContent))
-        throw new Error('the heading does not name the unit: ' + hd.textContent);
-      if (hd.getBoundingClientRect().bottom > chips[0].getBoundingClientRect().top + 1)
-        throw new Error('the heading is not above the chips');
-      // the DS spaces a card's units 16px apart and 6px inside: the heading
-      // belongs to its chips, and the next unit is plainly a next unit
-      const gapTo = (a, b) => Math.round(b.getBoundingClientRect().top -
-                                         a.getBoundingClientRect().bottom);
-      const inside = gapTo(hd, chips[0]);
-      if (inside !== 6)
-        throw new Error('the heading sits ' + inside + 'px off its chips, not 6');
-      const unit = lane.querySelector('.sp2-ln-stops');
-      const above = lane.querySelector('.sp2-two') || lane.querySelector('.sp2-bars');
-      if (above && gapTo(above, unit) !== 16)
-        throw new Error('the unit sits ' + gapTo(above, unit) + 'px under the one above, not 16');
-      const fill = lane.querySelector('.sp2-sg');
-      if (fill && gapTo(unit, fill) !== 16)
-        throw new Error('the fill section sits ' + gapTo(unit, fill) +
-                        'px under the chips, not 16');
-      // and a chip is the order and its gallons, not the clock
-      if (lane.querySelector('.sp2-stop-t'))
-        throw new Error('the time is back on the chips');
-      chips.forEach(c => {
-        const id = c.dataset.id, o2 = SP2_ORDERS.filter(x => x.id === id)[0];
-        if (c.querySelector('.sp2-stop').textContent.indexOf(sp2Hhmm(o2.t)) >= 0)
-          throw new Error(id + '\u2019s chip still reads the clock');
-      });
-
+      // the unit's own chips, not the ones the head's breakdown repeats
+      const chips = [...lane.querySelectorAll('.sp2-ln-stops .sp2-stopw')];
       // every chip states its own fit, and it is the fit the model computes
       chips.forEach(c => {
         const id = c.dataset.id;
@@ -3419,6 +3634,72 @@
       unloadRig(k);
       mine.forEach(o => { o.driver = k; });
       sp2RenderUnit();
+      // ticking orders against the open rig says what they would do to it
+      const fit = document.getElementById('sp2PickFit');
+      if (!fit) throw new Error('the picked chip says nothing about the rig');
+      sp2ClearPicks();
+      const free = sp2RigRoom(sp2Driver).free;
+      const pick = SP2_ORDERS.filter(o => !o.driver)[0];
+      if (pick) {
+        sp2Picked[pick.id] = true; sp2Render();
+        const said = document.getElementById('sp2PickFit');
+        if (said.hidden) throw new Error('nothing is said about what was picked');
+        if (said.textContent.indexOf(sp2Gal(pick).toLocaleString() + ' gal') < 0)
+          throw new Error('it does not say what was picked: ' + said.textContent);
+        const over = sp2Gal(pick) > free;
+        if (over && !/more than/.test(said.textContent))
+          throw new Error('it exceeds the rig and does not say so: ' + said.textContent);
+        if (over && !said.classList.contains('over'))
+          throw new Error('exceeding the rig is not marked');
+        if (!over && said.textContent.indexOf('% of the') < 0)
+          throw new Error('it does not say how much of the room it takes');
+        const pct = free ? Math.round(sp2Gal(pick) / free * 100) : 0;
+        if (!over && pct >= 95 && !said.classList.contains('near'))
+          throw new Error('a load at ' + pct + '% of the room is not marked as near');
+        sp2ClearPicks();
+        if (!document.getElementById('sp2PickFit').hidden)
+          throw new Error('it still speaks with nothing picked');
+      }
+      if (chips.length !== mine.length)
+        throw new Error('the lane shows ' + chips.length + ' chips for ' + mine.length + ' orders');
+
+      // the unit says what it is, above its chips
+      // the checks above re-render the lane, so the boxes are measured off the
+      // DOM as it stands now \u2014 a detached node reports nothing but zeros
+      const now = [...document.querySelectorAll('.sp2-ln')].find(l => l.dataset.k === k);
+      if (!now) throw new Error('the lane is gone');
+      const hd = now.querySelector('.sp2-ln-stops .sp2-stops-hd');
+      if (!hd) throw new Error('the chips are not under a heading');
+      if (!/truck utilization/i.test(hd.textContent))
+        throw new Error('the heading does not name the unit: ' + hd.textContent);
+      const chipNow = now.querySelectorAll('.sp2-ln-stops .sp2-stopw')[0];
+      if (!chipNow) throw new Error('the unit has no chips to head');
+      if (hd.getBoundingClientRect().bottom > chipNow.getBoundingClientRect().top + 1)
+        throw new Error('the heading is not above the chips');
+      // the DS spaces a card's units 16px apart and 6px inside: the heading
+      // belongs to its chips, and the next unit is plainly a next unit
+      const gapTo = (a, b) => Math.round(b.getBoundingClientRect().top -
+                                         a.getBoundingClientRect().bottom);
+      const inside = gapTo(hd, chipNow);
+      if (inside !== 6)
+        throw new Error('the heading sits ' + inside + 'px off its chips, not 6');
+      const unit = now.querySelector('.sp2-ln-stops');
+      const above = now.querySelector('.sp2-two') || now.querySelector('.sp2-bars');
+      if (above && gapTo(above, unit) !== 16)
+        throw new Error('the unit sits ' + gapTo(above, unit) + 'px under the one above, not 16');
+      const fill = now.querySelector('.sp2-sg');
+      if (fill && gapTo(unit, fill) !== 16)
+        throw new Error('the fill section sits ' + gapTo(unit, fill) +
+                        'px under the chips, not 16');
+      // and a chip is the order and its gallons, not the clock
+      if (lane.querySelector('.sp2-stop-t'))
+        throw new Error('the time is back on the chips');
+      chips.forEach(c => {
+        const id = c.dataset.id, o2 = SP2_ORDERS.filter(x => x.id === id)[0];
+        if (c.querySelector('.sp2-stop').textContent.indexOf(sp2Hhmm(o2.t)) >= 0)
+          throw new Error(id + '\u2019s chip still reads the clock');
+      });
+
     });
 
     if (V2) step('the route reads point to point, and a stop can be dropped there', () => {
@@ -5060,7 +5341,8 @@
   });
   // icons that forgot their size — an illustration is sized on purpose, so it
   // declares itself with a class rather than being caught by this
-  document.querySelectorAll('svg:not(.sp2-sv)').forEach(s => {
+  // the donut on the readings line is an illustration too, and says so
+  document.querySelectorAll('svg:not(.sp2-sv):not(.sp2-pie)').forEach(s => {
     const r = s.getBoundingClientRect();
     if (r.width > 40 || r.height > 40) out.layout.push('oversized svg: ' + Math.round(r.width) + 'x' + Math.round(r.height));
   });

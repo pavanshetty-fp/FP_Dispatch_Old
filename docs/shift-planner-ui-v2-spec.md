@@ -3502,3 +3502,285 @@ hands V2 back.
 93 steps green at 1512x950, clip check clean. Two new steps: the screen opens
 on V2, and the run gives it back on V2. The split assertions now read the
 tooltip's words and check it is hidden until the i is hovered.
+
+## Round 96 - one tooltip, at the end of the banner
+
+**Two tooltips were coming up.** The bar carried the browser's own `title`
+("Against Ivan Petrov · LT-31 — 2,750 of 8,900 gal would load…") as well as the
+one behind the i, so hovering raised both. The bar keeps its `title` only where
+it has no i; a card with the i has one tooltip, the one with the answer in it.
+
+**The i sits at the banner's right end** - the words take the room
+(`flex:1`) - and reads heavier: 14px at stroke 2.6, full strength, dimming
+slightly on hover rather than the other way round.
+
+### Cost
+
+93 steps green at 1512x950, clip check clean at rest and with the tooltip open.
+The step now fails if a card with an i also carries a `title`, or if the i
+drifts more than the bar's own padding off its end.
+
+## Round 97 - the board recommends what should go where
+
+A **Recommendations** entry in the Driver & truck header, after the two icons
+and a rule, with the count beside it. It opens a sheet of pairings read across
+the whole day.
+
+**What it looks at.** Every rig on duty that still has room and is not over
+capacity, against every order with nowhere to be - the unplanned ones, plus the
+one order that broke each over-capacity rig, which is how a PLANNED order
+enters the list. For each pair it asks the three questions the drop gate asks:
+does the whole order fit the compartments as they stand, is it inside the
+room the rig may still be committed to, and can this driver run it inside their
+shift and hours. Nothing that would fail a drop is recommended.
+
+**How it ranks.** By the same match said everywhere - the smaller of the two
+gallons over the larger - with the rig's resulting fill as the tie-break. It is
+greedy and says so: the best pair is taken, that rig's compartments and room
+are updated, and the next best is found against what is left. So no rig and no
+order appears twice, and the list is read and applied top to bottom.
+
+**A row** is the order, its ship-to, the match, the gallons, the window, the
+rig it goes to (or `BT-4 → BT-34` for a move off an over-committed rig), where
+the fuel lands and what it takes the rig to, with **Add** - or **Move**, when
+it comes off another rig. Applied, the row stays and reads "✓ Planned", and
+the header's count comes down.
+
+Seeded day: 15 recommendations, 1 of them a move, the first four at 100% match
+taking their rigs to 100% full. The whole pass is memoised per render.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean on the header, the sheet and after
+applying. The step checks the entry sits after the rule, that the count matches
+the list, that every recommendation is runnable and whole, that no rig or order
+is spoken for twice, that the list never climbs, and that applying one holds
+its row, marks it and takes one off the count.
+
+## Round 98 - the match is drawn, and the breakdown has a shape
+
+**A recommendation is a pairing, so it is drawn as one.** The sheet is 860px
+and every row is three parts: the ORDER on the left (number, ship-to, window,
+gallons, its product lines), the RIG on the right (truck, driver, class, the
+gallons free, a bar showing what it holds with what this order would add drawn
+on the end of it in green, and what it would come to), and between them a line
+with the match sitting on it - `100% MATCH`, and "off BT-4" where the order
+comes off another rig. One act under the pair: **Match and add**, or **Move it
+here**.
+
+**Applied, the row says what it did** - "In C3 on TW-7", "now 100% of 5,000
+gal" - carries the tick and **Remove**, which takes it off and, for a move,
+puts it back on the rig it came from. The header's count moves both ways.
+
+**The breakdown is chips again.** Hovering `74% of 10,500 gal` gives the chips
+the Truck utilization unit used to carry - one per order, each with its share
+of the truck - rather than a table.
+
+**And it has a shape.** A pie button on the readings' own line, beside planned
+and free: pressing it opens the same breakdown with a donut beside it, a slice
+per order in its product's colour, the free space in grey, the fill in the
+middle. A click anywhere else shuts it, as with every other pop-up here.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean at rest, with the donut open, with
+the sheet open and after a match. The step now checks a match is two cards with
+the percentage sitting between them on a line, one act under it, and that
+applying and removing move the order, the row and the count both ways. Two
+assertions that read "the last span" or the old table were made to name what
+they meant.
+
+## Round 99 - a recommendation is a LOAD, not a pairing
+
+**A rig is offered as much as it can carry.** The engine builds each rig's best
+load out of what is unplanned: it adds the order that fills the rig most, then
+looks again at what is left of the room, up to four orders, stopping when
+nothing else goes in - room, compartments or the driver's hours. The rig with
+the best load is committed, its orders come out of the pool, and the next rig
+is built against what remains. Every rig that can take something gets its turn.
+
+The match is the whole load against the room: three orders making 2,750 of
+2,750 gal free is a 100% match, and reads as one recommendation.
+
+On the seeded day every recommendation comes out as a single order, and that is
+the right answer, not a missing feature: each is already maximal - after it,
+nothing else fits the room, the compartments or the shift (checked rig by rig).
+Sets appear the moment no single order fills a rig.
+
+**The match left the middle.** It sits on the row's own line above the pair -
+`100% MATCH · 2 orders · 1,250 gal into TW-22` - with the tick beside it once
+applied. Between the cards there is now only a line and an arrow, which is all
+that join needs to say. The orders stack on the left, one card each, with where
+each one's fuel lands; the rig is on the right with its bar; the act is alone
+on the foot.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean at rest, with the sheet open and
+after a match. The step checks a recommendation's gallons add up and fit the
+room, that no rig or order is spoken for twice, that a card is drawn per order,
+that the match is on the head and NOT between the cards, and that applying and
+removing move the whole set.
+
+## Round 100 - four corrections
+
+**The mark on the readings line IS the reading.** The pie glyph was a poor
+drawing of a chart; it is now a 16px donut filled to what is in the tanks, so
+the mark itself says 74% before anything is pressed. Hovering it opens the
+breakdown; pressing it pins the same thing with the full-size donut beside it.
+The card is as wide as the chips in it (340px hovering, 460px pinned) instead
+of a fixed 520.
+
+**Ticking orders says what they would do to the open rig.** The picked chip now
+reads `3 picked · 2,750 gal · 100% of the 2,750 gal free on LT-31`, green from
+95% of the room, red the moment it goes over: `5,700 gal · 2,950 gal more than
+LT-31 can take` - while the ticks are still there to take back.
+
+**The match reads as one line, on the act's line.** `100% match · 4 orders ·
+5,800 gal into PB-10` with the button at its end, instead of a stacked pill
+above the pair. Between the cards there is only the arrow.
+
+**And the day now has a four-order load in it.** Every cut in the seed sizes ONE
+order to a rig, so the board's best answer was always "this order fills that
+truck" - checked rig by rig, each recommendation was already maximal. That is
+the data, not the work: a tank wagon running four drops of four grades is an
+ordinary day. So one untouched multi-compartment rig has four unplanned orders
+cut to its own compartments, a different grade each, and the board recommends
+the lot as one match: **4 orders · 5,800 gal into PB-10 · 97% match**.
+
+The engine behind it now searches for the best LOAD rather than the biggest
+order: a beam of fourteen partial loads, extended one order at a time to a
+depth of four, and where two loads fill the rig within a fiftieth of each
+other the one that clears MORE orders wins.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean at rest, hovering the donut,
+pinned, and with the sheet open. The step checks the picked chip's wording and
+its two marked states, and that the match reads as one line on the act's line.
+A stale-node bug in the chips step was fixed: it captured the lane, re-rendered
+it half a dozen times, then measured a detached box and read zeros.
+
+## Round 101 - less between the cards, less in the tooltip
+
+**Nothing between the order and the rig.** The line and the arrow are gone; the
+pair is two columns side by side, and the rig's own ground is what separates
+them. The foot line already says which way it goes - "4 orders · 5,800 gal INTO
+PB-10".
+
+**The split says two things and stops.**
+
+> **Split it**
+> 2,750 gal goes into C4 and C5, and 6,150 gal needs another truck.
+
+The percentage of the free space it would fill is out: the banner above it is
+already a percentage, and the question the i answers is what happens to the
+gallons, not how to feel about them.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean at rest, with the tooltip open and
+with the sheet open. The step now checks the split opens with the act, names
+what still needs a truck, carries no percentage at all, and is two lines.
+
+## Round 102 - the donut comes up either way
+
+The breakdown behind the mark on the readings line carried the donut and the
+share in its middle only once it was PINNED; hovering gave the chips alone. It
+is the same answer either way now - 76px hovering, 92px pinned - so "74%" and
+the slices are there the moment the pointer lands.
+
+Two things the suite had to learn with it: the donut is an illustration, so it
+is exempt from the oversized-icon check the way the tanker already is; and
+whether the breakdown is open is read from its own class, not from computed
+display, which depends on where the mouse happens to be sitting when the run
+reaches that step.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean at rest, hovering and pinned.
+
+## Round 103 - the recommendations sheet is tabbed by kind
+
+Fourteen recommendations in one list answers "what should go where" but not
+"what KIND of thing is being suggested". Three kinds exist, and a planner wants
+them apart: a rig standing empty that could take a load, a rig already
+part-loaded that could take a little more, and an order on a rig that cannot
+carry it, which has to move somewhere.
+
+So each recommendation is stamped with its kind as it is made - while the board
+still looks the way it looked when the answer was worked out, not after
+applying one has changed the rigs underneath it - and the sheet leads with a
+tab per kind: All, Unplanned to empty rigs, Unplanned to part-filled rigs,
+Planned to another rig.
+
+The number on a tab is what is still to apply there, so All always reads as the
+header button does. A tab with nothing in it stays clickable and says "Nothing
+of this kind today" rather than going dead - a dispatcher asking "are there any
+moves?" deserves the answer, not a disabled control.
+
+The tabs are each their own width in a track that hugs them. An equal split
+gave "All" a quarter of an 860px sheet beside labels three times its length.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean on all four tabs.
+
+## Round 104 - the order card in the sheet reads like the order card in the column
+
+The card on the order side of a match was a name, a time and a sentence. The
+card in the orders column is the same facts behind marks - a pin for the
+ship-to, a clock for the window, a drop for what is on it - and the sheet is
+where you decide whether to accept a pairing, so it should not make you read a
+different shape of the same order.
+
+The sheet's order card now carries: the order and its state as a pill, the
+gallons, then pin / ship-to, clock / window, drop / "3 products" with the Blend
+pill where there is one, and an arrow line saying which compartments the fuel
+goes into.
+
+The lead paragraph above the list is gone. It explained the ranking to someone
+reading the sheet for the first time and then cost every later reader four
+lines before the first recommendation.
+
+One thing the icons exposed: a recommendation is a whole LOAD, but the "where
+it goes" sentence was asked of each order ON ITS OWN, so all four orders of the
+PB-10 load said "into C1". They are packed against one rolling copy of the
+compartments now - C1, C2, C3, C4 - which is what would actually happen.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean on all four tabs. The step now
+checks every line of an order card has its own mark, that the card says where,
+when and what, and that no two orders of one load are sent to the same place.
+
+## Round 105 - what is on the order, and how full the rig ends up
+
+Two changes to the match, both about reading it at a glance.
+
+The products line carried one mark and a count - "3 products" - and under it a
+sentence saying which compartments the fuel would go into. The count is not
+what you are matching; the grades are. So the line keeps its single mark and
+lists every product with its own gallons, and the compartment sentence is gone.
+"Match and add" is the act; where it lands is the rig's business.
+
+With that line gone, the running pack of a whole load (round 104) is no longer
+drawn, so it is no longer worked out.
+
+The rig's bar was black for what is on it and green for what this would add,
+whatever the result. It now runs grey until it fills, and the fill takes the
+colour of the level the rig ENDS at: orange while there is room going spare,
+amber in the middle, green from 95% up. Both parts of the fill take that
+colour, the added part lighter, so the bar reads as one level rather than two
+facts.
+
+Nothing in the palette is a true yellow, and mixing orange with green gives
+mud, so the three stops are declared as their own tokens in this prototype -
+the low stop is the brand orange, the high stop the success green.
+
+### Cost
+
+94 steps green at 1512x950, clip check clean on all four tabs. The step now
+checks the products line carries exactly one mark, that every product on it
+shows gallons, that they add up to the order, that the compartment sentence is
+gone, and that each bar's class and colour match where its rig would end up.
