@@ -984,8 +984,12 @@
       // fit needs a rig; without one it is offered but not usable
       const keep = sp2Driver;
       sp2Worked = {};                            // not what this step is about
-      sp2LaneClick(keep);                        // clicking the open lane lets go
-      if (sp2Driver) throw new Error('the lane did not let go');
+      // A click inside the open rig no longer lets go of it — you leave a rig
+      // by going to another one — so the no-rig state is set here directly.
+      sp2LaneClick(keep);
+      if (sp2Driver !== keep)
+        throw new Error('clicking inside the rig being worked on let go of it');
+      sp2Driver = null; sp2Render();
       if (!spop.querySelector('[data-o="fit"]').disabled)
         throw new Error('fit is offered with no rig to fit');
       if (sp2Sort !== 'time') throw new Error('the list is still ranked against nothing');
@@ -1773,7 +1777,18 @@
       picks.forEach(it => {
         const to = it.querySelector('.sp2-sg-to');
         if (!to) throw new Error('a suggestion does not say where it goes');
-        if (!/Rig at \d+%/.test(to.textContent)) throw new Error('it does not say where the rig lands');
+        // the same word the cards use, against the room this section states
+        if (!/\d+% match/.test(to.textContent))
+          throw new Error('a suggestion speaks its own language: ' + to.textContent);
+        const oM = SP2_ORDERS.filter(x => x.id === it.querySelector('.sp2-sg-id').textContent)[0];
+        const roomNow = sp2Suggest(k, 3).room;
+        const wantM = Math.round(Math.min(sp2Gal(oM), roomNow) /
+                                 Math.max(sp2Gal(oM), roomNow) * 100);
+        if (to.textContent.indexOf(wantM + '% match') < 0)
+          throw new Error(oM.id + ' says "' + to.textContent.trim() + '", it is a ' +
+                          wantM + '% match against the ' + roomNow + ' gal of room');
+        if (!/rig ends at \d+% full/i.test(to.title))
+          throw new Error('the hover no longer says where the rig lands');
         // the product as well as the compartment: a product only goes in beside
         // its own or into an empty tank, so which product it is decides this
         if (!/ into /.test(to.textContent))
@@ -1787,6 +1802,14 @@
         });
         if (!/compartment/i.test(to.title)) throw new Error('the hover does not spell it out');
       });
+      // best match first: the list is read top down, so the hierarchy has to be
+      // the one the reader sees
+      const saidM = picks.map(it =>
+        parseFloat(it.querySelector('.sp2-sg-to-p').textContent));
+      for (let i = 1; i < saidM.length; i++)
+        if (saidM[i] > saidM[i - 1] + 0.01)
+          throw new Error('the suggestions climb: ' + saidM.join(' then '));
+
       // a suggestion is an act, not a label — each one carries its own Add
       picks.forEach(it => {
         const add = it.querySelector('.sp2-sg-add');
@@ -2329,6 +2352,14 @@
       const sel = lanes().find(l => l.classList.contains('on'));
       if (sel && !sel.querySelector('.sp2-two'))
         throw new Error('the rig being worked on is collapsed too');
+      // and a press inside it leaves it open: every control in the card sends
+      // its click up through the lane
+      const inside = sel.querySelector('.sp2-ct-row, .sp2-stopw, .sp2-rig') || sel;
+      inside.click();
+      const after = [...document.querySelectorAll('.sp2-ln')]
+        .find(l => l.dataset.k === sel.dataset.k);
+      if (!after.classList.contains('on') || !after.querySelector('.sp2-two'))
+        throw new Error('a click inside the open rig collapsed it');
     });
 
     if (V2) step('the planner opens on a rig that can still be planned', () => {
@@ -2648,16 +2679,19 @@
           if (/%/.test(said.textContent))
             throw new Error(o.id + ' can load nothing and still shows a percentage');
         } else {
-          const want = f.pct;
+          // ONE match, everywhere one is said: the smaller of the two gallons
+          // over the larger, so 100% is an exact meeting either way round
+          const want = f.match;
           if (said.textContent.indexOf(want + '% match') < 0)
-            throw new Error(o.id + ' says "' + said.textContent.trim() + '", the free space covers ' +
-                            want + '% of what was ordered');
+            throw new Error(o.id + ' says "' + said.textContent.trim() + '", it is a ' +
+                            want + '% match against the room');
+          if (want !== Math.round(Math.min(f.total, f.room) / Math.max(f.total, f.room) * 100))
+            throw new Error('the match is not the smaller over the larger');
           if (f.splits && !/needs a split/.test(said.textContent))
             throw new Error(o.id + ' needs splitting and the reading does not say so');
-          if (!f.splits && want !== 100)
-            throw new Error(o.id + ' goes on whole and reads as ' + want + '%');
           if (!f.splits && /needs a split/.test(said.textContent))
             throw new Error(o.id + ' goes on whole and still asks for a split');
+          if (want > 100) throw new Error('a match over 100%: ' + want);
         }
         if (said.closest('.sp2-card-top'))
           throw new Error('the reading is back inside the head row');
@@ -3060,6 +3094,37 @@
       const chips = [...lane.querySelectorAll('.sp2-stopw')];
       if (chips.length !== mine.length)
         throw new Error('the lane shows ' + chips.length + ' chips for ' + mine.length + ' orders');
+
+      // the unit says what it is, above its chips
+      const hd = lane.querySelector('.sp2-ln-stops .sp2-stops-hd');
+      if (!hd) throw new Error('the chips are not under a heading');
+      if (!/truck utilization/i.test(hd.textContent))
+        throw new Error('the heading does not name the unit: ' + hd.textContent);
+      if (hd.getBoundingClientRect().bottom > chips[0].getBoundingClientRect().top + 1)
+        throw new Error('the heading is not above the chips');
+      // the DS spaces a card's units 16px apart and 6px inside: the heading
+      // belongs to its chips, and the next unit is plainly a next unit
+      const gapTo = (a, b) => Math.round(b.getBoundingClientRect().top -
+                                         a.getBoundingClientRect().bottom);
+      const inside = gapTo(hd, chips[0]);
+      if (inside !== 6)
+        throw new Error('the heading sits ' + inside + 'px off its chips, not 6');
+      const unit = lane.querySelector('.sp2-ln-stops');
+      const above = lane.querySelector('.sp2-two') || lane.querySelector('.sp2-bars');
+      if (above && gapTo(above, unit) !== 16)
+        throw new Error('the unit sits ' + gapTo(above, unit) + 'px under the one above, not 16');
+      const fill = lane.querySelector('.sp2-sg');
+      if (fill && gapTo(unit, fill) !== 16)
+        throw new Error('the fill section sits ' + gapTo(unit, fill) +
+                        'px under the chips, not 16');
+      // and a chip is the order and its gallons, not the clock
+      if (lane.querySelector('.sp2-stop-t'))
+        throw new Error('the time is back on the chips');
+      chips.forEach(c => {
+        const id = c.dataset.id, o2 = SP2_ORDERS.filter(x => x.id === id)[0];
+        if (c.querySelector('.sp2-stop').textContent.indexOf(sp2Hhmm(o2.t)) >= 0)
+          throw new Error(id + '\u2019s chip still reads the clock');
+      });
 
       // every chip states its own fit, and it is the fit the model computes
       chips.forEach(c => {

@@ -3278,3 +3278,101 @@ the readings bar instead.
 90 steps green at 1512x950, clip check clean collapsed and expanded. The step
 now checks every collapsed lane carries the bar, that its width matches the
 tanks to within a point, and that the open rig does not carry it as well.
+
+## Round 87 - Truck utilization, and the clock comes off the chips
+
+The chips under the open rig now sit under a heading: **TRUCK UTILIZATION**, in
+the same small caps as "FILL THE COMPARTMENTS WITH ROOM LEFT" below them, so
+the two sections read as siblings. The heading takes a line of its own
+(`flex:0 0 100%`) and leaves the chips the row they had.
+
+**The time is off the chip.** A chip said `07:00 D-5157223 2,150 gal · 20% of
+truck`; it now says `D-5157223 2,150 gal · 20% of truck`. The clock belongs to
+the order's place in the day, which the route beside it already runs in order
+and the orders column states on every card. In a row about how full the truck
+is, it was the one thing not about that.
+
+### Cost
+
+90 steps green at 1512x950, clip check clean at rest and expanded. The step
+checks the heading is there, names the unit, sits above the chips, and that no
+chip carries its order's clock.
+
+## Round 88 - cross-checked against the design system
+
+**The small caps are the DS's own.** FPDS's order card spec: "Units, grouped by
+spacing, no rules between them - a 10px uppercase heading + one shape", with
+`unit heading text-[10px] font-semibold tracking-[0.14em] uppercase
+text-muted-foreground`. Both headings on the rig card are exactly that, and so
+is the filter panel's section heading. UX-167's sentence case governs the WORDS
+("Truck utilization", not "Truck Utilization"); the small caps are the unit
+heading's type, set in CSS.
+
+**The spacing was genuinely off, and a dead rule was why.** The DS spaces a
+card's units 16px apart and 6px inside one. `.sp2-ln-stops` was declared TWICE:
+the real rule at the top of the sheet, and a later leftover
+(`display:flex;align-items:center;gap:12px;`) from a design where the unit was
+one unwrapping row with a label pushed to its end. The label had gone; the rule
+stayed, and being later it won - no wrapping, 12px gaps everywhere. Deleting it
+and its orphaned `.sp2-ln-stops-lbl` let the real spacing through.
+
+Measured on the open rig now: compartments band to chips **16**, heading to its
+chips **6**, chips to the fill section **16**, fill heading to its first
+suggestion **6** (was 8).
+
+### Cost
+
+90 steps green at 1512x950, clip check clean at rest and expanded. The step
+measures all three gaps, so a third copy of the rule cannot quietly win again.
+
+## Round 89 - one match, and the best one first
+
+**Two words for one idea.** A card said "70% match"; a suggestion said "Rig at
+82%". There is now ONE match, defined once and said everywhere: **the smaller
+of the two gallons over the larger** - what was ordered against what is free.
+100% is an exact meeting either way round; under it the order leaves room; over
+the room it needs a split, and the words say so.
+
+That changes the card for an order that fits with room to spare: it used to
+read "100% match" because the whole order went on, and now reads how closely it
+meets the room - 550 gal against 2,300 free is a 24% match. Which is what the
+Utilization sort was ranking by all along, and what Pavan asked for in round 83:
+"if both are 2,750 gallons, then 100% match".
+
+**The suggestions were climbing.** "Rig at 48% / 66% / 82%" was a running total
+- each row assumed the rows above it had been taken - so the best-looking
+number came last and the first row looked the weakest. Each row now carries its
+own match against the room the section's own heading states ("2,300 gal of
+room"), so the numbers are checkable by eye, and the list is sorted best first.
+The rig's ending fill is still in the row's hover.
+
+### Cost
+
+90 steps green at 1512x950, clip check clean at rest, ranked by utilization,
+and on a rig offering three suggestions. The step now derives the match itself
+from the gallons, checks no reading goes over 100%, and checks the suggestions
+never climb.
+
+## Round 90 - the rig you are working in stays open
+
+Clicking anywhere in the open rig collapsed it. The lane's own click handler
+toggled: on the rig you were already on it set the driver to none, and since
+round 85 the open state follows the driver, so the card shut under the hand
+using it. Every press inside the card - a compartment row, an order chip, the
+drawing, a suggestion - reaches that handler on the way up, so it happened
+constantly.
+
+`sp2LaneClick` now returns early when the lane is already the one being worked
+on. You leave a rig by going to another one, which collapses the one you left
+and opens the one you moved to, as before.
+
+The planner therefore always has a rig selected. The one place that mattered -
+Utilization is offered only with a rig to rank against - keeps its guard; the
+step sets that state directly now instead of reaching it by a gesture that no
+longer exists.
+
+### Cost
+
+90 steps green at 1512x950, clip check clean at rest, after a press inside the
+open rig, and after moving to another one. The collapse step now presses inside
+the open card and fails if it shuts.

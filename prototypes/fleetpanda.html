@@ -1742,7 +1742,14 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 #scr-plan .sp2-ln-cap b{font-size:14px;font-weight:600;color:var(--fp-ink-1);}
 #scr-plan .sp2-trl-btn.sm{height:26px;padding:0 9px;font-size:12px;}
 
-#scr-plan .sp2-ln-stops{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;}
+/* A unit on the rig's card, spaced the way the DS spaces them: 16px from the
+   unit above, 6px from its own heading to its contents, and nothing drawn
+   between units \u2014 they are grouped by their spacing. */
+#scr-plan .sp2-ln-stops{display:flex;align-items:center;column-gap:7px;row-gap:6px;
+  flex-wrap:wrap;margin-top:16px;}
+/* the unit names itself, in the DS's unit heading: 10px, .14em, small caps */
+#scr-plan .sp2-stops-hd{flex:0 0 100%;font-size:10px;font-weight:600;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--fp-ink-3);}
 #scr-plan .sp2-ln-stops-lbl{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;margin-right:2px;}
 /* an order on the rig: the pill, and the fit chip docked to its end */
 #scr-plan .sp2-stopw{display:inline-flex;align-items:center;cursor:pointer;white-space:nowrap;}
@@ -1871,8 +1878,10 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 #scr-plan .sp2-ico-btn.sm{width:30px;height:30px;}
 #scr-plan .sp2-body[data-only="orders"] .sp2-col-unit,#scr-plan .sp2-body[data-only="orders"] .sp2-split,#scr-plan .sp2-body[data-only="drivers"] .sp2-col-orders,#scr-plan .sp2-body[data-only="drivers"] .sp2-split{display:none;}
 #scr-plan .sp2-body[data-only="orders"] .sp2-col-orders,#scr-plan .sp2-body[data-only="drivers"] .sp2-col-unit{flex:1 1 100% !important;}
-#scr-plan .sp2-ln-stops{display:flex;align-items:center;gap:12px;}
-#scr-plan .sp2-ln-stops-lbl{margin-left:auto;flex-shrink:0;}
+/* A second .sp2-ln-stops lived here, from a design where the unit was one
+   unwrapping row with a label pushed to its end. The label went; the rule
+   stayed, and being later it beat the real one — no wrapping, 12px gaps. Both
+   it and its orphaned label are gone. */
 
 /* more gallons than rig: say by how much, and offer the ways out */
 #scr-plan .sp2-over-warn{margin-top:9px;padding:9px 11px;border-radius:var(--r-md);background:color-mix(in oklab,var(--status-failed) 9%,transparent);border:1px solid color-mix(in oklab,var(--status-failed) 30%,transparent);}
@@ -2258,9 +2267,9 @@ body{font-family:'Geist',system-ui,sans-serif;background:#e8e8e4;color:#030405;o
 /* ── what would fill the rest of the rig ───────────────
    Sits directly under the drawing, because it is about the room the drawing
    just showed. Every pick is a whole order: there is no splitting here. */
-#scr-plan .sp2-sg{margin-top:10px;padding:10px 12px;border:1px solid var(--fp-outline-1);
+#scr-plan .sp2-sg{margin-top:16px;padding:10px 12px;border:1px solid var(--fp-outline-1);
   border-radius:var(--r-md);background:var(--fp-surface-1a);}
-#scr-plan .sp2-sg-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;row-gap:4px;margin-bottom:8px;}
+#scr-plan .sp2-sg-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;row-gap:4px;margin-bottom:6px;}
 /* nothing left to fill: the same banner, in the green that means done */
 #scr-plan .sp2-sg.full{background:color-mix(in oklab,var(--status-success) 10%,var(--fp-surface-1a));
   border-color:var(--status-success);}
@@ -6530,6 +6539,10 @@ function sp2Suggest(k, max) {
     cells = best.cells;
     picks.push(best.o);
     best.o.__after = Math.round(best.after / cap * 100);
+    // its own match against the room this section is about \u2014 not a running
+    // total down the list, which read as the best option coming last
+    best.o.__match = room ? Math.round(Math.min(sp2Gal(best.o), room) /
+                                       Math.max(sp2Gal(best.o), room) * 100) : 0;
   }
 
   var why = null;
@@ -6542,6 +6555,9 @@ function sp2Suggest(k, max) {
             '. The smallest unplanned order is ' + smallest.toLocaleString() + ' gal.' +
             (blockedByTime ? ' ' + blockedByTime + ' that would fit cannot be run today.' : '');
   }
+  // best match first: the greedy pick order already is that, but the list is
+  // read top down and the hierarchy has to be the one the reader sees
+  picks.sort(function (a, b) { return b.__match - a.__match; });
   return { picks:picks, room:room, cap:cap, best:best0, why:why };
 }
 
@@ -6842,7 +6858,7 @@ function sp2SuggestHtml(k) {
                 ': a product goes in beside its own or into an empty tank. ' : '') +
               'The rig ends at ' + o.__after + '% full.">' +
             (say ? '<span class="sp2-sg-to-c">' + say + '</span>' : '') +
-            '<span class="sp2-sg-to-p">Rig at ' + o.__after + '%</span>' +
+            '<span class="sp2-sg-to-p">' + o.__match + '% match</span>' +
           '</span>';
         })(sp2WouldFill(k, o.prods)) +
         '<button class="sp2-sg-add" onclick="sp2TakeSuggestion(event,\'' + k + '\',\'' + o.id + '\')" ' +
@@ -6943,6 +6959,12 @@ function sp2FitFor(k, o) {
   });
   var after = cells.reduce(function (s, c) { return s + c.q; }, 0);
   return { fits:fits, total:total, over:total - fits, cap:cap, room:room,
+           // THE match, wherever one is said: how closely the gallons asked
+           // for and the gallons free meet \u2014 the smaller over the larger, so
+           // 100% is an exact meeting either way round. Under it the order
+           // leaves room; over the room it needs a split.
+           match: (total && room) ? Math.round(Math.min(total, room) /
+                                               Math.max(total, room) * 100) : 0,
            pct: total ? Math.round(fits / total * 100) : 0,
            // how much of the space left this order takes up \u2014 the number the
            // fit sort ranks by, because a part-filled rig wants whatever brings
@@ -7072,13 +7094,13 @@ function sp2FitBar(o) {
   // in the banner over the list.
   if (!f.fits)
     return '<div class="sp2-fitbar none" title="' + why + '.">No room on ' + d.truck + '</div>';
-  var pct = f.pct;
-  return '<div class="sp2-fitbar ' + (pct >= 100 ? 'perfect' : 'split') + '" title="' + why +
-    '. The ' + f.room.toLocaleString() + ' gal free covers ' + pct + '% of the ' +
-    f.total.toLocaleString() + ' gal ordered.">' +
-    (pct >= 100
-      ? '100% match'
-      : pct + '% match \u2014 needs a split order') +
+  var m = f.match;
+  // green when it goes on as it is, blue when it would have to be split: the
+  // colour says what you can do, the number says how well it meets the room.
+  return '<div class="sp2-fitbar ' + (f.splits ? 'split' : 'perfect') + '" title="' + why +
+    '. ' + f.total.toLocaleString() + ' gal ordered against ' + f.room.toLocaleString() +
+    ' gal free.">' +
+    m + '% match' + (f.splits ? ' \u2014 needs a split order' : '') +
     '</div>';
 }
 // What splitting it would actually put on, in gallons and compartments. Not a
@@ -10571,8 +10593,7 @@ function sp2StopChips(k, mine, over) {
           (function (w) { return w.length ? ' · loaded in ' + sp2CompAll(w) : ''; })(sp2WhereIs(k, o.id)) +
           (fit > 100 ? ' — more than the truck holds' : '') +
           (best[o.id] ? ' — the most of this truck any one order fills' : '') + '">' +
-        '<span class="sp2-stop" data-id="' + o.id + '">' +
-          '<span class="sp2-stop-t">' + sp2Hhmm(o.t) + '</span>' + o.id +
+        '<span class="sp2-stop" data-id="' + o.id + '">' + o.id +
           '<b>' + sp2Gal(o).toLocaleString() + ' gal</b>' +
           '<button class="sp2-stop-x" title="Take this order off ' + d.truck + '" ' +
             'onclick="sp2UnplanOrder(event,\'' + k + '\',\'' + o.id + '\')">×</button>' +
@@ -10729,6 +10750,7 @@ function sp2LaneHtml(k) {
       // fills the compartments it needs, and the best of them marked.
       (!shut && (k === sp2Driver || mine.length)
         ? '<div class="sp2-ln-stops">' +
+            '<div class="sp2-stops-hd">Truck utilization</div>' +
             '<div class="sp2-stop-list">' + sp2StopChips(k, mine, over) + '</div>' +
           '</div>'
         : '') +
@@ -10862,9 +10884,14 @@ function sp2PickDriver(k) {
 // onto anything then, so fit has nothing to measure and the sort says so.
 // Only the lane does this — everywhere else, picking a driver means picking.
 function sp2LaneClick(k) {
-  var to = sp2Driver === k ? null : k;
-  sp2LeaveRig(to, function () {
-    sp2Driver = to;
+  // A click inside the rig you are working on changes nothing: it is a card
+  // you work IN, and every press in it \u2014 a compartment, a chip, the drawing \u2014
+  // reaches this handler on the way up. It used to toggle the rig off, which
+  // collapsed the card under the hand that was using it. You leave a rig by
+  // going to another one.
+  if (sp2Driver === k) return;
+  sp2LeaveRig(k, function () {
+    sp2Driver = k;
     sp2Render();
   });
 }
