@@ -54,7 +54,17 @@
   --status-failed:#dc2626;
   --status-neutral:#4f5968;
 
-  --r-md:8px; --r-lg:10px;
+  --pastel-violet:#c6b8f0;
+  --pastel-rose:#f2b5b5;
+
+  /* THE ACCENT, VIOLET — the system's second colour after the brand: it
+     HIGHLIGHTS (the picked day, the current stage, a recommendation). Declared
+     here at the DS's own value, so the screen stops running on a fallback. */
+  --accent-violet:#8b5cf6;
+  --accent-violet-soft:color-mix(in oklab,#8b5cf6 12%,transparent);
+  --accent-violet-ink:color-mix(in oklab,#8b5cf6 70%,var(--fp-ink-1));
+
+  --r-sm:6px; --r-md:8px; --r-lg:10px; --r-xl:14px;
 }
 
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
@@ -219,7 +229,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
   font-family:inherit;font-size:12px;color:var(--fp-ink-3);cursor:pointer;}
 .sp2-vr-tab:hover{color:var(--fp-ink-1);}
 .sp2-vr-tab.on{font-weight:500;color:var(--fp-ink-1);border-bottom-color:var(--fp-ink-1);}
-.sp2-vr-dot{width:6px;height:6px;border-radius:50%;background:var(--accent-violet,#7c5cff);}
+.sp2-vr-dot{width:6px;height:6px;border-radius:50%;background:var(--accent-violet);}
 .sp2-vr-ico{display:inline-flex;align-items:center;justify-content:center;
   width:24px;height:24px;border:none;border-radius:var(--r-md);background:none;
   color:var(--fp-ink-3);cursor:pointer;flex-shrink:0;}
@@ -477,6 +487,13 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-pill{display:inline-flex;align-items:center;height:22px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:400;white-space:nowrap;}
 .sp2-pill-planned{background:color-mix(in oklab,var(--status-success) 10%,transparent);color:var(--status-success);}
 .sp2-pill-unplanned{background:color-mix(in oklab,var(--status-caution) 10%,transparent);color:var(--status-caution);}
+/* THE STATUS KINDS, named by kind rather than by the one state that first
+   needed them - a delivered line and a planned order are the same success
+   kind, and a pill should say which kind it is, not which screen it came
+   from. The two older names stay, pointing at the same thing. */
+.sp2-pill-ok{background:color-mix(in oklab,var(--status-success) 10%,transparent);color:var(--status-success);}
+.sp2-pill-warn{background:color-mix(in oklab,var(--status-caution) 10%,transparent);color:var(--status-caution);}
+.sp2-pill-neutral{background:var(--chip);color:var(--fp-ink-3);}
 /* an order that came out of a split, or had one taken out of it */
 .sp2-pill-split{background:var(--chip);color:var(--fp-ink-2);}
 .sp2-type{font-size:10px;font-weight:600;color:var(--fp-ink-3);text-transform:uppercase;letter-spacing:0.12em;white-space:nowrap;}
@@ -541,7 +558,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-hos.warn{border-color:color-mix(in oklab,var(--status-caution) 38%,var(--fp-outline-1));}
 .sp2-hos.bad{border-color:color-mix(in oklab,var(--status-failed) 45%,var(--fp-outline-1));}
 .sp2-hos-top{display:flex;align-items:center;gap:5px;margin-bottom:5px;}
-.sp2-hos-ttl{font-size:10px;font-weight:700;letter-spacing:.07em;color:var(--fp-ink-1);}
+.sp2-hos-ttl{font-size:10px;font-weight:600;letter-spacing:.07em;color:var(--fp-ink-1);}
 .sp2-hos-src{font-size:9px;color:var(--fp-ink-3);padding:0 4px;height:13px;line-height:13px;border-radius:4px;background:var(--chip);}
 .sp2-hos-go{margin-left:auto;font-size:10px;font-weight:500;color:var(--status-info);text-decoration:underline;text-underline-offset:2px;}
 .sp2-hos-row{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;}
@@ -563,8 +580,15 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 #sp2HosScrim.on{opacity:1;pointer-events:auto;}
 #sp2HosSheet{position:fixed;top:0;right:0;bottom:0;width:460px;max-width:calc(100vw - 56px);z-index:211;background:var(--fp-surface-1b);border-left:1px solid var(--fp-outline-1);box-shadow:-12px 0 36px rgba(3,4,5,.14);transform:translateX(100%);transition:transform .18s ease;display:flex;flex-direction:column;}
 #sp2HosSheet.on{transform:none;}
-#sp2HosSheet[data-size="order"]{width:880px;}
-#sp2HosSheet[data-size="rec"]{width:560px;}
+/* AN EXISTING RECORD IS DATA-INTENSIVE (the DS's own ruling, Pavan
+   2026-10-15 — "cramped"): 1200 at least, clamped to the viewport less the
+   56px gap. A driver is a record like an order is. */
+#sp2HosSheet[data-size="order"],#sp2HosSheet[data-size="crew"]{width:1200px;}
+/* THE WIDTH LADDER IS THE DS'S (RecordSheet, Pavan 2026-10-15 — it
+   "replaces the fixed 560 / 864 / 1120 tiers"): form 600 for fields and text,
+   compact 510 for controls, data 1200 for a record, and a `fit` width for a
+   sheet built round its own layout. 560 was a retired tier. */
+#sp2HosSheet[data-size="rec"]{width:600px;}
 #sp2HosSheet[data-size="match"]{width:860px;}
 /* a match, drawn: the order on one side, the rig on the other, what joins them
    between \u2014 and one act under it */
@@ -687,7 +711,6 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    hugs them — an equal split gave “All” a quarter of the sheet */
 .sp2-rec-tabs{display:inline-flex;gap:2px;margin:0 0 2px;padding:2px;
   background:var(--muted);border-radius:var(--r-md,8px);max-width:100%;}
-.sp2-rec-apply{display:flex;justify-content:flex-end;margin-top:20px;}
 /* the breakdown: the chips the unit used to carry, and the same numbers drawn */
 .sp2-util-chips{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
 .sp2-pie-wrap{position:relative;display:inline-flex;align-items:center;margin-left:6px;}
@@ -723,7 +746,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    an outline in the sparkle's violet, the grayscale sparkle, and the count in a
    light wash of the same violet. */
 .sp2-recs-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;
-  border:1px solid var(--accent-violet,#7c5cff);border-radius:var(--r-md);
+  border:1px solid var(--accent-violet);border-radius:var(--r-md);
   background:var(--fp-surface-1b);color:var(--fp-ink-1);
   font-family:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;}
 .sp2-recs-btn:hover{background:var(--fp-emphasis-hover);}
@@ -731,11 +754,9 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-recs-spark{flex-shrink:0;}
 .sp2-recs-n{display:inline-flex;align-items:center;justify-content:center;min-width:18px;
   height:18px;padding:0 5px;border-radius:var(--r-sm,4px);
-  background:color-mix(in oklab,var(--accent-violet,#7c5cff) 12%,transparent);
+  background:color-mix(in oklab,var(--accent-violet) 12%,transparent);
   color:var(--fp-ink-1);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;}
 .sp2-recs-btn.none .sp2-recs-n{background:var(--chip);color:var(--fp-ink-3);}
-.sp2-rec-left{flex:1;font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
-.sp2-rec-apply{align-items:center;gap:10px;}
 /* beside the drawing: one rig's own offer, which is a word rather than a
    button — the board's entry is the one that carries the violet and the mark */
 /* under the drawing and centred on it: at the top right it sat on the trailer
@@ -764,61 +785,250 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-util-in{color:var(--fp-ink-3);}
 .sp2-util-n{text-align:right;}
 .sp2-util-none{font-size:12px;color:var(--fp-ink-3);}
-.sp2-hos-hd{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--fp-outline-1);flex-shrink:0;}
-.sp2-hos-hd-t{font-size:14px;font-weight:600;}
+.sp2-hos-hd{display:flex;align-items:center;gap:16px;padding:16px;
+  border-bottom:1px solid var(--fp-stroke-hairline);flex-shrink:0;}
+.sp2-hos-hd-t{font-size:16px;line-height:24px;font-weight:600;color:var(--fp-ink-1);}
 .sp2-hos-x{margin-left:auto;width:26px;height:26px;border:none;background:transparent;border-radius:4px;cursor:pointer;color:var(--fp-ink-3);display:flex;align-items:center;justify-content:center;}
 .sp2-hos-x:hover{background:var(--fp-emphasis);}
-#sp2HosBody{flex:1;overflow-y:auto;padding:18px 20px 28px;}
+#sp2HosBody{flex:1;overflow-y:auto;padding:16px;}
+/* THE FOOTER IS A BAR OF ITS OWN, OUTSIDE THE SCROLL (Pavan, 2026-12-03:
+   "the Apply CTA is on top — it ideally should be at the bottom in a separate
+   bar altogether"). The DS's RecordSheet footer: `flex shrink-0 flex-wrap
+   items-center justify-between gap-3 border-t border-border py-4 fp-page-pad`.
+   A sheet's act has to be in reach wherever the reader is in it — the match
+   sheet's counter sat 3,360px down, past thirteen recommendations. */
+#sp2HosFoot{display:none;}
+#sp2HosFoot.on{display:flex;flex-shrink:0;flex-wrap:wrap;align-items:center;
+  justify-content:space-between;gap:12px;padding:16px;
+  border-top:1px solid var(--fp-stroke-hairline);background:var(--fp-surface-1b);}
+.sp2-foot-aside{display:flex;flex-wrap:wrap;align-items:center;gap:8px 32px;
+  min-width:0;font-size:14px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.sp2-foot-acts{display:flex;align-items:center;gap:12px;margin-left:auto;}
 
 /* ── the sheets ───────────────────────────────────────── */
-.sp2-sh-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start;}
+/* THE DS'S BODY/RAIL GRID, to the letter (SheetBody):
+   `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_var(--fp-rail-w,340px)]`.
+   No rule between the columns — the 24px gap is the separation. */
+.sp2-sh-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:24px;align-items:start;}
 .sp2-sh-main{min-width:0;}
-.sp2-sh-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
-.sp2-sh-ttl{font-size:16px;font-weight:600;color:var(--fp-ink-1);}
-.sp2-sh-addr{font-size:12px;color:var(--fp-ink-3);margin-top:4px;}
-.sp2-sh-facts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:13px;color:var(--fp-ink-3);}
-.sp2-sh-facts span+span{border-left:1px solid var(--fp-outline-2);padding-left:12px;}
-.sp2-sh-facts span{font-variant-numeric:tabular-nums;}
-.sp2-sh-tbl{border:1px solid var(--fp-outline-1);border-radius:var(--r-md);overflow:hidden;}
-.sp2-sh-row{display:flex;align-items:center;gap:10px;padding:8px 11px;font-size:13px;
-  border-bottom:1px solid var(--fp-stroke-hairline);}
-.sp2-sh-row:last-child{border-bottom:none;}
-.sp2-sh-c{flex:0 0 58px;font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
-.sp2-sh-p{flex:1;min-width:0;display:flex;align-items:center;gap:7px;color:var(--fp-ink-1);
+/* The order sheet's own title block went when the sheet took the 3PL order
+   detail's shape: the sheet's header names the record and the Order unit
+   carries the ship-to and its address, so a second heading in the body was
+   the same fact drawn twice. */
+
+/* ── a record's lifecycle, as rings on a line ────────────
+   The DS StageTrack, `rings` variant (ui/stage-track.tsx, Pavan 2026-10-16),
+   which is what the 3PL order detail wears at the top of its column: every
+   step a circle with its name under it - a step behind is a green disc with a
+   white tick, the step the record is IN is a violet ring, the steps ahead are
+   grey rings, and the line is green up to where the record has got to. Pinned,
+   so it stays while the record scrolls under it. The accent carries its own
+   the accent is declared in :root at the DS's value. */
+.sp2-stg-wrap{position:sticky;top:-16px;z-index:5;margin:-16px 0 8px;padding:16px 0 16px;
+  background:var(--fp-surface-1b);}
+.sp2-stg{position:relative;display:grid;list-style:none;}
+.sp2-stg-ln{position:absolute;top:11px;height:2px;background:var(--fp-stroke-hairline);}
+.sp2-stg-ln.on{background:var(--status-success);}
+.sp2-stg li{display:flex;justify-content:center;}
+.sp2-stg-s{display:flex;flex-direction:column;align-items:center;gap:8px;}
+.sp2-stg-m{position:relative;width:24px;height:24px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--fp-surface-1b);border:5px solid var(--fp-outline-2);}
+.sp2-stg-s.here .sp2-stg-m{border-color:var(--accent-violet);}
+.sp2-stg-s.done .sp2-stg-m{border:none;background:var(--status-success);color:#ffffff;}
+.sp2-stg-l{font-size:14px;line-height:20px;white-space:nowrap;color:var(--fp-ink-3);}
+.sp2-stg-s.here .sp2-stg-l{font-weight:500;color:var(--accent-violet-ink);}
+.sp2-stg-s.done .sp2-stg-l{color:var(--status-success);}
+
+/* ── a read unit ─────────────────────────────────────────
+   The two shapes the 3PL order detail uses (UV BrokerOrderSheet, locked
+   view). A unit of FACTS is a plain heading over an outlined box; a unit that
+   IS a table is a card with its name in a tinted band and the table flush to
+   the card's own edges, because a table already draws a rim, a header band
+   and a rule between every row, and inside a padded card that is two lines
+   doing one job (SheetSection `flush`). 24px between units, 10px from a
+   heading to the box it names. */
+.sp2-units{display:flex;flex-direction:column;gap:24px;}
+.sp2-u{display:flex;flex-direction:column;gap:10px;}
+.sp2-u-h{font-size:14px;line-height:20px;font-weight:500;color:var(--fp-ink-3);}
+.sp2-u-box{border:1px solid var(--fp-stroke-hairline);border-radius:var(--r-lg);overflow:hidden;}
+.sp2-u-box.pad{padding:16px;}
+/* the rim is --fp-outline-1, not --border: outline-1 is a card's own rim
+   and --border is a structural divider (DS side-sheet/parts.tsx). */
+.sp2-c{border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);overflow:hidden;}
+.sp2-c-h{padding:10px 16px;border-bottom:1px solid var(--fp-stroke-hairline);
+  background:var(--fp-surface-1a);font-size:14px;line-height:20px;font-weight:500;
+  color:var(--fp-ink-3);}
+.sp2-c.hang{border-bottom-left-radius:0;}
+/* THREE GROUPS SIDE BY SIDE, RULED TOP TO BOTTOM: what kind of order - who
+   and where - its tags. */
+.sp2-u-split{display:grid;grid-template-columns:1.2fr 1.4fr 0.8fr;}
+.sp2-u-split>dl{padding:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  align-content:start;gap:16px 24px;}
+.sp2-u-split>dl+dl{border-left:1px solid var(--fp-stroke-hairline);}
+.sp2-u-split>dl.one{display:flex;flex-direction:column;gap:16px;}
+.sp2-ft-sub{display:block;font-size:12px;color:var(--fp-ink-3);}
+.sp2-tags{display:flex;flex-wrap:wrap;gap:6px;}
+
+/* ── a table that is read, not typed into ────────────────
+   The 3PL order detail's own: a 12px muted column heading on the table tint,
+   rows ruled between, the row's own thing at full ink and what it is beside
+   it muted, figures tabular. */
+.sp2-ro{width:100%;border-collapse:collapse;font-size:14px;}
+.sp2-ro thead tr{background:var(--fp-table-header);border-bottom:1px solid var(--fp-stroke-hairline);}
+.sp2-ro th{padding:8px 12px;text-align:left;font-size:12px;font-weight:500;
+  color:var(--fp-ink-3);white-space:nowrap;}
+.sp2-ro tbody tr{border-bottom:1px solid var(--fp-stroke-hairline);}
+.sp2-ro tbody tr:last-child{border-bottom:none;}
+.sp2-ro td{padding:10px 12px;color:var(--fp-ink-1);}
+.sp2-ro td.quiet{color:var(--fp-ink-3);}
+.sp2-ro td.num{font-variant-numeric:tabular-nums;}
+.sp2-ro td .sp2-dot{margin-right:7px;vertical-align:middle;}
+.sp2-ro tfoot tr{border-top:1px solid var(--fp-stroke-hairline);}
+.sp2-ro tfoot td{padding:10px 12px;font-size:14px;font-weight:500;color:var(--fp-ink-1);}
+.sp2-ro tfoot td.fig{font-weight:600;font-variant-numeric:tabular-nums;}
+.sp2-ro td.empty{padding:16px 12px;text-align:center;color:var(--fp-ink-3);}
+
+/* ── a fact, read ────────────────────────────────────────
+   The unified view's `Fact` (BrokerOrderSheet, 2026-10-26): a 12px medium
+   muted label over a 14px value, 2px apart, laid four across because these
+   are short answers and a column of them is a list. Sentence case. */
+.sp2-fg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 24px;}
+.sp2-ft{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.sp2-ft.wide{grid-column:span 2;}
+.sp2-ft dt{font-size:12px;font-weight:500;color:var(--fp-ink-3);}
+.sp2-ft dd{font-size:14px;color:var(--fp-ink-1);overflow-wrap:anywhere;}
+.sp2-ft dd.num{font-variant-numeric:tabular-nums;}
+.sp2-ft dd .sp2-none{color:var(--fp-ink-3);}
+
+/* ── a table inside a sheet ──────────────────────────────
+   The DS editable table (form-layout/table-cells, UV ProductTable): fixed
+   layout, the header on the table tint, 44px rows ruled between, cells with
+   no chrome of their own, and the remove column pinned at the right edge
+   behind its own rule. The card it sits in draws the rim, so the table is
+   flush to it. */
+.sp2-dt{width:100%;table-layout:fixed;border-collapse:collapse;}
+.sp2-dt thead tr{background:var(--fp-table-header);border-bottom:1px solid var(--fp-stroke-hairline);}
+.sp2-dt th{padding:10px 12px;text-align:left;font-size:14px;font-weight:500;
+  color:var(--fp-ink-1);white-space:nowrap;}
+.sp2-dt tbody tr{height:44px;border-bottom:1px solid var(--fp-stroke-hairline);}
+.sp2-dt tbody tr:last-child{border-bottom:none;}
+.sp2-dt td{padding:0 12px;font-size:14px;color:var(--fp-ink-1);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sp2-sh-p .sp2-pill{height:18px;padding:0 8px;font-size:11px;}
-.sp2-sh-empty{color:var(--fp-ink-3);}
-.sp2-sh-q{margin-left:auto;flex-shrink:0;font-size:13px;font-weight:500;color:var(--fp-ink-1);
-  font-variant-numeric:tabular-nums;}
+.sp2-dt td.num,.sp2-dt tfoot td.num{font-variant-numeric:tabular-nums;}
+.sp2-dt td.cell{padding:0;position:relative;}
+.sp2-dt td .sp2-dot{margin-right:7px;vertical-align:middle;}
+.sp2-dt .sp2-none{color:var(--fp-ink-3);}
+.sp2-dt tfoot tr{height:44px;border-top:1px solid var(--fp-stroke-hairline);}
+.sp2-dt tfoot td{padding:0 12px;font-size:14px;font-weight:500;color:var(--fp-ink-1);}
+.sp2-dt tfoot td.lbl{font-weight:400;color:var(--fp-ink-3);}
+.sp2-dt .bin{width:52px;padding:0;text-align:center;
+  border-left:1px solid var(--fp-stroke-hairline);}
+.sp2-dt thead .bin{background:var(--fp-table-header);}
+.sp2-dt-x{width:100%;height:100%;min-height:43px;border:none;background:transparent;
+  color:var(--fp-ink-3);cursor:pointer;display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .12s ease;}
+.sp2-dt tbody tr:hover .sp2-dt-x{opacity:1;}
+.sp2-dt-x:disabled{cursor:default;}
+.sp2-dt tbody tr:hover .sp2-dt-x:disabled{opacity:.3;}
+.sp2-dt-x:hover:not(:disabled){background:var(--fp-emphasis);color:var(--fp-ink-1);}
+/* a cell's control fills it, so the hover paints edge to edge */
+.sp2-dt-c{width:100%;height:43px;border:none;background:transparent;font:inherit;
+  font-size:14px;color:var(--fp-ink-1);padding:0 12px;outline:none;cursor:pointer;
+  appearance:none;}
+.sp2-dt-c:hover{background:var(--fp-emphasis-hover);}
+.sp2-dt-c:focus-visible{box-shadow:inset 0 0 0 2px var(--ring);}
+input.sp2-dt-c{cursor:text;font-variant-numeric:tabular-nums;}
+select.sp2-dt-c{padding-right:26px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234f5968' stroke-width='2' stroke-linecap='round'><path d='M6 9l6 6 6-6'/></svg>");
+  background-repeat:no-repeat;background-position:right 8px center;}
+/* THE UNIT LIVES IN THE CELL, beside the figure it belongs to - a gallons
+   column whose rows read "950" and whose total reads "950 gal" is two
+   different facts drawn as one. */
+.sp2-dt-u{display:flex;align-items:center;height:43px;}
+.sp2-dt-u .sp2-dt-c{flex:0 0 auto;width:7ch;padding-right:0;}
+.sp2-dt-u i{padding-left:5px;}
+.sp2-dt-u i{font-style:normal;font-size:14px;color:var(--fp-ink-3);padding-right:12px;}
+.sp2-dt-u:hover{background:var(--fp-emphasis-hover);}
+.sp2-dt-u:hover .sp2-dt-c{background:transparent;}
+
+/* ── the add, hanging off the table ──────────────────────
+   DS ui §10f (UV HangingAdd): a tab on the card's bottom-left corner, filled
+   in the table's own header tint so it continues the table, square on top
+   where the card's edge is. A plus, and the words on hover or focus. */
+.sp2-hang-wrap{display:flex;flex-direction:column;}
+.sp2-hang{display:flex;align-items:center;justify-content:space-between;gap:16px;}
+.sp2-hadd{height:32px;display:inline-flex;align-items:center;padding:0 10px;border:none;
+  border-radius:0 0 var(--r-md) var(--r-md);background:var(--fp-table-header);
+  font:inherit;font-size:14px;font-weight:500;color:var(--fp-ink-1);cursor:pointer;
+  transition:background .12s ease;}
+.sp2-hadd:hover{background:var(--fp-emphasis);}
+.sp2-hadd svg{flex-shrink:0;}
+.sp2-hadd span{max-width:0;overflow:hidden;white-space:nowrap;opacity:0;
+  transition:max-width .2s ease,opacity .2s ease,padding .2s ease;}
+.sp2-hadd:hover span,.sp2-hadd:focus-visible span{max-width:140px;padding-left:6px;opacity:1;}
 
 /* the rail: what the record computes, never what you typed */
-.sp2-rail{display:flex;flex-direction:column;gap:24px;position:sticky;top:0;min-width:0;}
-.sp2-sum{border-radius:14px;padding:4px;
-  background:linear-gradient(135deg,color-mix(in oklab,var(--accent-violet) 34%,var(--fp-surface-1a)),
-    color-mix(in oklab,#f2b5b5 44%,var(--fp-surface-1a)));}
-.sp2-sum-t{font-size:16px;font-weight:600;padding:8px 12px 10px;}
+/* SheetRail: `flex min-w-0 flex-col gap-6 sticky top-0 max-h-(--rail-max)
+   overflow-y-auto overscroll-contain`. --rail-max is set per open sheet —
+   the scroller's height less its padding, and never past the form beside it. */
+.sp2-rail{display:flex;flex-direction:column;gap:24px;position:sticky;top:0;min-width:0;
+  max-height:var(--rail-max,none);overflow-y:auto;overscroll-behavior:contain;}
+/* ACTIVITY ALONE FILLS THE COLUMN (SheetRail `fill`): the card runs the
+   rail's full height and the list scrolls inside it, so the last entry never
+   hangs below the sheet. */
+.sp2-rail.fill{height:var(--rail-max,auto);overflow:hidden;}
+.sp2-rail.fill .sp2-railcard{display:flex;min-height:0;flex:1;flex-direction:column;}
+.sp2-rail.fill .sp2-railcard-b{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;}
+/* SummaryCard: `rounded-xl bg-fp-highlight p-1`. The wash is the DS's own
+   recipe (.bg-fp-highlight) — lilac into rose, fading to the inner panel. */
+.sp2-sum{flex-shrink:0;border-radius:var(--r-xl);padding:4px;
+  background-image:linear-gradient(170deg,
+    color-mix(in oklab,var(--pastel-violet) 55%,var(--fp-surface-1a)) 0%,
+    color-mix(in oklab,var(--pastel-rose) 30%,var(--fp-surface-1a)) 28%,
+    var(--fp-surface-1a) 60%);}
+.sp2-sum-t{font-size:16px;line-height:22px;font-weight:600;padding:8px 12px 10px;}
 .sp2-sum-in{background:var(--fp-surface-1b);border:1px solid var(--fp-stroke-hairline);
-  border-radius:var(--r-lg);padding:12px;}
+  border-radius:var(--r-lg);padding:12px;display:flex;flex-direction:column;gap:12px;}
+/* each group of statement rows is one dl, stacked tight; the card's gap-3
+   does the spacing between the groups and the rule between them. */
+.sp2-sum-in dl{display:flex;flex-direction:column;min-width:0;}
 .sp2-rr{display:flex;align-items:baseline;gap:12px;padding:4px 0;}
-.sp2-rr dt{font-size:13px;color:var(--fp-ink-1);min-width:0;}
-.sp2-rr dd{margin-left:auto;font-size:13px;color:var(--fp-ink-3);text-align:right;
+.sp2-rr dt{font-size:14px;line-height:20px;color:var(--fp-ink-1);min-width:0;}
+.sp2-rr dd{margin-left:auto;font-size:14px;line-height:20px;color:var(--fp-ink-3);text-align:right;
   font-variant-numeric:tabular-nums;}
-.sp2-rr-rule{border-top:1px dashed var(--fp-stroke-hairline);margin:9px 0 4px;}
+.sp2-rr-rule{border-top:1px dashed var(--fp-stroke-hairline);}
 .sp2-rr.tot dt{font-size:16px;font-weight:500;}
 .sp2-rr.tot dd{font-size:16px;font-weight:600;color:var(--fp-ink-1);}
-.sp2-railcard{border:1px solid var(--fp-stroke-hairline);border-radius:var(--r-lg);overflow:hidden;}
-.sp2-railcard-h{padding:9px 14px;font-size:14px;font-weight:500;color:var(--fp-ink-3);
-  border-bottom:1px solid var(--fp-stroke-hairline);}
-.sp2-railcard-b{padding:12px 14px;display:flex;flex-direction:column;gap:12px;}
-.sp2-act{display:flex;gap:10px;align-items:flex-start;}
-.sp2-act-m{width:9px;height:9px;border-radius:50%;margin-top:4px;flex-shrink:0;
-  border:2px solid var(--fp-outline-2);background:var(--fp-surface-1b);}
-.sp2-act-w{font-size:13px;color:var(--fp-ink-1);line-height:1.4;}
-.sp2-act-s{font-size:12px;color:var(--fp-ink-3);margin-top:2px;}
+/* RailCard: `shrink-0 overflow-hidden rounded-lg border border-border`, a
+   quiet header band (`border-b px-4 py-2.5`, 14/500 muted, icon 14px) and a
+   body that runs edge to edge. */
+.sp2-railcard{flex-shrink:0;border:1px solid var(--fp-stroke-hairline);border-radius:var(--r-lg);overflow:hidden;}
+.sp2-railcard-h{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 16px;border-bottom:1px solid var(--fp-stroke-hairline);}
+.sp2-railcard-h h3{display:flex;align-items:center;gap:6px;
+  font-size:14px;line-height:20px;font-weight:500;color:var(--fp-ink-3);}
+.sp2-railcard-h svg{width:14px;height:14px;flex-shrink:0;}
+.sp2-railcard-b{padding:12px 16px;display:flex;flex-direction:column;}
 
-.sp2-hos-who{display:flex;align-items:center;gap:10px;}
+/* ActivityCard's timeline: a line running down the marks, not ruled rows.
+   li `relative flex gap-3 pb-4 last:pb-0`, connector `top-7 bottom-0
+   left-[13px] w-px bg-border`, mark `size-7 rounded-full border`. */
+.sp2-act{position:relative;display:flex;gap:12px;align-items:flex-start;padding-bottom:16px;}
+.sp2-act:last-child{padding-bottom:0;}
+.sp2-act:not(:last-child)::before{content:'';position:absolute;top:28px;bottom:0;left:13px;
+  width:1px;background:var(--fp-stroke-hairline);}
+.sp2-act-m{position:relative;z-index:1;width:28px;height:28px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  border:1px solid var(--fp-stroke-hairline);background:var(--fp-surface-1a);color:var(--fp-ink-3);}
+.sp2-act-m svg{width:14px;height:14px;}
+.sp2-act-m.ok{border-color:color-mix(in oklab,var(--status-success) 30%,transparent);
+  background:color-mix(in oklab,var(--status-success) 10%,transparent);color:var(--status-success);}
+.sp2-act-t{display:flex;flex-direction:column;gap:2px;min-width:0;padding-top:2px;}
+.sp2-act-w{font-size:14px;line-height:20px;color:var(--fp-ink-1);}
+.sp2-act-s{font-size:12px;line-height:16px;color:var(--fp-ink-3);}
+
 .sp2-av.lg{width:34px;height:34px;font-size:12px;}
-.sp2-hos-nm{font-size:14px;font-weight:600;}
 .sp2-hos-sub{font-size:11px;color:var(--fp-ink-3);margin-top:2px;}
 .sp2-hos-note{margin-top:12px;padding:8px 10px;border-radius:6px;background:color-mix(in oklab,var(--status-info) 7%,transparent);font-size:11px;line-height:1.5;color:var(--fp-ink-3);}
 .sp2-dials{display:flex;gap:6px;margin-top:16px;}
@@ -832,26 +1042,21 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-hos-bind{margin-top:14px;padding:8px 10px;border-radius:6px;font-size:12px;font-weight:500;background:color-mix(in oklab,var(--status-success) 10%,transparent);color:var(--status-success);}
 .sp2-hos-bind.warn{background:color-mix(in oklab,var(--status-caution) 11%,transparent);color:var(--status-caution);}
 .sp2-hos-bind.bad{background:color-mix(in oklab,var(--status-failed) 11%,transparent);color:var(--status-failed);}
-.sp2-hos-sect{margin-top:22px;margin-bottom:9px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--fp-ink-3);}
+/* A READ UNIT'S HEADING, the DS's (UV RecordSheet READ_HEAD, 2026-10-26):
+   14px medium, muted, SENTENCE CASE - the facts lead, not the headings.
+   Units 24px apart, 10px from the heading to what it names. Nothing in the
+   unified view is uppercase, and this was. */
 .sp2-cyc-bar{height:7px;border-radius:4px;background:var(--fp-outline-1);overflow:hidden;}
 .sp2-cyc-bar>i{display:block;height:100%;background:var(--status-caution);}
 .sp2-cyc-ln{margin-top:7px;font-size:12px;color:var(--fp-ink-1);}
 .sp2-hos-fine{margin-top:5px;font-size:11px;line-height:1.5;color:var(--fp-ink-3);}
-.sp2-g{margin-bottom:6px;}
-.sp2-g-lbl{font-size:7px;font-weight:600;fill:var(--fp-ink-3);}
-.sp2-g-hr{font-size:7px;fill:var(--fp-ink-3);text-anchor:middle;}
-.sp2-dl{border:1px solid var(--fp-outline-1);border-radius:6px;overflow:hidden;}
-.sp2-dl-row{display:flex;align-items:center;gap:8px;padding:6px 9px;font-size:11px;border-bottom:1px solid var(--fp-stroke-hairline);}
-.sp2-dl-row:last-child{border-bottom:none;}
-.sp2-dl-t{color:var(--fp-ink-3);font-variant-numeric:tabular-nums;white-space:nowrap;}
-.sp2-dl-w{color:var(--fp-ink-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sp2-dl-d{margin-left:auto;color:var(--fp-ink-3);white-space:nowrap;}
-.sp2-duty{flex-shrink:0;min-width:28px;text-align:center;padding:0 5px;height:16px;line-height:16px;border-radius:4px;font-size:9px;font-weight:700;letter-spacing:.03em;background:var(--chip);color:var(--fp-ink-3);}
+.sp2-g{display:block;}
+.sp2-g-lbl{font-size:10px;font-weight:500;fill:var(--fp-ink-3);}
+.sp2-g-hr{font-size:10px;fill:var(--fp-ink-3);text-anchor:middle;}
+.sp2-duty{flex-shrink:0;min-width:28px;text-align:center;padding:0 5px;height:16px;line-height:16px;border-radius:4px;font-size:9px;font-weight:600;letter-spacing:.03em;background:var(--chip);color:var(--fp-ink-3);}
 .sp2-duty.D{background:color-mix(in oklab,var(--status-success) 15%,transparent);color:var(--status-success);}
 .sp2-duty.ON{background:color-mix(in oklab,var(--status-caution) 15%,transparent);color:var(--status-caution);}
 .sp2-duty.SB{background:color-mix(in oklab,var(--status-failed) 13%,transparent);color:var(--status-failed);}
-.sp2-duty.big{margin-left:auto;height:22px;line-height:22px;font-size:11px;padding:0 9px;}
-.sp2-hos-none{padding:10px;font-size:11px;color:var(--fp-ink-3);}
 #sp2Toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 20px;border-radius:var(--r-md);font-size:14px;font-weight:500;z-index:200;display:none;white-space:nowrap;background:var(--primary);color:var(--primary-foreground);box-shadow:0 8px 24px rgba(3,4,5,.18);}
 /* A refusal cannot look like a receipt: it keeps the failed colour on its
    edge, runs to two lines, and stays up twice as long. */
@@ -924,7 +1129,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-cmp.sp2-over{outline:2px dashed var(--brand);outline-offset:-3px;}
 .sp2-cmp-liq{position:absolute;left:0;right:0;bottom:0;opacity:.85;transition:height .3s ease;}
 .sp2-cmp-txt{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;padding:5px 4px;}
-.sp2-cmp-c{font-size:10px;font-weight:700;letter-spacing:.08em;color:var(--fp-ink-1);text-align:center;}
+.sp2-cmp-c{font-size:10px;font-weight:600;letter-spacing:.08em;color:var(--fp-ink-1);text-align:center;}
 /* the plate keeps the numbers off the product colour, whatever colour it is */
 .sp2-cmp-plate{margin-top:auto;background:rgba(255,255,255,.9);border-radius:6px;padding:4px 2px 5px;text-align:center;}
 .sp2-cmp-p{font-size:11px;font-weight:600;color:var(--fp-ink-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -1143,8 +1348,8 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    the ORDER — the fit chip is busy saying how good the fit is. The token
    carries its own fallback: this screen does not declare --accent-violet, and
    a bare var() would resolve to nothing and take the color-mix with it. */
-.sp2-stopw.fit .sp2-stop{box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent-violet,#7c5cff) 48%,transparent);
-  background:color-mix(in oklab,var(--accent-violet,#7c5cff) 10%,var(--fp-surface-1b));}
+.sp2-stopw.fit .sp2-stop{box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent-violet) 48%,transparent);
+  background:color-mix(in oklab,var(--accent-violet) 10%,var(--fp-surface-1b));}
 .sp2-stopw.fit.sel .sp2-stop{box-shadow:inset 0 0 0 1px var(--fp-selected-border);}
 .sp2-stop-x{border:none;background:none;padding:0 0 0 3px;margin-right:-3px;font-family:inherit;
   font-size:14px;line-height:1;color:var(--fp-ink-3);}
@@ -1164,7 +1369,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    are the rendered sizes divided by 0.68. All of it is the design's dark ink:
    a status colour would have to sit on whatever fuel is behind it. */
 .sp2-sv text{font-family:inherit;text-anchor:middle;dominant-baseline:middle;fill:#242425;}
-.sp2-sv-c{font-size:13px;font-weight:700;letter-spacing:.04em;opacity:.55;}
+.sp2-sv-c{font-size:13px;font-weight:600;letter-spacing:.04em;opacity:.55;}
 .sp2-sv-p{font-size:18px;font-weight:600;}
 .sp2-sv-p.empty{font-weight:400;opacity:.5;}
 .sp2-sv-q{font-size:16px;}
@@ -1185,7 +1390,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-bar2:last-child{border-right:none;}
 .sp2-bar2.sp2-over{box-shadow:inset 0 0 0 2px var(--brand);}
 .sp2-bar2-fill{position:absolute;left:0;right:0;bottom:0;transition:height .3s ease;}
-.sp2-bar2-c{position:relative;z-index:1;font-size:9px;font-weight:700;letter-spacing:.06em;color:var(--fp-ink-1);opacity:.62;}
+.sp2-bar2-c{position:relative;z-index:1;font-size:9px;font-weight:600;letter-spacing:.06em;color:var(--fp-ink-1);opacity:.62;}
 .sp2-bar2-p{position:relative;z-index:1;font-size:10px;font-weight:600;color:var(--fp-ink-1);max-width:100%;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .sp2-r2-chassis{height:5px;margin:0 12px 0 0;background:var(--fp-ink-1);border-radius:0 0 3px 3px;}
 .sp2-r2-cabframe{height:5px;margin-left:5px;background:var(--fp-ink-1);}
@@ -1472,13 +1677,13 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-dg-rail{position:absolute;left:62px;top:0;bottom:10px;width:1px;
   background:var(--fp-outline-1);}
 .sp2-dg-body .sp2-vrow:last-child{margin-bottom:0;}
-.sp2-rank{flex-shrink:0;width:20px;padding-top:10px;text-align:right;font-size:12px;font-weight:700;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.sp2-rank{flex-shrink:0;width:20px;padding-top:10px;text-align:right;font-size:12px;font-weight:600;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 .sp2-seg-btn:disabled{opacity:.4;cursor:not-allowed;}
 .sp2-seg-btn:disabled:hover{background:transparent;color:var(--fp-ink-3);}
 /* ── the order card ────────────────────────────────────── */
 .sp2-card-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
 /* the kind of order, as a letter: D delivery · E extraction · T transfer */
-.sp2-kind{flex-shrink:0;width:18px;height:18px;border-radius:50%;background:var(--fp-card-1);color:var(--fp-ink-1);font-size:9px;font-weight:700;letter-spacing:0;display:flex;align-items:center;justify-content:center;}
+.sp2-kind{flex-shrink:0;width:18px;height:18px;border-radius:50%;background:var(--fp-card-1);color:var(--fp-ink-1);font-size:9px;font-weight:600;letter-spacing:0;display:flex;align-items:center;justify-content:center;}
 .sp2-pill-blend{background:color-mix(in oklab,var(--status-info) 12%,transparent);color:var(--status-info);}
 .sp2-chip.blend{box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--status-info) 45%,transparent);}
 .sp2-prods{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;}
@@ -1595,7 +1800,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
   color:var(--fp-ink-3);padding:0;cursor:pointer;}
 .sp2-rig-t:hover{background:var(--fp-emphasis);color:var(--fp-ink-1);
   border-color:var(--fp-outline-2);}
-.sp2-rig-t.rec{color:var(--accent-violet,#7c5cff);}
+.sp2-rig-t.rec{color:var(--accent-violet);}
 .sp2-rig-t.off,.sp2-rig-t:disabled{opacity:.45;cursor:default;}
 .sp2-rig-t.off:hover,.sp2-rig-t:disabled:hover{background:var(--fp-surface-1b);
   color:var(--fp-ink-3);border-color:var(--fp-stroke-field);}
@@ -1702,10 +1907,16 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-ce-head,.sp2-ce-row{display:grid;
   grid-template-columns:44px 14px minmax(0,1fr) 78px 76px 70px;
   align-items:center;gap:10px;}
-.sp2-ce-head{height:30px;font-size:11px;font-weight:600;color:var(--fp-ink-3);
-  text-transform:uppercase;letter-spacing:.1em;
+/* The same column heading the order sheet's table wears — one fact, one
+   form: two editable tables in one screen drawn two ways read as two kinds
+   of thing (DS form-layout TableRequiredLabel). */
+.sp2-ce-head{height:40px;padding:0 12px;font-size:14px;line-height:20px;font-weight:500;
+  color:var(--fp-ink-1);background:var(--fp-table-header);
   border-bottom:1px solid var(--fp-stroke-hairline);}
+.sp2-ce-row{padding:0 12px;}
+.sp2-ce-list{border-bottom-left-radius:var(--r-lg);border-bottom-right-radius:var(--r-lg);overflow:hidden;}
 .sp2-ce-row{height:44px;border-bottom:1px solid var(--fp-stroke-hairline);}
+.sp2-ce-tbl{border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);overflow:hidden;}
 .sp2-ce-list .sp2-ce-row:last-child{border-bottom:none;}
 .sp2-ce-n{font-size:13px;font-weight:600;color:var(--fp-ink-1);}
 .sp2-ce-dot i{display:block;width:10px;height:10px;border-radius:3px;}
@@ -1827,8 +2038,11 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-why-card::before{content:'';position:absolute;left:0;right:0;top:-12px;height:12px;}
 .sp2-info:hover + .sp2-why-card,.sp2-info:focus + .sp2-why-card,
 .sp2-why-card:hover{visibility:visible;opacity:1;transition:opacity .12s linear;}
-.sp2-why-h{display:block;padding:2px 6px 5px;font-size:10px;font-weight:600;
-  letter-spacing:.12em;text-transform:uppercase;color:var(--fp-ink-3);}
+/* A heading inside a sheet is a read unit's heading — 14/500 muted,
+   sentence case (READ_HEAD). The small-caps overline is for a menu group
+   or a board lane's title, which this is not. */
+.sp2-why-h{display:block;padding:2px 6px 6px;font-size:14px;line-height:20px;
+  font-weight:500;letter-spacing:normal;text-transform:none;color:var(--fp-ink-3);}
 .sp2-why-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
   padding:3px 6px;font-size:12px;color:var(--fp-ink-2,var(--fp-ink-3));line-height:1.4;}
 .sp2-why-row b{flex-shrink:0;font-weight:500;color:var(--fp-ink-1);
@@ -2188,6 +2402,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
     </button>
   </div>
   <div id="sp2HosBody"></div>
+  <div id="sp2HosFoot"></div>
 </aside>
 
 <div class="sp2-dlg-scrim" id="sp2DlgScrim" onclick="sp2DlgClose()">
@@ -2790,6 +3005,27 @@ var SP2_ORDERS = (function buildOrders() {
       return;
     }
   })();
+
+  /* A DRIVER WHO IS DRIVING HAS ALREADY DROPPED SOMETHING (2026-12-03). The
+     run builder lays every window from this moment, so at 06:30 half the
+     fleet reads as driving while not one stop in the day has been made - and
+     the delivered-against-ordered reading on an order has nothing to show.
+     That is a fault in the seed, not in the screen: a driver an hour into a
+     shift has been somewhere. So each driver who is on the road, and whose
+     shift opened an hour or more ago, has the FIRST stop of their run moved
+     back to where it must have happened and marked done. Nothing else moves -
+     the rest of the run keeps its windows, and the rig keeps its gallons,
+     because the day's plan is the whole day, not what is left of it. */
+  road.forEach(function (k) {
+    var d = SP2_DRIVERS[k], sh = SP2_SHIFTS[d.shift];
+    if (d.state !== 'driving' || sh.from > SP2_NOW - 60) return;
+    var mine = SP2_ORDERS.filter(function (o) { return o.driver === k; })
+      .sort(function (a, b) { return a.t - b.t; });
+    if (mine.length < 2) return;                  // never strip a run to nothing
+    var first = mine[0];
+    first.t = Math.max(sh.from + 35, SP2_NOW - 95);
+    first.done = true;
+  });
 })();
 
 // ── Orders sized to the fleet that is actually standing there ──
@@ -4210,6 +4446,27 @@ function sp2Clock(m) {
 function sp2ListRow(y) {
   return '<circle cx="3.3" cy="' + y + '" r="1.9" stroke-width="1.7"/>' +
          '<path d="M7.8 ' + y + 'h8"/>';
+}
+/* The mark on an activity entry says what kind of change it was, the way the
+   DS's auditMark does: a tick for what completed, a layers mark for a load or
+   a terminal, a truck for assets and gallons, a pencil for anything else. */
+function sp2IcoHistory() {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4"/>' +
+    '<path d="M3 4v4h4"/><path d="M12 7v5l3 2"/></svg>';
+}
+function sp2ActMark(w) {
+  var t = String(w).toLowerCase();
+  var sv = function (d) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" ' +
+      'stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  };
+  if (/deliver|complet|arriv|done/.test(t)) return { k:' ok', i:sv('<path d="M20 6 9 17l-5-5"/>') };
+  if (/load|terminal|supplier|window/.test(t))
+    return { k:'', i:sv('<path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>') };
+  if (/asset|product|gal|planned|truck/.test(t))
+    return { k:'', i:sv('<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>') };
+  return { k:'', i:sv('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>') };
 }
 function sp2IcoExpand() {
   return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
@@ -6111,20 +6368,21 @@ function sp2HosLog(k) {
 
 // The classic ELD graph: four rows, a stepped line between them.
 var SP2_DUTY_ROWS = ['OFF','SB','D','ON'];
+var SP2_DUTY_NAME = { OFF:'Off duty', SB:'Sleeper berth', D:'Driving', ON:'On duty' };
 function sp2HosGraph(k) {
   var log = sp2HosLog(k);
-  var W = 392, H = 76, rowH = H / 4, x = function (m) { return m / 1440 * W; };
+  var W = 760, H = 88, rowH = H / 4, x = function (m) { return m / 1440 * W; };
   var grid = SP2_DUTY_ROWS.map(function (r, n) {
     return '<line x1="0" y1="' + (n * rowH) + '" x2="' + W + '" y2="' + (n * rowH) +
            '" stroke="var(--fp-outline-1)" stroke-width="1"/>' +
-           '<text x="2" y="' + (n * rowH + 11) + '" class="sp2-g-lbl">' + r + '</text>';
+           '<text x="4" y="' + (n * rowH + 13) + '" class="sp2-g-lbl">' + r + '</text>';
   }).join('') + '<line x1="0" y1="' + H + '" x2="' + W + '" y2="' + H +
     '" stroke="var(--fp-outline-1)" stroke-width="1"/>';
   var hours = '';
   for (var hh = 0; hh <= 24; hh += 3)
     hours += '<line x1="' + x(hh * 60) + '" y1="0" x2="' + x(hh * 60) + '" y2="' + H +
              '" stroke="var(--fp-stroke-hairline)" stroke-width="1" opacity=".55"/>' +
-             '<text x="' + x(hh * 60) + '" y="' + (H + 11) + '" class="sp2-g-hr">' + hh + '</text>';
+             '<text x="' + x(hh * 60) + '" y="' + (H + 13) + '" class="sp2-g-hr">' + hh + '</text>';
   var path = '', prev = null;
   log.forEach(function (r) {
     var y = SP2_DUTY_ROWS.indexOf(r.st) * rowH + rowH / 2;
@@ -6133,7 +6391,8 @@ function sp2HosGraph(k) {
             'L' + x(r.to).toFixed(1) + ',' + y.toFixed(1) + ' ';
     prev = y;
   });
-  return '<svg class="sp2-g sp2-sv" width="' + W + '" height="' + (H + 15) + '" viewBox="0 0 ' + W + ' ' + (H + 15) + '">' +
+  return '<svg class="sp2-g sp2-sv" width="100%" height="' + (H + 18) + '" ' +
+      'viewBox="0 0 ' + W + ' ' + (H + 18) + '" preserveAspectRatio="xMidYMid meet">' +
       hours + grid +
       (path ? '<path d="' + path + '" fill="none" stroke="var(--status-success)" stroke-width="2" ' +
               'stroke-linejoin="round" stroke-linecap="round"/>' : '') +
@@ -6141,62 +6400,133 @@ function sp2HosGraph(k) {
 }
 
 var sp2HosFor = null;
+/* THE DRIVER, AS A RECORD SHEET. The same reading it always carried — who
+   they are, the four clocks, the cycle, the day — laid out in the DS's read
+   units (UV BrokerOrderSheet READ_HEAD: a 14/500 muted heading, 10px over its
+   box, units 24 apart) instead of as a column of loose blocks. */
 function sp2HosBodyHtml(k) {
   var d = SP2_DRIVERS[k], h = d.hos, bind = sp2HosBind(h);
   var used = SP2_HOS_MAX.cyc - h.cyc;
+  var t = SP2_TRUCKS[d.truck];
 
+  /* The duty log is a table that is read, so it is drawn as one. */
   var log = sp2HosLog(k).map(function (r) {
-    return '<div class="sp2-dl-row">' +
-        '<span class="sp2-duty ' + r.st + '">' + r.st + '</span>' +
-        '<span class="sp2-dl-t">' + sp2Hhmm(r.from) + '–' + sp2Hhmm(r.to) + '</span>' +
-        '<span class="sp2-dl-w">' + r.what + '</span>' +
-        '<span class="sp2-dl-d">' + sp2Dur(r.to - r.from) + '</span>' +
-      '</div>';
-  }).join('') || '<div class="sp2-hos-none">Nothing recorded yet — the shift has not begun.</div>';
+    return '<tr>' +
+        '<td><span class="sp2-duty ' + r.st + '">' + r.st + '</span></td>' +
+        '<td class="num">' + sp2Hhmm(r.from) + '–' + sp2Hhmm(r.to) + '</td>' +
+        '<td>' + r.what + '</td>' +
+        '<td class="quiet num">' + sp2Dur(r.to - r.from) + '</td>' +
+      '</tr>';
+  }).join('');
 
-  return '<div class="sp2-hos-who">' +
-      '<div class="sp2-av lg">' + sp2Face(d.name) + '</div>' +
-      '<div>' +
-        '<div class="sp2-hos-nm">' + d.name + '</div>' +
-        '<div class="sp2-hos-sub">' + d.truck + ' · ' + d.hub + ' · ' + sp2ShiftLabel(d.shift) + '</div>' +
+  return '<section class="sp2-u">' +
+      '<h3 class="sp2-u-h">Driver</h3>' +
+      '<div class="sp2-u-box pad">' +
+        '<dl class="sp2-fg">' +
+          sp2Fact('Hub', d.hub) +
+          sp2Fact('Shift', sp2ShiftLabel(d.shift)) +
+          sp2Fact('Duty status',
+            '<span class="sp2-duty ' + h.duty + '">' + h.duty + '</span> ' +
+            (SP2_DUTY_NAME[h.duty] || h.duty)) +
+          sp2Fact('Read from Samsara', sp2Dur(h.read) + ' ago') +
+        '</dl>' +
+        '<div class="sp2-hos-note">Samsara computes these against this driver&rsquo;s ' +
+          'ruleset; FleetPanda only shows them.</div>' +
       '</div>' +
-      '<span class="sp2-duty ' + h.duty + ' big">' + h.duty + '</span>' +
-    '</div>' +
+    '</section>' +
 
-    '<div class="sp2-hos-note">Read from Samsara ' + sp2Dur(h.read) + ' ago. Samsara computes these ' +
-      'against this driver&rsquo;s ruleset; FleetPanda only shows them.</div>' +
+    '<section class="sp2-u">' +
+      '<h3 class="sp2-u-h">Hours of service</h3>' +
+      '<div class="sp2-u-box pad">' +
+        '<div class="sp2-dials">' + ['brk','drv','shf','cyc'].map(function (c) {
+          return sp2HosDial(c, h[c]);
+        }).join('') + '</div>' +
+        '<div class="sp2-hos-bind ' + sp2HosCls(h[bind], SP2_HOS_MAX[bind]) + '">' +
+          SP2_HOS_NAME[bind] + ' is the binding limit — ' + sp2Hm(h[bind]) + ' left' +
+        '</div>' +
+      '</div>' +
+    '</section>' +
 
-    '<div class="sp2-dials">' + ['brk','drv','shf','cyc'].map(function (c) {
-      return sp2HosDial(c, h[c]);
-    }).join('') + '</div>' +
+    '<section class="sp2-u">' +
+      '<h3 class="sp2-u-h">Weekly cycle</h3>' +
+      '<div class="sp2-u-box pad"><div class="sp2-cyc">' +
+        '<div class="sp2-cyc-bar"><i style="width:' + Math.round(used / SP2_HOS_MAX.cyc * 100) + '%;"></i></div>' +
+        '<div class="sp2-cyc-ln"><b>' + sp2Hm(used) + '</b> used of 70h · <b>' + sp2Hm(h.cyc) + '</b> available</div>' +
+        '<div class="sp2-hos-fine">A rolling 8-day window, counted in hours — not day N of 8. ' +
+          sp2Hm(h.back) + ' comes back tonight as the oldest day rolls off.</div>' +
+      '</div></div>' +
+    '</section>' +
 
-    '<div class="sp2-hos-bind ' + sp2HosCls(h[bind], SP2_HOS_MAX[bind]) + '">' +
-      SP2_HOS_NAME[bind] + ' is the binding limit — ' + sp2Hm(h[bind]) + ' left' +
-    '</div>' +
+    '<section class="sp2-u">' +
+      '<h3 class="sp2-u-h">Today</h3>' +
+      '<div class="sp2-u-box pad">' + sp2HosGraph(k) + '</div>' +
+    '</section>' +
 
-    '<div class="sp2-hos-sect">Weekly cycle</div>' +
-    '<div class="sp2-cyc">' +
-      '<div class="sp2-cyc-bar"><i style="width:' + Math.round(used / SP2_HOS_MAX.cyc * 100) + '%;"></i></div>' +
-      '<div class="sp2-cyc-ln"><b>' + sp2Hm(used) + '</b> used of 70h · <b>' + sp2Hm(h.cyc) + '</b> available</div>' +
-      '<div class="sp2-hos-fine">A rolling 8-day window, counted in hours — not day N of 8. ' +
-        sp2Hm(h.back) + ' comes back tonight as the oldest day rolls off.</div>' +
-    '</div>' +
-
-    '<div class="sp2-hos-sect">Today</div>' +
-    sp2HosGraph(k) +
-    '<div class="sp2-dl">' + log + '</div>';
+    '<section class="sp2-u">' +
+      '<div class="sp2-c">' +
+        '<div class="sp2-c-h">Duty log</div>' +
+        (log
+          ? '<table class="sp2-ro">' +
+              '<colgroup><col style="width:120px"><col style="width:150px"><col>' +
+                '<col style="width:120px"></colgroup>' +
+              '<thead><tr><th>Status</th><th>Time</th><th>What</th><th>Duration</th></tr></thead>' +
+              '<tbody>' + log + '</tbody>' +
+            '</table>'
+          : '<table class="sp2-ro"><tbody><tr><td class="empty">' +
+            'Nothing recorded yet — the shift has not begun.</td></tr></tbody></table>') +
+      '</div>' +
+    '</section>';
 }
 
 // One sheet, two records. It reads; it never acts — changing a driver, a truck
 // or a load is done in the lane, and a second place to do it is a second place
 // for the two to disagree.
-function sp2SheetShow(title, size, html) {
+/* `foot` is the docked bar: an optional aside on the left, the acts on the
+   right. A sheet with nothing to commit passes none and the bar is not drawn. */
+function sp2SheetShow(title, size, html, foot) {
   document.getElementById('sp2SheetTtl').textContent = title;
   var sh = document.getElementById('sp2HosSheet');
   sh.setAttribute('data-size', size);
   document.getElementById('sp2HosBody').innerHTML = html;
+  var ft = document.getElementById('sp2HosFoot');
+  ft.innerHTML = foot || '';
+  ft.classList.toggle('on', Boolean(foot));
   sh.classList.add('on');
   document.getElementById('sp2HosScrim').classList.add('on');
+  sp2RailFit();
+}
+/* THE RAIL IS NEVER TALLER THAN WHAT THE SCROLLER SHOWS (DS SheetRail):
+   the port's height with its own padding taken off top and bottom, and never
+   past the form beside it. What doesn't fit scrolls inside the column. */
+var sp2RailRO = null;
+function sp2RailFit() {
+  var port = document.getElementById('sp2HosBody');
+  var rail = port.querySelector('.sp2-rail');
+  if (sp2RailRO) { sp2RailRO.disconnect(); sp2RailRO = null; }
+  if (!rail) return;
+  var form = rail.previousElementSibling;
+  var fit = function () {
+    var cs = getComputedStyle(port);
+    var view = port.clientHeight - (parseFloat(cs.paddingTop) || 0)
+                                 - (parseFloat(cs.paddingBottom) || 0);
+    var formH = form ? form.offsetHeight : view;
+    rail.style.setProperty('--rail-max', Math.max(0, Math.min(view, formH)) + 'px');
+  };
+  fit();
+  if (window.ResizeObserver) {
+    sp2RailRO = new ResizeObserver(fit);
+    sp2RailRO.observe(port);
+    if (form) sp2RailRO.observe(form);
+  }
+  /* a wheel over the rail moves the rail, and stops at its ends rather than
+     carrying on into the form. */
+  rail.addEventListener('wheel', function (e) {
+    if (getComputedStyle(rail).position !== 'sticky') return;
+    var atEnd = e.deltaY < 0
+      ? rail.scrollTop <= 0
+      : rail.scrollTop + rail.clientHeight >= rail.scrollHeight - 1;
+    if (atEnd) e.preventDefault();
+  }, { passive: false });
 }
 function sp2HosClose() {
   sp2HosFor = null; sp2OrdFor = null;
@@ -6211,6 +6541,153 @@ document.addEventListener('keydown', function (e) {
 // ── The order, and what it adds up to ───────────────────
 var sp2OrdFor = null;
 var SP2_ACTORS = ['Priya Raman','Dale Hoffmann','Marcus Webb','Yasmin Qureshi'];
+/* THE ORDER'S OWN TANKS. A line is a product going into a tank at the
+   ship-to, which is how the 3PL order sheet draws it (UV BrokerOrderSheet) and
+   how the live delivery order draws it. The name is lazily set on the line, so
+   a tank keeps its line through an edit. */
+var SP2_TANKS = ['Bulk tank 1','Bulk tank 2','Day tank','Shop tank','Yard tank',
+                 'Skid tank','Reserve tank','Generator tank'];
+var SP2_HAULIERS = ['Keystone Haulage','Bay Line Carriers','Delta Freight'];
+var SP2_TAGSETS = [['Priority'],['Night run'],[],['Keep sealed','Priority'],['Contract']];
+var SP2_DAY = '19 Nov 2026';
+
+function sp2OrdById(id) {
+  return SP2_ORDERS.filter(function (x) { return x.id === id; })[0];
+}
+function sp2Stamp(m) {
+  var d = m >= 24 * 60 ? 1 : 0;
+  return SP2_DAY + ', ' + sp2Hhmm(m % (24 * 60)) + (d ? ' +1' : '');
+}
+
+/* THE PAPERWORK AN ORDER CARRIES. Derived from the order's id, so a record
+   reads the same every time it is opened without any of it being stored. */
+function sp2Paper(o) {
+  var h = sp2Hash(o.id);
+  return {
+    ticket:  'T-' + (4100000 + (h % 90000)),
+    po:      h % 4 === 0 ? '' : 'PO-' + (10000 + (h % 8999)),
+    poReq:   h % 3 !== 1,
+    bol:     h % 5 === 0 ? '' : 'BOL-' + (720000 + (h % 60000)),
+    carrier: h % 6 === 0 ? '' : 'C-' + (300 + (h % 600)),
+    sales:   h % 7 === 0 ? '' : 'SO-' + (88000 + (h % 9000)),
+    transfer: o.type === 'Transfer' ? 'TR-' + (500 + (h % 400)) : '',
+    erp:     'ERP-' + (11200000 + (h % 90000)),
+    tags:    SP2_TAGSETS[h % SP2_TAGSETS.length],
+    hauler:  h % 8 === 0 ? SP2_HAULIERS[h % SP2_HAULIERS.length] : '',
+  };
+}
+
+/* WHERE THE ORDER HAS GOT TO. A planned stop the run has already passed is
+   done; everything else is still ahead of the truck. Nothing here is stored
+   either - the day's clock and the run decide it. */
+function sp2Life(o) {
+  var w = sp2Win(o), done = Boolean(o.done) || (Boolean(o.driver) && o.t + 38 < SP2_NOW);
+  return {
+    done: done,
+    status: !o.driver ? 'Unassigned' : done ? 'Completed' : 'Scheduled',
+    start: sp2Stamp(w.from),
+    end: sp2Stamp(w.to),
+    arrived: done ? sp2Stamp(o.t + 3) : '',
+    completed: done ? sp2Stamp(o.t + 38) : '',
+    geoIn: done ? 'At the ship-to, ' + sp2Hhmm(o.t + 3) : '',
+    geoOut: done ? 'Left, ' + sp2Hhmm(o.t + 38) : '',
+  };
+}
+
+/* ORDERED AGAINST DELIVERED, per tank. A stop the truck has made delivered
+   what it was asked for, bar the one in five where the tank took less than the
+   order called for - which is the whole reason the two figures are drawn side
+   by side rather than one standing for both. */
+function sp2OrdAssets(o) {
+  var h = sp2Hash(o.id), life = sp2Life(o);
+  return o.prods.map(function (pr, i) {
+    if (!pr.a) pr.a = SP2_TANKS[(h + i * 3) % SP2_TANKS.length];
+    var d = 0;
+    if (life.done) d = (h + i) % 5 === 0 ? Math.round(pr.q * 0.88 / 10) * 10 : pr.q;
+    return { i:i, a:pr.a, p:pr.p, q:pr.q, d:d,
+             st: !life.done ? 'Scheduled' : d >= pr.q ? 'Delivered' : 'Part delivered' };
+  });
+}
+function sp2OrdStKind(st) {
+  return st === 'Delivered' ? 'ok' : st === 'Part delivered' ? 'warn' : 'neutral';
+}
+
+/* WHAT EACH PRODUCT COSTS. A rate per gallon, by product, so the same product
+   is the same rate on every order it appears on. */
+function sp2Rate(p) { return 2.8 + (sp2Hash(p) % 140) / 100; }
+function sp2Money(n) {
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+}
+
+/* ADDING AND REMOVING A TANK, and setting what goes in it. The sheet redraws
+   itself and so does the board - the gallons on the order changed, so every
+   fit chip measured against them has to follow. */
+function sp2OrdAddRow(id) {
+  var o = sp2OrdById(id); if (!o) return;
+  sp2OrdAssets(o);                                   // every line has its tank
+  var used = o.prods.map(function (p) { return p.a; });
+  var free = SP2_TANKS.filter(function (t) { return used.indexOf(t) < 0; });
+  o.prods.push({ p:o.prods[0] ? o.prods[0].p : SP2_PRODS[0], q:0, a:free[0] || 'Tank ' + (o.prods.length + 1) });
+  sp2OrderOpen(null, id); sp2Render();
+}
+function sp2OrdDropRow(id, i) {
+  var o = sp2OrdById(id); if (!o || o.prods.length < 2) return;
+  o.prods.splice(i, 1);
+  sp2OrderOpen(null, id); sp2Render();
+}
+function sp2OrdSet(id, i, what, v) {
+  var o = sp2OrdById(id); if (!o || !o.prods[i]) return;
+  if (what === 'q') o.prods[i].q = Math.max(0, parseInt(String(v).replace(/[^0-9]/g, ''), 10) || 0);
+  else o.prods[i][what] = v;
+  sp2OrderOpen(null, id); sp2Render();
+}
+
+/* THE THREE STEPS AN ORDER TAKES (Pavan, 2026-12-03). The 3PL order detail
+   carries the board's own lanes at the top of its column; a planner's order
+   has three and no more - it is created, a driver takes it, and the truck
+   goes. The last step is named for the kind of work: a delivery goes OUT FOR
+   DELIVERY, everything else is a job the driver is ON. */
+function sp2Stages(o) {
+  return [
+    { k:'made',     l:'Created' },
+    { k:'assigned', l:'Driver assigned' },
+    { k:'out',      l:o.type === 'Delivery' ? 'Out for delivery' : 'On job' },
+  ];
+}
+function sp2StageAt(o) {
+  if (!o.driver) return 'made';
+  var d = SP2_DRIVERS[o.driver];
+  /* The truck is out once the driver is driving, and a stop already made is
+     by definition on the road behind them. A rig still in the yard has a
+     driver but has not left. */
+  return (sp2Life(o).done || (d && d.state === 'driving')) ? 'out' : 'assigned';
+}
+function sp2StageHtml(o) {
+  var st = sp2Stages(o), at = st.map(function (x) { return x.k; }).indexOf(sp2StageAt(o));
+  var n = st.length, half = (0.5 / n) * 100, first = ((0.5) / n) * 100;
+  var tick = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"' +
+    ' stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+  return '<ol class="sp2-stg" aria-label="Steps" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr));">' +
+    '<span class="sp2-stg-ln" aria-hidden="true" style="left:' + first + '%;right:' + half + '%;"></span>' +
+    (at > 0 ? '<span class="sp2-stg-ln on" aria-hidden="true" style="left:' + first +
+      '%;width:' + ((at / n) * 100) + '%;"></span>' : '') +
+    st.map(function (x, i) {
+      var cls = i < at ? ' done' : i === at ? ' here' : '';
+      return '<li' + (i === at ? ' aria-current="step"' : '') + '>' +
+          '<span class="sp2-stg-s' + cls + '">' +
+            '<span class="sp2-stg-m">' + (i < at ? tick : '') + '</span>' +
+            '<span class="sp2-stg-l">' + x.l + '</span>' +
+          '</span></li>';
+    }).join('') +
+  '</ol>';
+}
+
+function sp2Fact(l, v, wide) {
+  return '<div class="sp2-ft' + (wide ? ' wide' : '') + '"><dt>' + l + '</dt>' +
+      '<dd' + (/^[\d$]/.test(String(v)) ? ' class="num"' : '') + '>' +
+      (v === '' || v == null ? '<span class="sp2-none">Not set</span>' : v) + '</dd></div>';
+}
+
 function sp2OrderOpen(e, id) {
   if (e) e.stopPropagation();
   var o = SP2_ORDERS.filter(function (x) { return x.id === id; })[0];
@@ -6219,95 +6696,248 @@ function sp2OrderOpen(e, id) {
   var lines = sp2Lines(o), w = sp2Win(o), trip = sp2Trip(o, sp2Driver);
   var clash = sp2WinClash(o, sp2Driver), f = o.driver ? null : sp2FitFor(sp2Driver, o);
   var drv = o.driver ? SP2_DRIVERS[o.driver] : null;
+  var pap = sp2Paper(o), life = sp2Life(o), rows = sp2OrdAssets(o);
+  var trl = drv && drv.trailer ? drv.trailer : '';
+  var prodOpts = SP2_PRODS.concat(Object.keys(SP2_BLENDS));
 
-  // what was ordered — the blend as the customer named it, then what the
-  // terminal actually racks, because the truck carries the parts
-  var ordered = o.prods.map(function (pr) {
-    var col = SP2_PROD_COLORS[pr.p] || 'var(--fp-ink-3)';
-    return '<div class="sp2-sh-row">' +
-        '<span class="sp2-sh-p"><i class="sp2-dot" style="background:' + col + ';"></i>' + pr.p +
-          (sp2IsBlend(pr.p) ? '<span class="sp2-pill sp2-pill-blend">Splash blend</span>' : '') + '</span>' +
-        '<span class="sp2-sh-q">' + pr.q.toLocaleString() + ' gal</span>' +
-      '</div>';
+  /* THE ORDER'S TANKS. Asset, product and quantity are the three things a
+     line is, and all three are the cell's own control - the DS editable table
+     (form-layout/table-cells). Ordered and delivered stand side by side so the
+     short drop is read, not worked out. */
+  var sel = function (i, what, v, opts) {
+    return '<select class="sp2-dt-c" aria-label="' + what + ' for row ' + (i + 1) + '"' +
+        ' onchange="sp2OrdSet(\'' + o.id + '\',' + i + ',\'' + (what === 'Asset' ? 'a' : 'p') + '\',this.value)">' +
+      opts.map(function (x) {
+        return '<option' + (x === v ? ' selected' : '') + '>' + x + '</option>';
+      }).join('') + '</select>';
+  };
+  var tanks = SP2_TANKS.concat(rows.map(function (r) { return r.a; }))
+    .filter(function (t, n, a) { return a.indexOf(t) === n; });
+  var assetRows = rows.map(function (r) {
+    return '<tr>' +
+        '<td class="cell">' + sel(r.i, 'Asset', r.a, tanks) + '</td>' +
+        '<td class="cell">' + sel(r.i, 'Product', r.p, prodOpts) + '</td>' +
+        '<td class="cell"><span class="sp2-dt-u">' +
+          '<input class="sp2-dt-c" value="' + r.q.toLocaleString() + '"' +
+          ' aria-label="Ordered gallons for ' + r.a + '"' +
+          ' onchange="sp2OrdSet(\'' + o.id + '\',' + r.i + ',\'q\',this.value)">' +
+          '<i>gal</i></span></td>' +
+        '<td class="num">' + (life.done ? r.d.toLocaleString() + ' gal'
+                                        : '<span class="sp2-none">—</span>') + '</td>' +
+        '<td><span class="sp2-pill sp2-pill-' + sp2OrdStKind(r.st) + '">' + r.st + '</span></td>' +
+        '<td class="bin"><button class="sp2-dt-x" type="button"' +
+          (rows.length === 1 ? ' disabled' : '') +
+          ' aria-label="Remove ' + r.a + ' from this order"' +
+          ' onclick="sp2OrdDropRow(\'' + o.id + '\',' + r.i + ')">' +
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">' +
+          '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></td>' +
+      '</tr>';
   }).join('');
+  var ordTot = rows.reduce(function (n, r) { return n + r.q; }, 0);
+  var delTot = rows.reduce(function (n, r) { return n + r.d; }, 0);
+
+  /* WHAT THE TERMINAL ACTUALLY RACKS, because the truck carries the parts.
+     The same table as the tanks above it - one fact, one form: two tables in
+     one sheet drawn at two sizes read as two kinds of thing. */
   var racked = lines.map(function (pr) {
     var col = SP2_PROD_COLORS[pr.p] || 'var(--fp-ink-3)';
-    return '<div class="sp2-sh-row">' +
-        '<span class="sp2-sh-c"' + (pr.blend ? ' title="' + sp2BlendWith(pr) + '"' : '') + '>' +
-          (pr.blend ? pr.pct + '%' : '\u2014') + '</span>' +
-        '<span class="sp2-sh-p"><i class="sp2-dot" style="background:' + col + ';"></i>' + pr.p + '</span>' +
-        '<span class="sp2-sh-q">' + pr.q.toLocaleString() + ' gal</span>' +
-      '</div>';
+    return '<tr>' +
+        '<td><i class="sp2-dot" style="background:' + col + ';"></i>' + pr.p + '</td>' +
+        '<td class="quiet num"' + (pr.blend ? ' title="' + sp2BlendWith(pr) + '"' : '') + '>' +
+          (pr.blend ? pr.pct + '% of the blend' : '—') + '</td>' +
+        '<td class="num">' + pr.q.toLocaleString() + ' gal</td>' +
+      '</tr>';
   }).join('');
+
+  /* WHAT EACH PRODUCT COMES TO. The quantity is the one the line already
+     states, so the ledger can never disagree with the order above it. */
+  var chargeRows = rows.map(function (r) {
+    var rate = sp2Rate(r.p), gal = life.done ? r.d : r.q;
+    return '<tr>' +
+        '<td>' + r.p + '</td>' +
+        '<td class="num">' + gal.toLocaleString() + ' gal</td>' +
+        '<td class="quiet num">' + sp2Money(rate) + ' /gal</td>' +
+        '<td class="num">' + sp2Money(gal * rate) + '</td>' +
+      '</tr>';
+  }).join('');
+  var chargeTot = rows.reduce(function (n, r) {
+    return n + (life.done ? r.d : r.q) * sp2Rate(r.p);
+  }, 0);
 
   var h = sp2Hash(o.id);
   var acts = [
-    { w:'Order created', by:SP2_ACTORS[h % 4],       at:'19 Nov 2026, 06:02' },
-    { w:'Delivery window set to ' + sp2Hhmm(w.from) + '\u2013' + sp2Hhmm(w.to),
-      by:SP2_ACTORS[(h + 1) % 4], at:'19 Nov 2026, 06:04' },
+    { w:'Order created', by:SP2_ACTORS[h % 4],       at:SP2_DAY + ', 06:02' },
+    { w:'Delivery window set to ' + sp2Hhmm(w.from) + '–' + sp2Hhmm(w.to),
+      by:SP2_ACTORS[(h + 1) % 4], at:SP2_DAY + ', 06:04' },
   ];
-  if (drv) acts.unshift({ w:'Planned onto ' + drv.truck + ' \u00b7 ' + drv.name,
-                          by:SP2_ACTORS[(h + 2) % 4], at:'19 Nov 2026, 06:21' });
+  if (drv) acts.unshift({ w:'Planned onto ' + drv.truck + ' · ' + drv.name,
+                          by:SP2_ACTORS[(h + 2) % 4], at:SP2_DAY + ', 06:21' });
+  if (life.done) acts.unshift({ w:'Delivered ' + delTot.toLocaleString() + ' gal',
+                                by:drv ? drv.name : SP2_ACTORS[h % 4],
+                                at:SP2_DAY + ', ' + sp2Hhmm(o.t + 38) });
   var activity = acts.map(function (a) {
-    return '<div class="sp2-act"><span class="sp2-act-m"></span>' +
-        '<div><div class="sp2-act-w">' + a.w + '</div>' +
-        '<div class="sp2-act-s">' + a.at + ' \u00b7 ' + a.by + '</div></div></div>';
+    var m = sp2ActMark(a.w);
+    return '<li class="sp2-act"><span class="sp2-act-m' + m.k + '">' + m.i + '</span>' +
+        '<span class="sp2-act-t"><span class="sp2-act-w">' + a.w + '</span>' +
+        '<span class="sp2-act-s">' + a.at + ' · ' + a.by + '</span></span></li>';
   }).join('');
 
   var row = function (l, v) {
     return '<div class="sp2-rr"><dt>' + l + '</dt><dd>' + v + '</dd></div>';
   };
 
-  sp2SheetShow(o.id, 'order',
+  sp2SheetShow(o.id + ' \u00b7 ' + o.ship, 'order',
     '<div class="sp2-sh-grid">' +
       '<div class="sp2-sh-main">' +
-        '<div class="sp2-sh-head">' +
-          '<span class="sp2-kind" title="' + o.type + '">' + o.type.charAt(0) + '</span>' +
-          '<span class="sp2-sh-ttl">' + o.ship + '</span>' +
-          '<span class="sp2-pill ' + (o.driver ? 'sp2-pill-planned' : 'sp2-pill-unplanned') + '">' +
-            (o.driver ? 'Planned' : 'Unplanned') + '</span>' +
+
+        /* WHERE THE ORDER HAS GOT TO, pinned at the top of the column, as the
+           3PL order detail wears it. Three steps and no more: an order is
+           created, a driver takes it, and the truck goes. */
+        '<div class="sp2-stg-wrap">' + sp2StageHtml(o) + '</div>' +
+
+        '<div class="sp2-units">' +
+
+          /* ORDER - three groups side by side, ruled: what kind of order,
+             who and where, its tags. */
+          '<section class="sp2-u">' +
+            '<h3 class="sp2-u-h">Order</h3>' +
+            '<div class="sp2-u-box"><div class="sp2-u-split">' +
+              '<dl>' +
+                sp2Fact('Order type', o.type) +
+                sp2Fact('Order number', o.id) +
+                sp2Fact('PO number', pap.po) +
+                sp2Fact('PO required', pap.poReq ? 'Yes' : 'No') +
+                sp2Fact('BOL number', pap.bol) +
+                sp2Fact('Carrier number', pap.carrier) +
+                sp2Fact('Sales order number', pap.sales) +
+                sp2Fact('Transfer number', pap.transfer) +
+              '</dl>' +
+              '<dl>' +
+                sp2Fact('Customer', o.ship.split(' — ')[0] +
+                  '<span class="sp2-ft-sub">' + pap.erp + '</span>') +
+                sp2Fact('Hub', trip ? trip.hub : '') +
+                sp2Fact('Ship-to', o.ship +
+                  '<span class="sp2-ft-sub">' + o.addr + '</span>', true) +
+                sp2Fact('Ticket ID', pap.ticket) +
+              '</dl>' +
+              '<dl class="one">' +
+                sp2Fact('Tags', pap.tags.length
+                  ? '<span class="sp2-tags">' + pap.tags.map(function (t) {
+                      return '<span class="sp2-pill sp2-pill-neutral">' + t + '</span>';
+                    }).join('') + '</span>'
+                  : '') +
+              '</dl>' +
+            '</div></div>' +
+          '</section>' +
+
+          /* SCHEDULE - when it happens, who takes it, and where it got to. */
+          '<section class="sp2-u">' +
+            '<h3 class="sp2-u-h">Schedule</h3>' +
+            '<div class="sp2-u-box pad"><dl class="sp2-fg">' +
+              sp2Fact('Delivery window',
+                '<span class="' + (clash ? 'sp2-clash' : '') + '">' + sp2Hhmm(w.from) + '–' + sp2Hhmm(w.to) +
+                (clash ? ' · ' + clash : '') + '</span>') +
+              sp2Fact('Planned start', life.start) +
+              sp2Fact('Planned end', life.end) +
+              sp2Fact('Run from the hub', trip ? trip.mi.toFixed(1) + ' mi · ' + trip.min + ' min' : '') +
+              sp2Fact('Driver', drv ? drv.name : '') +
+              sp2Fact('Truck', drv ? drv.truck : '') +
+              sp2Fact('Trailer', trl) +
+              sp2Fact('Common carrier', pap.hauler) +
+              sp2Fact('Arrived at', life.arrived) +
+              sp2Fact('Completed at', life.completed) +
+              sp2Fact('Geo in', life.geoIn) +
+              sp2Fact('Geo out', life.geoOut) +
+            '</dl></div>' +
+          '</section>' +
+
+          /* DELIVERY ORDER - one row per tank, and the add hanging off the
+             card's bottom-left corner. */
+          '<section class="sp2-u">' +
+            '<div class="sp2-hang-wrap">' +
+              '<div class="sp2-c hang">' +
+                '<div class="sp2-c-h">Delivery order</div>' +
+                '<table class="sp2-dt">' +
+                  '<colgroup><col><col style="width:160px"><col style="width:120px">' +
+                    '<col style="width:120px"><col style="width:140px"><col style="width:52px"></colgroup>' +
+                  '<thead><tr><th>Asset</th><th>Product</th><th>Ordered</th>' +
+                    '<th>Delivered</th><th>Status</th><th class="bin" aria-hidden="true"></th></tr></thead>' +
+                  '<tbody>' + assetRows + '</tbody>' +
+                  '<tfoot><tr><td class="lbl">Total</td><td></td>' +
+                    '<td class="num">' + ordTot.toLocaleString() + ' gal</td>' +
+                    '<td class="num">' + (life.done ? delTot.toLocaleString() + ' gal' : '—') + '</td>' +
+                    '<td></td><td class="bin"></td></tr></tfoot>' +
+                '</table>' +
+              '</div>' +
+              '<div class="sp2-hang">' +
+                '<button class="sp2-hadd" type="button" aria-label="Add asset"' +
+                  ' onclick="sp2OrdAddRow(\'' + o.id + '\')">' +
+                  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
+                  '<path d="M12 5v14M5 12h14"/></svg><span>Add asset</span></button>' +
+              '</div>' +
+            '</div>' +
+          '</section>' +
+
+          /* LOAD ORDER - what the terminal racks. A splash blend is carried
+             as its constituents, so the parts are what is loaded, not the
+             blend. No blend on the order, no unit. */
+          (lines.length !== o.prods.length
+            ? '<section class="sp2-u">' +
+                '<div class="sp2-c">' +
+                  '<div class="sp2-c-h">Load order</div>' +
+                  '<table class="sp2-ro">' +
+                    '<thead><tr><th>Product</th><th>Of the blend</th><th>Racked</th></tr></thead>' +
+                    '<tbody>' + racked + '</tbody>' +
+                  '</table>' +
+                '</div>' +
+                '<div class="sp2-hos-fine">A splash blend is carried as its constituents and mixes in ' +
+                  'transit, so the terminal racks the parts, not the blend.</div>' +
+              '</section>'
+            : '') +
+
+          /* PRICING - what each product comes to. It prices what was
+             delivered once the stop has been made, and what was ordered
+             until then. */
+          '<section class="sp2-u">' +
+            '<div class="sp2-c">' +
+              '<div class="sp2-c-h">Pricing</div>' +
+              '<table class="sp2-ro">' +
+                '<thead><tr><th>Product</th><th>' + (life.done ? 'Delivered' : 'Ordered') +
+                  '</th><th>Rate</th><th>Amount</th></tr></thead>' +
+                '<tbody>' + chargeRows + '</tbody>' +
+                '<tfoot><tr><td>Products subtotal</td><td></td><td></td>' +
+                  '<td class="fig">' + sp2Money(chargeTot) + '</td></tr></tfoot>' +
+              '</table>' +
+            '</div>' +
+          '</section>' +
+
         '</div>' +
-        '<div class="sp2-sh-addr">' + o.addr + '</div>' +
-
-        '<div class="sp2-hos-sect">Delivery</div>' +
-        '<div class="sp2-sh-facts">' +
-          '<span>' + o.type + '</span>' +
-          '<span class="' + (clash ? 'sp2-clash' : '') + '">' + sp2Hhmm(w.from) + '\u2013' + sp2Hhmm(w.to) +
-            (clash ? ' \u00b7 ' + clash : '') + '</span>' +
-          (trip ? '<span>' + trip.mi.toFixed(1) + ' mi \u00b7 ' + trip.min + ' min from ' + trip.hub + '</span>' : '') +
-          (drv ? '<span>' + drv.name + ' \u00b7 ' + drv.truck + '</span>' : '<span>No driver yet</span>') +
-        '</div>' +
-
-        '<div class="sp2-hos-sect">Ordered</div>' +
-        '<div class="sp2-sh-tbl">' + ordered + '</div>' +
-
-        (lines.length !== o.prods.length
-          ? '<div class="sp2-hos-sect">What the truck carries</div>' +
-            '<div class="sp2-sh-tbl">' + racked + '</div>' +
-            '<div class="sp2-hos-fine">A splash blend is carried as its constituents and mixes in ' +
-              'transit, so the terminal racks the parts, not the blend.</div>'
-          : '') +
       '</div>' +
 
       '<aside class="sp2-rail">' +
-        '<div class="sp2-sum">' +
-          '<div class="sp2-sum-t">Order summary</div>' +
+        '<section class="sp2-sum">' +
+          '<h3 class="sp2-sum-t">Order summary</h3>' +
           '<div class="sp2-sum-in">' +
+            '<dl>' +
             row('Products', lines.length + ' line' + (lines.length === 1 ? '' : 's')) +
-            row('Window', sp2Hhmm(w.from) + '\u2013' + sp2Hhmm(w.to)) +
-            (trip ? row('Run from ' + trip.hub, trip.mi.toFixed(1) + ' mi \u00b7 ' + trip.min + ' min') : '') +
+            row('Window', sp2Hhmm(w.from) + '–' + sp2Hhmm(w.to)) +
+            (trip ? row('Run from ' + trip.hub, trip.mi.toFixed(1) + ' mi · ' + trip.min + ' min') : '') +
             (f ? row('Against ' + SP2_DRIVERS[sp2Driver].truck,
-                     f.pct >= 100 ? 'Fits \u00b7 rig ' + f.rigPct + '%'
-                                  : f.pct + '% fits \u00b7 ' + f.over.toLocaleString() + ' gal over') : '') +
+                     f.pct >= 100 ? 'Fits · rig ' + f.rigPct + '%'
+                                  : f.pct + '% fits · ' + f.over.toLocaleString() + ' gal over') : '') +
+            (life.done ? row('Delivered', delTot.toLocaleString() + ' gal') : '') +
+            '</dl>' +
             '<div class="sp2-rr-rule"></div>' +
-            '<div class="sp2-rr tot"><dt>Total ordered</dt><dd>' +
-              sp2Gal(o).toLocaleString() + ' gal</dd></div>' +
+            '<dl>' +
+              '<div class="sp2-rr tot"><dt>Total ordered</dt><dd>' +
+                ordTot.toLocaleString() + ' gal</dd></div>' +
+            '</dl>' +
           '</div>' +
-        '</div>' +
-        '<div class="sp2-railcard">' +
-          '<div class="sp2-railcard-h">Activity</div>' +
-          '<div class="sp2-railcard-b">' + activity + '</div>' +
-        '</div>' +
+        '</section>' +
+        '<section class="sp2-railcard">' +
+          '<div class="sp2-railcard-h"><h3>' + sp2IcoHistory() + 'Activity</h3></div>' +
+          '<ol class="sp2-railcard-b">' + activity + '</ol>' +
+        '</section>' +
       '</aside>' +
     '</div>');
 }
@@ -6319,53 +6949,145 @@ function sp2CrewOpen(e, k) {
   var d = SP2_DRIVERS[k], t = SP2_TRUCKS[d.truck];
   var trl = d.trailer ? SP2_TRAILERS[d.trailer] : null;
 
-  var comps = function (caps, load, pre) {
-    return '<div class="sp2-sh-tbl">' + caps.map(function (cap, i) {
+  /* THE COMPARTMENTS, READ. One row per compartment, what is in it and how
+     much of its capacity that is — the DS's read-only table, the same one the
+     order sheet prices its lines in. One fact, one form. */
+  var comps = function (name, caps, load, pre) {
+    var rows = caps.map(function (cap, i) {
       var l = (load && load[i]) || { p:'', q:0 };
       var col = SP2_PROD_COLORS[l.p] || 'var(--fp-outline-1)';
-      return '<div class="sp2-sh-row">' +
-          '<span class="sp2-sh-c">' + pre + (i + 1) + '</span>' +
-          '<span class="sp2-sh-p">' + (l.p
+      return '<tr>' +
+          '<td class="quiet">' + pre + (i + 1) + '</td>' +
+          '<td>' + (l.p
             ? '<i class="sp2-dot" style="background:' + col + ';"></i>' + l.p
-            : '<span class="sp2-sh-empty">Empty</span>') + '</span>' +
-          '<span class="sp2-sh-q">' + l.q.toLocaleString() + ' / ' + cap.toLocaleString() + ' gal</span>' +
-        '</div>';
-    }).join('') + '</div>';
+            : '<span class="sp2-none">Empty</span>') + '</td>' +
+          '<td class="num">' + l.q.toLocaleString() + ' gal</td>' +
+          '<td class="quiet num">' + cap.toLocaleString() + ' gal</td>' +
+        '</tr>';
+    }).join('');
+    var q = caps.reduce(function (a, c, i) { return a + (((load && load[i]) || {}).q || 0); }, 0);
+    var cap = caps.reduce(function (a, c) { return a + c; }, 0);
+    return '<section class="sp2-u">' +
+        '<div class="sp2-c">' +
+          '<div class="sp2-c-h">' + name + '</div>' +
+          '<table class="sp2-ro">' +
+            '<colgroup><col style="width:130px"><col><col style="width:150px">' +
+              '<col style="width:150px"></colgroup>' +
+            '<thead><tr><th>Compartment</th><th>Product</th><th>Loaded</th><th>Capacity</th></tr></thead>' +
+            '<tbody>' + rows + '</tbody>' +
+            '<tfoot><tr><td class="lbl">Total</td><td></td>' +
+              '<td class="fig">' + q.toLocaleString() + ' gal</td>' +
+              '<td class="fig">' + cap.toLocaleString() + ' gal</td></tr></tfoot>' +
+          '</table>' +
+        '</div>' +
+      '</section>';
   };
 
   var mine = SP2_ORDERS.filter(function (o) { return o.driver === k; })
                        .sort(function (x, y) { return x.t - y.t; });
-  var route = mine.length
-    ? '<div class="sp2-sh-tbl">' + mine.map(function (o) {
-        var tr = sp2Trip(o, k);
-        return '<div class="sp2-sh-row">' +
-            '<span class="sp2-sh-c">' + sp2Hhmm(o.t) + '</span>' +
-            '<span class="sp2-sh-p">' + o.ship + '</span>' +
-            '<span class="sp2-sh-q">' + (tr ? tr.mi.toFixed(1) + ' mi \u00b7 ' : '') +
-              sp2Gal(o).toLocaleString() + ' gal</span>' +
-          '</div>';
-      }).join('') + '</div>'
-    : '<div class="sp2-hos-none">Nothing planned on this rig yet.</div>';
+  var routeRows = mine.map(function (o) {
+    var tr = sp2Trip(o, k);
+    return '<tr>' +
+        '<td class="quiet num">' + sp2Hhmm(o.t) + '</td>' +
+        '<td>' + o.id + '</td>' +
+        '<td>' + o.ship + '</td>' +
+        '<td class="quiet num">' + (tr ? tr.mi.toFixed(1) + ' mi' : '—') + '</td>' +
+        '<td class="num">' + sp2Gal(o).toLocaleString() + ' gal</td>' +
+      '</tr>';
+  }).join('');
+  var route = '<section class="sp2-u">' +
+      '<div class="sp2-c">' +
+        '<div class="sp2-c-h">Today’s route</div>' +
+        (routeRows
+          ? '<table class="sp2-ro">' +
+              '<colgroup><col style="width:110px"><col style="width:150px"><col>' +
+                '<col style="width:130px"><col style="width:140px"></colgroup>' +
+              '<thead><tr><th>Time</th><th>Order</th><th>Ship-to</th>' +
+                '<th>Distance</th><th>Gallons</th></tr></thead>' +
+              '<tbody>' + routeRows + '</tbody>' +
+              '<tfoot><tr><td class="lbl">Total</td><td></td><td></td><td></td>' +
+                '<td class="fig">' +
+                  mine.reduce(function (a, o) { return a + sp2Gal(o); }, 0).toLocaleString() +
+                  ' gal</td></tr></tfoot>' +
+            '</table>'
+          : '<table class="sp2-ro"><tbody><tr><td class="empty">' +
+            'Nothing planned on this rig yet.</td></tr></tbody></table>') +
+      '</div>' +
+    '</section>';
 
-  sp2SheetShow(d.name + ' \u00b7 ' + d.truck + (trl ? ' + ' + d.trailer : ''), 'crew',
-    sp2HosBodyHtml(k) +
-    '<div class="sp2-hos-sect">Truck \u00b7 ' + d.truck + '</div>' +
-    '<div class="sp2-sh-facts">' +
-      '<span>' + t.type + '</span><span>' + t.comps.length + ' compartments</span>' +
-      '<span>' + t.comps.reduce(function (a, c) { return a + c.cap; }, 0).toLocaleString() + ' gal</span>' +
-      '<span>Meter ' + t.meter + '</span>' +
-    '</div>' +
-    comps(t.comps.map(function (c) { return c.cap; }), d.load, 'C') +
-    (trl
-      ? '<div class="sp2-hos-sect">Trailer \u00b7 ' + d.trailer + '</div>' +
-        '<div class="sp2-sh-facts">' +
-          '<span>Pup trailer</span><span>' + trl.caps.length + ' compartments</span>' +
-          '<span>' + trl.caps.reduce(function (a, c) { return a + c; }, 0).toLocaleString() + ' gal</span>' +
-        '</div>' +
-        comps(trl.caps, d.tload, 'T')
-      : '<div class="sp2-hos-sect">Trailer</div>' +
-        '<div class="sp2-hos-none">No trailer hitched.</div>') +
-    '<div class="sp2-hos-sect">Today\u2019s route</div>' + route);
+  var truckFacts = '<section class="sp2-u">' +
+      '<h3 class="sp2-u-h">Truck · ' + d.truck + '</h3>' +
+      '<div class="sp2-u-box pad"><dl class="sp2-fg">' +
+        sp2Fact('Type', t.type) +
+        sp2Fact('Compartments', String(t.comps.length)) +
+        sp2Fact('Capacity', t.comps.reduce(function (a, c) { return a + c.cap; }, 0).toLocaleString() + ' gal') +
+        sp2Fact('Meter', t.meter) +
+      '</dl></div>' +
+    '</section>';
+
+  var trailer = trl
+    ? '<section class="sp2-u">' +
+        '<h3 class="sp2-u-h">Trailer · ' + d.trailer + '</h3>' +
+        '<div class="sp2-u-box pad"><dl class="sp2-fg">' +
+          sp2Fact('Type', 'Pup trailer') +
+          sp2Fact('Compartments', String(trl.caps.length)) +
+          sp2Fact('Capacity', trl.caps.reduce(function (a, c) { return a + c; }, 0).toLocaleString() + ' gal') +
+        '</dl></div>' +
+      '</section>' +
+      comps('Trailer compartments', trl.caps, d.tload, 'T')
+    : '<section class="sp2-u">' +
+        '<h3 class="sp2-u-h">Trailer</h3>' +
+        '<div class="sp2-u-box pad"><dl class="sp2-fg">' +
+          sp2Fact('Hitched', '') +
+        '</dl></div>' +
+      '</section>';
+
+  sp2SheetShow(d.name + ' · ' + d.truck + (trl ? ' + ' + d.trailer : ''), 'crew',
+    '<div class="sp2-sh-grid">' +
+      '<div class="sp2-sh-main"><div class="sp2-units">' +
+        sp2HosBodyHtml(k) +
+        truckFacts +
+        comps('Truck compartments', t.comps.map(function (c) { return c.cap; }), d.load, 'C') +
+        trailer +
+        route +
+      '</div></div>' +
+      /* ACTIVITY ALONE, FILLING THE COLUMN — a driver record computes no
+         money, so the rail carries the one card the DS gives every record
+         sheet, and SheetRail's `fill` path runs it the rail's full height. */
+      '<aside class="sp2-rail fill">' +
+        '<section class="sp2-railcard">' +
+          '<div class="sp2-railcard-h"><h3>' + sp2IcoHistory() + 'Activity</h3></div>' +
+          '<ol class="sp2-railcard-b">' + sp2CrewActs(k) + '</ol>' +
+        '</section>' +
+      '</aside>' +
+    '</div>');
+}
+
+/* WHAT HAS HAPPENED TO THIS RIG TODAY, newest first: the duty changes Samsara
+   reported, and each order as it was planned on. The same timeline the order
+   sheet's rail carries. */
+function sp2CrewActs(k) {
+  var d = SP2_DRIVERS[k], acts = [];
+  acts.push({ w:'Shift ' + sp2ShiftLabel(d.shift) + ' assigned', at:SP2_DAY + ', 05:40', by:'Dispatch' });
+  if (d.trailer) acts.push({ w:'Trailer ' + d.trailer + ' hitched to ' + d.truck,
+                             at:SP2_DAY + ', 05:52', by:'Dispatch' });
+  sp2HosLog(k).forEach(function (r) {
+    acts.push({ w:r.st + ' · ' + r.what, at:SP2_DAY + ', ' + sp2Hhmm(r.from), by:'Samsara' });
+  });
+  SP2_ORDERS.filter(function (o) { return o.driver === k; })
+    .sort(function (x, y) { return x.t - y.t; })
+    .forEach(function (o) {
+      acts.push({ w:'Planned ' + o.id + ' · ' + sp2Gal(o).toLocaleString() + ' gal',
+                  at:SP2_DAY + ', ' + sp2Hhmm(Math.max(0, o.t - 40)), by:'Dispatch' });
+      if (o.done) acts.push({ w:'Delivered ' + o.id + ' at ' + o.ship,
+                              at:SP2_DAY + ', ' + sp2Hhmm(o.t + 38), by:d.name });
+    });
+  return acts.reverse().map(function (a) {
+    var m = sp2ActMark(a.w);
+    return '<li class="sp2-act"><span class="sp2-act-m' + m.k + '">' + m.i + '</span>' +
+        '<span class="sp2-act-t"><span class="sp2-act-w">' + a.w + '</span>' +
+        '<span class="sp2-act-s">' + a.at + ' · ' + a.by + '</span></span></li>';
+  }).join('');
 }
 
 // One row per driver. The chosen one opens in place — its orders, its gallons
@@ -8065,12 +8787,14 @@ function sp2CompDraw() {
         ? 'A compartment takes only what this rig\u2019s orders call for.'
         : 'This rig has no orders on it yet, so there is nothing for its tanks to take.') +
       '</div>' +
-    '<div class="sp2-ce-head"><span>Comp</span><span></span><span>Product</span>' +
-      '<span>Gallons</span><span></span><span>Fill</span></div>' +
-    '<div class="sp2-ce-list">' + rows + '</div>' + foot +
-    '<div class="sp2-rec-apply">' +
+    '<div class="sp2-ce-tbl">' +
+      '<div class="sp2-ce-head"><span>Comp</span><span></span><span>Product</span>' +
+        '<span>Gallons</span><span></span><span>Fill</span></div>' +
+      '<div class="sp2-ce-list">' + rows + '</div>' +
+    '</div>' + foot,
+    '<span class="sp2-foot-acts">' +
       '<button class="sp2-btn pri" onclick="sp2CompDone()">Done</button>' +
-    '</div>');
+    '</span>');
 }
 function sp2CompDone() {
   sp2CompFor = null;
@@ -8183,10 +8907,16 @@ function sp2RecDraw() {
           '<div class="sp2-rec-none">' +
             (sg.why || 'Nothing else fits on ' + d.truck + ' as it stands.') + '</div>')
       : '<div class="sp2-rec-none">' + (sg.why || 'Nothing else fits on ' + d.truck + '.') +
-        '</div>') +
-    '<div class="sp2-rec-apply">' +
+        '</div>'),
+    /* WHAT THE BAR'S ACT IS ABOUT, beside it (DS `footerAside`): how many of
+       the offers are already on the rig, and what room is left after them. */
+    '<span class="sp2-foot-aside">' +
+      shown.filter(function (o) { return o.driver === k; }).length + ' of ' +
+      shown.length + ' added \u00b7 ' + r.free.toLocaleString() + ' gal of room left' +
+    '</span>' +
+    '<span class="sp2-foot-acts">' +
       '<button class="sp2-btn pri" onclick="sp2RecApply()">Apply</button>' +
-    '</div>');
+    '</span>');
 }
 
 // ── the board's own recommendations ───────────────────────
@@ -8550,11 +9280,11 @@ function sp2FleetDraw() {
       ? '<div class="sp2-mt-list">' + rows + '</div>'
       : '<div class="sp2-rec-none">' + (all.length
           ? 'Nothing of this kind today.'
-          : 'Nothing can be matched any better than it is.') + '</div>') +
-    '<div class="sp2-rec-apply">' +
-      '<span class="sp2-rec-left">' + left + ' left to apply</span>' +
+          : 'Nothing can be matched any better than it is.') + '</div>'),
+    '<span class="sp2-foot-aside">' + left + ' left to apply</span>' +
+    '<span class="sp2-foot-acts">' +
       '<button class="sp2-btn pri" onclick="sp2FleetClose()">Done</button>' +
-    '</div>');
+    '</span>');
 }
 
 function sp2LaneHtml(k) {

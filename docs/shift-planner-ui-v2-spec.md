@@ -4512,3 +4512,364 @@ taking the id the opener looks for, so every press threw. Its waits for the
 smooth rides were also rewritten - the ride starts late, plateaus in the
 middle and is finished off by a second scroll, so "it stopped moving" was not
 "it arrived".
+
+## Round 129 — the order sheet reads as two columns
+
+The order sheet was already two columns, but nothing said so and nothing held
+them level. Two changes.
+
+**A rule between them.** The grid is `1fr · 1px · 300px` with 24px either side
+of the line, so the rule sits exactly between the columns rather than hanging
+off one of them. It is `--fp-stroke-hairline`, the same line the cards use
+inside themselves, and it stretches to the height of the taller column — a
+divider for the pair, not a border on one card.
+
+**One head line.** The left column opened with the ship-to's name at the very
+top of the body; the right opened with "Order summary", which sits 12px lower
+because the summary card spends 4px on its tinted rim and 8px on its own
+padding. The two headings were a line apart. Both now declare a 22px line box,
+and the left head carries the same 12px of top padding the card spends, so the
+two heading texts start on the same pixel. The column boxes still start
+together, as they did.
+
+### Cost
+
+102 steps green at 1512x950 — one new, which measures the rule's air either
+side, its height against the grid's, and the two heads' tops against each
+other, so a later change to either column's padding fails here rather than on
+screen. Clip check clean with the sheet open.
+
+## Round 129 — the order sheet becomes the record
+
+Pavan opened the live FleetPanda delivery order beside this one and asked for
+the parts the planner's sheet did not carry, and for the whole thing to be
+read off the unified view rather than off memory. Three things changed: what
+the sheet is made of, how wide it is, and how it is set.
+
+### What was wrong, and what the DS actually says
+
+The section headings were 11px letterspaced capitals, and I had told Pavan
+that was the DS's convention. It is not — **nothing in the unified view is
+uppercase**. Read from the components that own it:
+
+| | |
+|---|---|
+| A read unit's heading | `text-sm font-medium text-muted-foreground` — 14/500, muted, sentence case (UV `RecordSheet` READ_HEAD) |
+| A field's label | `text-sm font-medium text-foreground` — 14/500, full ink |
+| A fact's label | `text-xs font-medium text-muted-foreground` — 12/500, muted |
+| An editable table's column | `text-sm font-medium text-foreground` — 14/500, full ink |
+| A read-only table's column | `text-xs font-medium text-muted-foreground` |
+
+Rhythm with it: read units 24px apart, 10px from a heading to what it names
+(the form rhythm is 40 and 16; a record being read sits closer together).
+
+### How wide a sheet is
+
+The unified view computes it rather than picking a tier (`RecordSheet`,
+Pavan 2026-10-15): `form` is 600, `compact` 510, and a **data-intensive
+record's detail is 1200 at least**, three facts across. A sheet carrying
+tables passes its columns instead and is as wide as the widest of them —
+`CELL` widths, plus 34 for the body's padding and the box's rims, plus 364
+for the 340px rail and its gap — never under 600, and every width clamped to
+`100vw - 56px`, the one constant.
+
+This order's widest table is asset · product · ordered · delivered · status ·
+bin = 772, which with the rail comes to 1,170 — under the data floor, so the
+sheet is **1200**, where it had been 880. The rail went 300 → 340.
+
+### What the sheet now carries
+
+- **Delivery** — order type, window, hub, run from the hub, driver, truck,
+  and now **trailer** and **common carrier**, both read-only labels.
+- **Paperwork** — order number, ticket ID, PO number and whether a PO is
+  required, BOL, carrier number, sales order number, transfer number, ERP ID,
+  tags. All of it derived from the order's id, so a record reads the same
+  every time without any of it being stored.
+- **Lifecycle** — status, planned start and end, arrived at, completed at,
+  geo in and geo out.
+- **Assets** — the 3PL order sheet's table, brought over whole: one row per
+  tank, asset and product as the cell's own select, gallons as the cell's own
+  input with the unit beside the figure, the add hanging off the card's
+  bottom-left corner (DS ui §10f), the bin pinned at the right edge behind
+  its own rule and hidden until the row is hovered. The last tank keeps no
+  bin — an order with no line has no meaning.
+- **Ordered against delivered** — two columns and a status, which is what
+  made the day's seed show its hand: the run builder lays every window from
+  this moment, so at 06:30 half the fleet read as *driving* while not one
+  stop had been made. A driver an hour into a shift has been somewhere. Each
+  driver on the road whose shift opened an hour or more ago now has the first
+  stop of their run where it must have happened, and marked done. Nothing
+  else moves: the rest of the run keeps its windows and the rig keeps its
+  gallons, because the day's plan is the whole day, not what is left of it.
+- **Product charges** — product, the gallons the line already states, the
+  rate, the amount, and a products subtotal. It prices what was *delivered*
+  once the stop has been made, and what was ordered until then.
+
+**What the truck carries** was redrawn in the same table as the tanks above
+it. Two tables in one sheet at two sizes read as two kinds of thing.
+
+### Cost
+
+104 steps green at 1512x950 — two new. One reads the sheet against the DS: the
+data width, the five units, the heading's case and size, the fact's label, the
+facts four across, and that the paperwork, lifecycle and carrier labels are all
+there. The other works the assets table: the add hangs off the card's own
+bottom-left corner, it makes exactly one row, the gallons cell drives the
+table's total, the bin takes the row back off, the last tank cannot be removed,
+and a stop that has been made reads its delivered gallons and is priced on them.
+Clip check clean on a delivered order, a blend order and the order with the most
+tanks. Logged as M-062 — a convention remembered rather than read is a
+convention invented.
+
+## Round 130 — the order sheet IS the 3PL order detail
+
+Pavan: the same structure, exactly, including the lifecycle as a stepper on
+top. So the sheet was rebuilt on the 3PL order detail's own read view
+(`threepl/BrokerOrderSheet.tsx`, the `locked` block) rather than on an
+arrangement of my own that merely used the DS's type.
+
+### The two shapes a unit takes
+
+The 3PL detail does not draw every unit the same way, and that turns out to
+be the whole structure:
+
+- a unit of **facts** is a plain heading over an **outlined box**
+  (`SheetSection variant="outline"`) — the heading sits outside the box, 10px
+  above it;
+- a unit that **is a table** is a **card with its name in a tinted band** and
+  the table **flush** to the card's own edges (`variant="card"` + `flush`),
+  because a table already draws a rim, a header band and a rule between every
+  row, and inside a padded card that is two lines doing one job.
+
+Units are 24px apart. Headings are READ_HEAD — 14px, weight 500, muted,
+sentence case — in both shapes.
+
+### The units, in the 3PL's own order
+
+| | |
+|---|---|
+| **Order** | three groups side by side, ruled top to bottom at `1.2fr 1.4fr 0.8fr`: what kind of order (type, order number, PO and whether one is required, BOL, carrier, sales order, transfer), who and where (customer with its ERP id under it, hub, ship-to spanning two with its address under it, ticket ID), and its tags |
+| **Schedule** | the facts four across: window, planned start and end, run from the hub, driver, truck, trailer, common carrier, arrived, completed, geo in, geo out |
+| **Delivery order** | the editable tank table — asset and product as the cell's own select, gallons as the cell's own input with the unit beside the figure, ordered against delivered, a status pill, the bin pinned at the right edge, the add hanging off the card's bottom-left corner |
+| **Load order** | what the terminal racks — product, its share of the blend, the gallons. Only where a blend splits; no blend, no unit, as the 3PL does with its own |
+| **Pricing** | product, the gallons the line states, the rate, the amount, and a products subtotal |
+
+### The stepper
+
+`StageTrack`, the `rings` variant (`ui/stage-track.tsx`): a step behind is a
+green disc with a white tick, the step the record is **in** is a violet ring,
+the steps ahead are grey rings, and the line runs green up to where the record
+has got to. In the **form's own column**, pinned, so the record scrolls under
+it — which is where the 3PL puts it, and the reason it is there rather than
+above both columns is that the sheet reads as three columns, steps · form ·
+cards, and the track belongs to the middle one.
+
+Three steps and no more, as Pavan set them:
+
+1. **Created** — nobody has taken it.
+2. **Driver assigned** — a driver has it and the rig has not left.
+3. **Out for delivery**, or **On job** on anything that is not a delivery —
+   the driver is driving, or the stop has already been made.
+
+### What went, and why
+
+The sheet's body had its own title block — the ship-to, a kind badge and a
+Planned pill, with the address under it. The 3PL detail has none: the sheet's
+header names the record and the Order unit carries the ship-to with its
+address beneath. So the block went, the header now reads `D-… · <ship-to>`,
+and the main column opens on the track.
+
+That also settles round 129's alignment. The two columns still start on the
+same line; what is on that line is now the **track** and the **summary card**,
+not two headings. The guard was rewritten to measure that instead, rather than
+deleted.
+
+### Cost
+
+105 steps green at 1512x950 — three on this sheet. One reads it against the
+3PL: the data width, the units by name and in order, Load order appearing only
+on a blend, a fact unit being a heading over a box and a table unit being a
+banded card, no uppercase anywhere, the Order unit's three ruled groups, and
+the schedule four across. One works the track: the three states, the ticks
+behind, the name that changes with the kind of work, and that it stays put
+while the record scrolls. One works the table: the add hanging off the card's
+own corner, one row per press, the gallons cell driving the total, the bin,
+the last tank that cannot go, and a made stop read and priced on what it
+delivered. Clip check clean on a created, a delivered and a blend order, at the
+top and scrolled.
+
+## Round 131 — the sheet rail, read off the design system
+
+> "The designs for Shift Planner V2 are not as per the design system at all.
+> Cross-reference each and every single thing… on the side sheet, we can also
+> remove the divider between the two columns. At the same time, the columns and
+> the cards in the second column need to behave exactly like how they are in
+> the design system."
+
+### The rule between the columns goes
+
+Round 129 put a hairline down the middle of the sheet. The DS body/rail grid is
+`grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_var(--fp-rail-w,340px)]` —
+two tracks, 24px apart, nothing drawn in the gap. The rule is out and the grid
+is the DS's. The guard that asserted the rule was rewritten to assert its
+absence, the gap, the two tracks and the 340px rail, rather than deleted.
+
+### The rail behaves
+
+`SheetRail` is not simply sticky. It is pinned at the top of the scroller and
+**never taller than what the scroller shows** — the port's height with its own
+padding taken off top and bottom, and never past the form beside it. What does
+not fit scrolls inside the column, and a wheel over it stops at its ends rather
+than carrying into the form. All of that is now in `sp2RailFit()`, which runs
+on every sheet open and re-fits on a resize, exactly as the DS's ResizeObserver
+does.
+
+### The two cards are the DS's
+
+| | was | is |
+|---|---|---|
+| Summary wash | a 135° gradient mixed by hand | `.bg-fp-highlight` — 170°, pastel-violet 55% → pastel-rose 30% at 28% → surface-1a at 60% |
+| Summary inner | a padded box | `flex flex-col gap-3`, two `dl` groups with the dashed rule between |
+| Statement row | 13px | 14px, label at full ink, figure muted |
+| Rail card band | 9px 14px, no icon | `px-4 py-2.5`, 14/500 muted, 14px icon |
+| Activity mark | a 9px dot | a 28px ring carrying the icon for the kind of change |
+| Activity entries | gapped rows | a line running down the marks, stopping at the last |
+| Activity line | 13px | 14px over a 12px stamp |
+
+### Three things the whole screen had wrong
+
+- **A card's rim is `--fp-outline-1`,** and `--border` is a structural divider.
+  The DS says so in a comment on `SheetSection`. The banded card was drawing the
+  divider weight round its outside.
+- **`--accent-violet` was never declared,** so every highlight on the screen —
+  the stage track's current step, the recommendations button, the picked day —
+  ran on a `#7c5cff` fallback instead of the DS's `#8b5cf6`. Declared now, with
+  `-soft` and `-ink` cut from it the way the DS cuts them. The radius scale is
+  declared in full too (`sm 6 · md 8 · lg 10 · xl 14`), which it was not.
+- **`font-weight:700` does not exist in the DS** — Geist ships 400/500/600.
+  Seven places were using it; all are 600.
+
+And one collision: the read-only table had been given `.sp2-rt`, which the run
+column's route block already owned, so every priced table was inheriting a
+top rule and 10px of margin from it. The table is `.sp2-ro` now.
+
+### Cost
+
+106 steps green at 1512x950. The rule guard became two: one reads the grid, the
+gap, the tracks and the rail's pinning, cap and containment; the other reads
+the two cards part by part — the wash, the 4px frame, the 16/600 title, the
+inner card's `p-3 gap-3`, the two row groups and their rule, the 14px rows and
+the 16/600 total, the card's rim and band, and the timeline's 28px marks, their
+icons and the line that stops at the last of them. Clip check clean on a
+created, a delivered and a blend order, at the top and scrolled.
+
+## Round 132 — the driver record, same pass
+
+> "Yes, do those" — carry round 131's design-system pass into the driver and
+> HOS sheets.
+
+### It was not a record sheet, and it is one now
+
+The DS makes the ruling itself, in `DirectoryRecordSheet`: *"an existing record
+is data-intensive (Pavan, 2026-10-15 — 'cramped'): 1200 at least."* The driver
+sheet was 460px — a column of loose blocks under bare section labels, with a
+duty log at 11px and compartments in a hand-rolled row list.
+
+It is now the same shell the order sheet wears: the data width, the body/rail
+grid at 24px with nothing between the columns, and every block a read unit —
+a 14/500 muted heading over its box, or a banded card where the block is a
+table.
+
+| Unit | Was | Is |
+|---|---|---|
+| Driver | avatar, name and truck repeated under a header that already said them | facts — hub, shift, duty status, Samsara read |
+| Hours of service | four dials and a binding line, unheaded | one unit |
+| Weekly cycle | — | one unit |
+| Today | a 392px fixed SVG with 7px labels | the same graph, scaling to its box, labels at 10px |
+| Duty log | `div` rows at 11px | the DS read-only table — status, time, what, duration |
+| Truck · xx | a strip of pipe-separated facts | a fact grid |
+| Truck compartments | a hand-rolled row list | the DS read-only table, totalled |
+| Trailer · xx | the same, or a bare line | a fact grid, and its own table where one is hitched |
+| Today's route | a row list | the DS read-only table — time, order, ship-to, distance, gallons, totalled |
+
+### The rail, filling
+
+A driver record computes no money, so the rail carries the one card the DS
+gives every record sheet — Activity — and takes `SheetRail`'s **`fill`** path,
+which I had not built: the card runs the rail's full height and the list
+scrolls inside it, so the last entry never hangs below the sheet. The feed is
+the day as it happened: the shift assigned, the trailer hitched, every duty
+change Samsara reported, and each order as it was planned on and delivered.
+
+Twenty-three CSS rules went with the old markup.
+
+### Cost
+
+107 steps green at 1512x950. The two duty-log guards now read the DS table
+instead of the old rows, and a new step reads the record whole: the data width,
+the grid and its gap, the nine units by name, the 14/500 sentence-case heading,
+the compartments table's columns and its total against the model, and the rail
+— that it fills, that Activity is alone in it, that the card is the rail's own
+height and that the list scrolls inside the card. Clip check clean on a driver
+with a trailer and one without, at the top, mid-scroll and at the end, and on a
+rig still in the yard.
+
+## Round 133 — every side sheet, and the act bar at the foot
+
+> "Check all the side sheets and make corrections accordingly to match… the
+> Apply CTA is on top. It ideally should be at the bottom in a separate bar
+> altogether."
+
+### The act was in the scroll, and now it is a bar
+
+Three sheets put their CTA in a `div` at the end of the body. On the
+recommendations sheet that landed 336px down a 950px sheet, with 700px of
+white under it; on the fleet recommendations sheet the bar — *and its counter,
+"13 left to apply"* — sat **3,360px down**, past thirteen recommendations, so
+the one number telling you how far you had got was the one you could never see
+while getting there.
+
+The sheet shell now has `#sp2HosFoot`, outside the scroller, built to the DS's
+own footer: `flex shrink-0 flex-wrap items-center justify-between gap-3
+border-t border-border py-4 fp-page-pad` — a hairline above it, 16px all round,
+an aside on the left and the acts on the right. `sp2SheetShow` takes it as a
+fourth argument; a sheet that passes none draws no bar.
+
+| Sheet | Bar |
+|---|---|
+| Recommendations · rig | *N of M added · N gal of room left* · **Apply** |
+| Compartments · rig | **Done** |
+| Recommendations (fleet) | *N left to apply* · **Done** |
+| Order · Driver | none — they save as you go, and the DS's `noFooter` is for exactly that |
+
+### The widths
+
+The DS's ladder says in its own comment that it *"replaces the fixed 560 / 864
+/ 1120 tiers"*: form 600, compact 510, data 1200, or a fit width. The two `rec`
+sheets were on 560, a retired tier — they are 600 now. `match` keeps 860, a fit
+width for a two-column comparison, and it fills it.
+
+### The chrome, and two headings
+
+- The sheet header took the divider weight (`--fp-outline-1`) and 16/20 padding
+  with a 14px title. It is `border-border`, 16px all round, and the title is
+  16/600, as `SheetTitle` has it.
+- The body is 16px on every size, not 18/20/28 on some of them.
+- **The compartment editor's column headings were 11px letterspaced capitals.**
+  An editable table's column heading is 14/500 at full ink on the table tint,
+  sentence case — the same one the order sheet's delivery table wears. Two
+  editable tables on one screen drawn two ways read as two kinds of thing. The
+  head and the rows are one card now, as every table in a sheet is.
+- "How this is worked out" was a 10px small-caps overline. A heading inside a
+  sheet is a read unit's heading: 14/500 muted, sentence case. The overline is
+  for a menu group or a board lane's title, and neither is this.
+
+### Cost
+
+109 steps green at 1512x950. Two new: one opens each of the three acting sheets
+and reads the bar — outside the scroll, at the foot of the sheet, 16px, ruled
+above, its act against the right edge and still on screen with the body scrolled
+to its end — then checks the order and driver sheets draw none. The other reads
+every sheet's width against the DS ladder and sweeps its body for capitals, and
+reads the header padding, the title and the body padding. Clip check clean on
+all five sheets, top and scrolled.

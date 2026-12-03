@@ -930,7 +930,7 @@
         card().querySelector('.sp2-sg-add').click();
 
         // Apply closes it, and the board behind says the same thing
-        document.querySelector('#sp2HosSheet .sp2-rec-apply .sp2-btn').click();
+        document.querySelector('#sp2HosFoot .sp2-btn').click();
         if (document.getElementById('sp2HosSheet').classList.contains('on'))
           throw new Error('Apply did not close the sheet');
         const now = document.querySelector('.sp2-ln.on .sp2-ln-cap').textContent.trim();
@@ -1978,7 +1978,7 @@
       if (body.querySelectorAll('.sp2-dial').length !== 4)
         throw new Error('the sheet shows ' + body.querySelectorAll('.sp2-dial').length + ' dials, not 4');
       if (!body.querySelector('.sp2-g')) throw new Error('the day graph is missing');
-      if (!body.querySelectorAll('.sp2-dl-row').length)
+      if (!body.querySelectorAll('.sp2-ro tbody tr').length)
         throw new Error('a driver mid-shift has an empty duty log');
       if (body.textContent.indexOf('Samsara') < 0)
         throw new Error('the sheet does not say the numbers come from Samsara');
@@ -1992,10 +1992,454 @@
       });
       // a rig still in the yard has nothing logged, and says so
       sp2HosOpen(null, SP2_YARD[0]);
-      if (!body.querySelector('.sp2-hos-none') && !body.querySelectorAll('.sp2-dl-row').length)
+      if (!body.querySelector('.sp2-ro td.empty') && !body.querySelectorAll('.sp2-ro tbody tr').length)
         throw new Error('an unstarted shift shows an empty log with no explanation');
       sp2HosClose();
       if (sheet.classList.contains('on')) throw new Error('the sheet did not close');
+    });
+    step('the order sheet is the DS\u2019s body and rail, nothing between them', () => {
+      const o = sp2Visible()[0];
+      sp2OrderOpen(null, o.id);
+      const g = document.querySelector('#sp2HosBody .sp2-sh-grid');
+      if (!g) throw new Error('the order sheet is not two columns');
+      const main = g.querySelector('.sp2-sh-main'), rail = g.querySelector('.sp2-rail');
+      const R = e => e.getBoundingClientRect();
+      /* NO RULE BETWEEN THE COLUMNS (Pavan, 2026-12-03). The DS body/rail grid
+         is `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]` \u2014 the
+         24px gap is the separation and nothing is drawn in it. */
+      if (g.querySelector('.sp2-sh-rule'))
+        throw new Error('there is still a rule drawn between the columns');
+      const gs = getComputedStyle(g);
+      if (gs.columnGap !== '24px')
+        throw new Error('the columns are ' + gs.columnGap + ' apart, not the DS\u2019s 24px');
+      if (gs.gridTemplateColumns.split(' ').length !== 2)
+        throw new Error('the grid has a third track: ' + gs.gridTemplateColumns);
+      if (Math.abs(R(rail).width - 340) > 1)
+        throw new Error('the rail is ' + Math.round(R(rail).width) + 'px, not 340');
+      /* THE RAIL IS PINNED AND CAPPED (SheetRail): sticky at the top of the
+         scroller, never taller than what the scroller shows, and what does not
+         fit scrolls inside the column rather than carrying into the form. */
+      const rs = getComputedStyle(rail);
+      if (rs.position !== 'sticky') throw new Error('the rail is not pinned');
+      if (rs.overflowY !== 'auto') throw new Error('the rail does not scroll inside itself');
+      if (rs.overscrollBehaviorY !== 'contain')
+        throw new Error('scrolling past the rail\u2019s end carries into the form');
+      const port = document.getElementById('sp2HosBody');
+      const pad = parseFloat(getComputedStyle(port).paddingTop) || 0;
+      const cap = parseFloat(rs.maxHeight);
+      if (!(cap > 0)) throw new Error('the rail has no cap');
+      if (cap > port.clientHeight - pad * 2 + 1)
+        throw new Error('the rail is capped past what the scroller shows');
+      if (cap > R(main).height + 1)
+        throw new Error('the rail is capped past the form beside it');
+      /* BOTH COLUMNS OPEN ON THE SAME LINE. The record's name lives in the
+         sheet's own header, so the main column opens on the stage track and
+         that is what the rail's first card is level with. */
+      const trk = g.querySelector('.sp2-stg');
+      if (!trk) throw new Error('the main column does not open on the stage track');
+      const sum = g.querySelector('.sp2-sum');
+      if (Math.abs(R(trk).top - R(sum).top) > 1)
+        throw new Error('the track and the summary card start ' +
+                        Math.abs(R(trk).top - R(sum).top).toFixed(1) + 'px apart');
+      if (Math.abs(R(main).top - R(rail).top) > 1)
+        throw new Error('the columns do not start on the same line');
+      sp2HosClose();
+    });
+    step('the rail\u2019s two cards are the DS\u2019s summary and activity', () => {
+      sp2OrderOpen(null, sp2Visible()[0].id);
+      const body = document.getElementById('sp2HosBody');
+      const rail = body.querySelector('.sp2-rail');
+      if (getComputedStyle(rail).rowGap !== '24px')
+        throw new Error('the rail\u2019s cards are not 24px apart');
+      /* SummaryCard: `rounded-xl bg-fp-highlight p-1`, a 16/600 title on the
+         wash, and ONE inner card holding the statement rows (gap-3, p-3). */
+      const sum = body.querySelector('.sp2-sum');
+      if (!sum) throw new Error('the rail has no summary card');
+      const ss = getComputedStyle(sum);
+      if (ss.borderTopLeftRadius !== '14px') throw new Error('the summary card is not rounded-xl');
+      if (ss.paddingTop !== '4px') throw new Error('the summary card\u2019s frame is not 4px');
+      if (!ss.backgroundImage.includes('gradient'))
+        throw new Error('the summary card does not carry the highlight wash');
+      const st = getComputedStyle(body.querySelector('.sp2-sum-t'));
+      if (st.fontSize !== '16px' || st.fontWeight !== '600')
+        throw new Error('the summary title is ' + st.fontSize + '/' + st.fontWeight + ', not 16/600');
+      const inr = getComputedStyle(body.querySelector('.sp2-sum-in'));
+      if (inr.padding !== '12px' || inr.rowGap !== '12px')
+        throw new Error('the summary\u2019s inner card is not p-3 gap-3');
+      if (body.querySelectorAll('.sp2-sum-in dl').length !== 2)
+        throw new Error('the statement rows and the total are not two groups');
+      if (!body.querySelector('.sp2-rr-rule'))
+        throw new Error('nothing separates the total from the rows above it');
+      /* RailRow `line`: 14px either side, the label at full ink and the figure
+         muted \u2014 and the total 16px, medium over semibold. */
+      const dt = getComputedStyle(body.querySelector('.sp2-rr dt'));
+      const dd = getComputedStyle(body.querySelector('.sp2-rr dd'));
+      if (dt.fontSize !== '14px' || dd.fontSize !== '14px')
+        throw new Error('a summary row is ' + dt.fontSize + ', not the DS\u2019s 14px');
+      const tot = getComputedStyle(body.querySelector('.sp2-rr.tot dd'));
+      if (tot.fontSize !== '16px' || tot.fontWeight !== '600')
+        throw new Error('the total is not 16/600');
+      /* RailCard: `shrink-0 rounded-lg border border-border`, a quiet header
+         band at px-4 py-2.5 in 14/500 muted with its 14px icon. */
+      const card = body.querySelector('.sp2-railcard');
+      if (!card) throw new Error('the rail has no activity card');
+      const cs = getComputedStyle(card);
+      if (cs.borderTopLeftRadius !== '10px') throw new Error('the activity card is not rounded-lg');
+      if (cs.borderTopColor !== getComputedStyle(body.querySelector('.sp2-u-box')).borderTopColor)
+        throw new Error('the rail card\u2019s rim is not the hairline the DS gives it');
+      const hd = card.querySelector('.sp2-railcard-h');
+      if (getComputedStyle(hd).padding !== '10px 16px')
+        throw new Error('the activity band is ' + getComputedStyle(hd).padding + ', not 10px 16px');
+      const h3 = getComputedStyle(hd.querySelector('h3'));
+      if (h3.fontSize !== '14px' || h3.fontWeight !== '500')
+        throw new Error('the activity title is not 14/500');
+      if (!hd.querySelector('svg')) throw new Error('the activity card has no icon');
+      /* The timeline: a line down the marks, each mark a 28px ring with what
+         kind of change it was inside it. */
+      const acts = [...card.querySelectorAll('.sp2-act')];
+      if (acts.length < 2) throw new Error('the activity card lists nothing');
+      const mark = acts[0].querySelector('.sp2-act-m');
+      if (Math.round(mark.getBoundingClientRect().width) !== 28)
+        throw new Error('the activity mark is not the DS\u2019s 28px ring');
+      if (!mark.querySelector('svg')) throw new Error('an activity mark carries no icon');
+      if (getComputedStyle(acts[0], '::before').content === 'none')
+        throw new Error('the entries are not joined by a line');
+      if (getComputedStyle(acts[acts.length - 1], '::before').content !== 'none')
+        throw new Error('the line runs off the end of the list');
+      if (getComputedStyle(acts[0].querySelector('.sp2-act-w')).fontSize !== '14px')
+        throw new Error('an activity line is not 14px');
+      sp2HosClose();
+    });
+    step('the driver record is a record sheet, like the order', () => {
+      const k = Object.keys(SP2_DRIVERS).find(x => SP2_DRIVERS[x].trailer) ||
+                Object.keys(SP2_DRIVERS)[0];
+      sp2CrewOpen(null, k);
+      const sheet = document.getElementById('sp2HosSheet');
+      const body = document.getElementById('sp2HosBody');
+      /* AN EXISTING RECORD IS DATA-INTENSIVE \u2014 the DS's own ruling (Pavan,
+         2026-10-15, \u201ccramped\u201d): 1200 at least, clamped to the viewport less
+         the 56px gap. The driver sheet read at 460 before. */
+      const want = Math.min(1200, innerWidth - 56);
+      if (Math.abs(sheet.getBoundingClientRect().width - want) > 1)
+        throw new Error('the driver sheet is ' + Math.round(sheet.getBoundingClientRect().width) +
+                        'px, not the data width (' + want + ')');
+      const g = body.querySelector('.sp2-sh-grid');
+      if (!g) throw new Error('the driver sheet is not the DS body and rail');
+      if (g.querySelector('.sp2-sh-rule')) throw new Error('a rule is drawn between the columns');
+      if (getComputedStyle(g).columnGap !== '24px')
+        throw new Error('the columns are not 24px apart');
+      /* Every block is a read unit \u2014 a 14/500 muted heading over its box, or
+         a banded card where the block is a table. */
+      const units = [...body.querySelectorAll('.sp2-sh-main .sp2-u')];
+      if (units.length < 8) throw new Error('the record is ' + units.length + ' units, not the day in full');
+      const names = units.map(u => (u.querySelector('.sp2-u-h') || u.querySelector('.sp2-c-h')).textContent.trim());
+      ['Driver', 'Hours of service', 'Weekly cycle', 'Today', 'Duty log'].forEach((n) => {
+        if (!names.includes(n)) throw new Error('the record has no \u201c' + n + '\u201d unit');
+      });
+      if (!names.some(n => n.startsWith('Truck')))
+        throw new Error('the record does not name the truck');
+      if (!names.includes('Truck compartments'))
+        throw new Error('the compartments are not a table of their own');
+      if (!names.some(n => n.startsWith('Trailer')))
+        throw new Error('the record does not say what is hitched');
+      if (!names.includes('Today\u2019s route'))
+        throw new Error('the record does not carry the day\u2019s route');
+      const hd = getComputedStyle(units.find(u => u.querySelector('.sp2-u-h')).querySelector('.sp2-u-h'));
+      if (hd.fontSize !== '14px' || hd.fontWeight !== '500' || hd.textTransform !== 'none')
+        throw new Error('a unit heading is ' + hd.fontSize + '/' + hd.fontWeight + ' ' + hd.textTransform);
+      /* The compartments, the duty log and the route are read-only tables with
+         a column heading each and a total where a total means something. */
+      const comp = [...body.querySelectorAll('.sp2-c')]
+        .find(c => c.querySelector('.sp2-c-h').textContent.trim() === 'Truck compartments');
+      const cols = [...comp.querySelectorAll('thead th')].map(t => t.textContent.trim());
+      if (cols.join('|') !== 'Compartment|Product|Loaded|Capacity')
+        throw new Error('the compartments table reads ' + cols.join(' / '));
+      const tot = comp.querySelector('tfoot .fig');
+      if (!tot) throw new Error('the compartments do not total');
+      const want2 = SP2_TRUCKS[SP2_DRIVERS[k].truck].comps
+        .reduce((a, c, i) => a + ((SP2_DRIVERS[k].load[i] || {}).q || 0), 0);
+      if (tot.textContent.trim() !== want2.toLocaleString() + ' gal')
+        throw new Error('the loaded total says ' + tot.textContent.trim() + ', not ' + want2);
+      /* ACTIVITY ALONE FILLS THE COLUMN (SheetRail `fill`) \u2014 a driver record
+         computes no money, so the rail is one card and it runs the full height. */
+      const rail = body.querySelector('.sp2-rail');
+      if (!rail.classList.contains('fill')) throw new Error('the rail does not fill with Activity');
+      if (rail.querySelectorAll('.sp2-railcard').length !== 1 || rail.querySelector('.sp2-sum'))
+        throw new Error('the driver rail carries more than Activity');
+      const cap = parseFloat(getComputedStyle(rail).height);
+      const card = rail.querySelector('.sp2-railcard').getBoundingClientRect().height;
+      if (Math.abs(card - cap) > 1)
+        throw new Error('the activity card is ' + Math.round(card) + 'px in a ' + Math.round(cap) + 'px rail');
+      const list = rail.querySelector('.sp2-railcard-b');
+      if (getComputedStyle(list).overflowY !== 'auto')
+        throw new Error('the activity list does not scroll inside its card');
+      if (!rail.querySelectorAll('.sp2-act').length)
+        throw new Error('the driver record has no activity');
+      sp2HosClose();
+    });
+    step('a sheet\u2019s act is a bar at its foot, not a button in the scroll', () => {
+      const sheet = document.getElementById('sp2HosSheet');
+      const body = document.getElementById('sp2HosBody');
+      const foot = document.getElementById('sp2HosFoot');
+      const R = e => e.getBoundingClientRect();
+      /* THE FOOTER IS THE DS'S (RecordSheet): outside the scroller, a hairline
+         above it, 16px all round, the aside left and the acts right. */
+      const check = (name, open) => {
+        open();
+        if (!foot.classList.contains('on'))
+          throw new Error('the ' + name + ' sheet has no act bar');
+        if (body.contains(foot)) throw new Error('the ' + name + ' act bar is inside the scroll');
+        if (Math.abs(R(foot).bottom - R(sheet).bottom) > 1)
+          throw new Error('the ' + name + ' act bar is not at the foot of the sheet');
+        if (R(foot).top < R(body).bottom - 1)
+          throw new Error('the ' + name + ' act bar overlaps the body');
+        const cs = getComputedStyle(foot);
+        if (cs.padding !== '16px')
+          throw new Error('the ' + name + ' act bar is padded ' + cs.padding + ', not 16px');
+        if (parseFloat(cs.borderTopWidth) < 1)
+          throw new Error('the ' + name + ' act bar has no rule above it');
+        const btn = foot.querySelector('.sp2-btn.pri');
+        if (!btn) throw new Error('the ' + name + ' act bar has no act');
+        if (R(btn).right > R(foot).right - 15 || R(btn).right < R(foot).right - 17)
+          throw new Error('the ' + name + ' act is not against the bar\u2019s right edge');
+        /* and it is on screen whatever the body is scrolled to */
+        body.scrollTop = body.scrollHeight;
+        if (R(foot).bottom > innerHeight + 1 || R(btn).top < 0)
+          throw new Error('the ' + name + ' act scrolls out of reach');
+        body.scrollTop = 0;
+      };
+      check('recommendations', () => {
+        const k = Object.keys(SP2_DRIVERS).find(x => sp2RigRoom(x).free > 1000) || 'd0';
+        sp2RecFor = k; sp2RecSeen = []; sp2RecMatch = {}; sp2Driver = k; sp2RecDraw();
+      });
+      check('compartments', () => {
+        sp2CompFor = 'd0';
+        (window.sp2CompDraw || window.sp2CompOpen)(null, 'd0');
+      });
+      check('fleet recommendations', () => {
+        sp2FleetOn = true;
+        (window.sp2FleetDraw || window.sp2RecsDraw)();
+      });
+      /* AND A SHEET WITH NOTHING TO COMMIT DRAWS NO BAR (DS `noFooter`): the
+         order and the driver sheets save as you go, so a footer there would
+         be a second close button. */
+      sp2HosClose();
+      sp2OrderOpen(null, sp2Visible()[0].id);
+      if (foot.classList.contains('on'))
+        throw new Error('the order sheet draws an act bar with nothing to commit');
+      sp2CrewOpen(null, 'd0');
+      if (foot.classList.contains('on'))
+        throw new Error('the driver sheet draws an act bar with nothing to commit');
+      sp2HosClose();
+    });
+    step('every sheet is a DS width, and nothing in one is in capitals', () => {
+      const sheet = document.getElementById('sp2HosSheet');
+      const W = () => Math.round(sheet.getBoundingClientRect().width);
+      const clamp = n => Math.min(n, innerWidth - 56);
+      /* The DS ladder (RecordSheet, Pavan 2026-10-15 \u2014 it "replaces the fixed
+         560 / 864 / 1120 tiers"): form 600, compact 510, data 1200, or a fit. */
+      const want = { order: clamp(1200), crew: clamp(1200), rec: clamp(600), match: clamp(860) };
+      const open = {
+        order: () => sp2OrderOpen(null, sp2Visible()[0].id),
+        crew: () => sp2CrewOpen(null, 'd0'),
+        rec: () => { sp2CompFor = 'd0'; (window.sp2CompDraw || window.sp2CompOpen)(null, 'd0'); },
+        match: () => { sp2FleetOn = true; (window.sp2FleetDraw || window.sp2RecsDraw)(); },
+      };
+      Object.keys(open).forEach((size) => {
+        open[size]();
+        if (sheet.dataset.size !== size)
+          throw new Error('expected the ' + size + ' sheet, got ' + sheet.dataset.size);
+        if (Math.abs(W() - want[size]) > 1)
+          throw new Error('the ' + size + ' sheet is ' + W() + 'px, not ' + want[size]);
+        /* NOTHING IN A SHEET IS IN CAPITALS (M-062). The small-caps overline
+           is for a menu group or a board lane's title; a heading, a label or a
+           column name inside a sheet is sentence case. */
+        const up = [...document.getElementById('sp2HosBody').querySelectorAll('*')]
+          .filter(e => e.namespaceURI !== 'http://www.w3.org/2000/svg' &&
+                       getComputedStyle(e).textTransform === 'uppercase' &&
+                       (e.textContent || '').trim());
+        if (up.length)
+          throw new Error('the ' + size + ' sheet shouts: \u201c' +
+            up[0].textContent.trim().slice(0, 28) + '\u201d');
+        sp2HosClose();
+      });
+      /* the sheet chrome is the DS's: header hairline, 16px, a 16/600 title */
+      sp2OrderOpen(null, sp2Visible()[0].id);
+      const hd = getComputedStyle(document.querySelector('.sp2-hos-hd'));
+      if (hd.padding !== '16px') throw new Error('the sheet header is padded ' + hd.padding);
+      const ttl = getComputedStyle(document.getElementById('sp2SheetTtl'));
+      if (ttl.fontSize !== '16px' || ttl.fontWeight !== '600')
+        throw new Error('the sheet title is ' + ttl.fontSize + '/' + ttl.fontWeight + ', not 16/600');
+      if (getComputedStyle(document.getElementById('sp2HosBody')).padding !== '16px')
+        throw new Error('the sheet body is not padded 16px');
+      sp2HosClose();
+    });
+    step('the order sheet is the 3PL order detail, step for step', () => {
+      const id = 'D-5157060';
+      sp2OrderOpen(null, id);
+      const body = document.getElementById('sp2HosBody');
+      const sheet = document.getElementById('sp2HosSheet');
+      /* THE DATA WIDTH (UV RecordSheet: `data` is 1200 at least, clamped to
+         the viewport less the 56px gap). A record this dense read as a column
+         of wrapped facts at 880. */
+      const w = sheet.getBoundingClientRect().width;
+      const want = Math.min(1200, innerWidth - 56);
+      if (Math.abs(w - want) > 1)
+        throw new Error('the order sheet is ' + Math.round(w) + 'px, not the DS data width ' + want);
+      /* THE SAME UNITS, IN THE SAME ORDER, as the 3PL order detail: the
+         record, when it happens, what is on it, what the terminal racks, what
+         it comes to. Load order only where a blend splits. */
+      const units = [...body.querySelectorAll('.sp2-u-h,.sp2-c-h')].map((e) => e.textContent);
+      if (units.join(' · ') !== 'Order · Schedule · Delivery order · Pricing')
+        throw new Error('the sheet reads ' + units.join(' · '));
+      const blend = SP2_ORDERS.filter((o) => sp2Lines(o).length !== o.prods.length)[0];
+      if (!blend) throw new Error('no order carries a blend');
+      sp2OrderOpen(null, blend.id);
+      if ([...body.querySelectorAll('.sp2-u-h,.sp2-c-h')].map((e) => e.textContent).indexOf('Load order') < 0)
+        throw new Error('a blend order has no load order');
+      sp2OrderOpen(null, id);
+      /* A unit of FACTS is a plain heading over an outlined box; a unit that
+         IS a table is a card with its name in a tinted band (SheetSection
+         `card` + `flush`). Two shapes, and the sheet uses both. */
+      if (!body.querySelector('.sp2-u-h + .sp2-u-box'))
+        throw new Error('the fact units are not a heading over a box');
+      const band = body.querySelector('.sp2-c-h');
+      if (getComputedStyle(band).backgroundColor === 'rgba(0, 0, 0, 0)')
+        throw new Error('a table card’s name is not in a band');
+      /* NOTHING IN THE UNIFIED VIEW IS UPPERCASE. A read unit's heading is
+         14px medium muted, sentence case (UV READ_HEAD) - this was 11px
+         letterspaced caps, which the DS has never used. */
+      [body.querySelector('.sp2-u-h'), band].forEach((h) => {
+        const cs = getComputedStyle(h);
+        if (cs.textTransform !== 'none')
+          throw new Error('a unit heading is ' + cs.textTransform + ', and the DS has no such heading');
+        if (cs.fontSize !== '14px' || cs.fontWeight !== '500')
+          throw new Error('a unit heading is ' + cs.fontSize + '/' + cs.fontWeight + ', not the DS’s 14/500');
+      });
+      /* A fact is a 12px muted label over its value. */
+      if (getComputedStyle(body.querySelector('.sp2-ft dt')).fontSize !== '12px')
+        throw new Error('a fact’s label is not the DS’s 12px');
+      /* The Order unit is three groups side by side, ruled top to bottom. */
+      const groups = [...body.querySelectorAll('.sp2-u-split > dl')];
+      if (groups.length !== 3) throw new Error('the Order unit has ' + groups.length + ' groups, not 3');
+      if (getComputedStyle(groups[1]).borderLeftWidth === '0px')
+        throw new Error('the Order unit’s groups are not ruled apart');
+      /* Schedule is the facts four across. */
+      if (getComputedStyle(body.querySelector('.sp2-fg')).gridTemplateColumns.split(' ').length !== 4)
+        throw new Error('the schedule facts are not four across');
+      ['Order number', 'BOL number', 'PO number', 'Ticket ID'].forEach((l) => {
+        if (!body.textContent.includes(l)) throw new Error('the Order unit has no ' + l);
+      });
+      ['Planned start', 'Arrived at', 'Completed at', 'Geo in', 'Trailer', 'Common carrier'].forEach((l) => {
+        if (!body.textContent.includes(l)) throw new Error('the Schedule unit has no ' + l);
+      });
+      sp2HosClose();
+    });
+    step('the order says where it has got to, in three steps', () => {
+      const body = document.getElementById('sp2HosBody');
+      const read = () => [...body.querySelectorAll('.sp2-stg-s')].map((e) => ({
+        state: e.classList.contains('done') ? 'done' : e.classList.contains('here') ? 'here' : 'ahead',
+        label: e.textContent.trim(),
+      }));
+      /* CREATED - nobody has taken it. */
+      const made = SP2_ORDERS.filter((o) => !o.driver)[0];
+      sp2OrderOpen(null, made.id);
+      const a = read();
+      if (a.length !== 3) throw new Error('the track has ' + a.length + ' steps, not 3');
+      if (a.map((x) => x.state).join() !== 'here,ahead,ahead')
+        throw new Error('an order nobody has taken is not standing at Created');
+      if (a[0].label !== 'Created' || a[1].label !== 'Driver assigned')
+        throw new Error('the steps are ' + a.map((x) => x.label).join(' · '));
+      /* ASSIGNED - a driver has it, and the rig is still in the yard. */
+      const held = SP2_ORDERS.filter((o) => o.driver && !o.done &&
+        SP2_DRIVERS[o.driver].state !== 'driving')[0];
+      if (!held) throw new Error('no order is with a driver who has not left');
+      sp2OrderOpen(null, held.id);
+      if (read().map((x) => x.state).join() !== 'done,here,ahead')
+        throw new Error('an order with a driver still in the yard is not standing at Driver assigned');
+      /* OUT - the truck has gone, and the steps behind it carry their ticks. */
+      const out = SP2_ORDERS.filter((o) => o.done)[0];
+      sp2OrderOpen(null, out.id);
+      const c = read();
+      if (c.map((x) => x.state).join() !== 'done,done,here')
+        throw new Error('a stop that has been made is not standing at the last step');
+      if (!body.querySelector('.sp2-stg-s.done svg'))
+        throw new Error('a step behind carries no tick');
+      /* The last step is named for the work: a delivery goes out, a transfer
+         is a job the driver is on. */
+      const job = SP2_ORDERS.filter((o) => o.driver && o.type !== 'Delivery')[0];
+      if (job) {
+        sp2OrderOpen(null, job.id);
+        if (read()[2].label !== 'On job')
+          throw new Error('a ' + job.type + ' still reads ' + read()[2].label);
+      }
+      /* AND IT IS PINNED, as the 3PL detail pins it: the record scrolls under
+         the track, not past it. */
+      sp2OrderOpen(null, out.id);
+      const top = () => body.querySelector('.sp2-stg-wrap').getBoundingClientRect().top;
+      const before = top();
+      body.scrollTop = 420;
+      if (Math.abs(top() - before) > 1)
+        throw new Error('the track scrolled away with the record');
+      body.scrollTop = 0;
+      sp2HosClose();
+    });
+    step('the order’s tanks can be added to, and read ordered against delivered', () => {
+      const id = 'D-5157060';
+      const o = SP2_ORDERS.filter((x) => x.id === id)[0];
+      const was = o.prods.map((p) => p.q).join('+');
+      sp2OrderOpen(null, id);
+      const body = document.getElementById('sp2HosBody');
+      const tbl = () => body.querySelector('.sp2-dt');
+      const head = [...tbl().querySelectorAll('thead th')].map((e) => e.textContent.trim());
+      ['Asset', 'Product', 'Ordered', 'Delivered', 'Status'].forEach((h, i) => {
+        if (head[i] !== h) throw new Error('the delivery order reads ' + head[i] + ' where ' + h + ' belongs');
+      });
+      const rows = () => tbl().querySelectorAll('tbody tr').length;
+      const n0 = rows();
+      /* THE ADD HANGS OFF THE CARD (DS ui §10f) - not a band inside it. */
+      const add = body.querySelector('.sp2-hadd');
+      if (!add) throw new Error('the delivery order has no add');
+      const card = body.querySelector('.sp2-c.hang').getBoundingClientRect();
+      const tab = add.getBoundingClientRect();
+      if (Math.abs(tab.top - card.bottom) > 1)
+        throw new Error('the add is not hanging off the card’s bottom edge');
+      if (Math.abs(tab.left - card.left) > 1)
+        throw new Error('the add is not at the card’s left corner');
+      add.click();
+      if (rows() !== n0 + 1) throw new Error('the add made ' + (rows() - n0) + ' rows');
+      /* The gallons are the cell's own control, and the table's total follows. */
+      const inp = [...tbl().querySelectorAll('tbody .sp2-dt-u input')].pop();
+      inp.value = '400';
+      inp.dispatchEvent(new Event('change'));
+      const total = o.prods.reduce((n, p) => n + p.q, 0);
+      if (tbl().querySelector('tfoot td.num').textContent.replace(/\D/g, '') !== String(total))
+        throw new Error('the table’s total does not match the order');
+      /* The last tank cannot be taken off - an order with no line has no meaning. */
+      const bins = [...tbl().querySelectorAll('tbody .sp2-dt-x')];
+      bins[bins.length - 1].click();
+      if (rows() !== n0) throw new Error('the bin did not take the row back off');
+      if (!tbl().querySelector('tbody .sp2-dt-x').disabled && rows() === 1)
+        throw new Error('the last tank can be removed');
+      /* ORDERED AGAINST DELIVERED. A stop the truck has made reads both. */
+      const done = SP2_ORDERS.filter((x) => x.done)[0];
+      if (!done) throw new Error('no stop in the day has been made, so delivered can never be read');
+      sp2OrderOpen(null, done.id);
+      const cells = [...body.querySelector('.sp2-dt').querySelectorAll('tbody tr')]
+        .map((r) => r.children[3].textContent.trim());
+      if (cells.some((c) => c === '—'))
+        throw new Error('a delivered stop still reads no gallons delivered');
+      if (!body.textContent.includes('Delivered'))
+        throw new Error('a delivered stop does not say so');
+      /* and Pricing prices what was delivered, not what was asked for */
+      const ch = [...body.querySelectorAll('.sp2-ro')].find((t) =>
+        [...t.querySelectorAll('thead th')].some((h) => h.textContent.trim() === 'Rate'));
+      if (!ch) throw new Error('the sheet has no pricing table');
+      if (ch.querySelectorAll('thead th')[1].textContent.trim() !== 'Delivered')
+        throw new Error('pricing prices the order, not the delivery');
+      sp2HosClose();
+      if (o.prods.map((p) => p.q).join('+') !== was)
+        throw new Error('the order did not come back as it was');
     });
     step('sorting by fit puts the best first', () => {
       sp2SetQuick('unplanned');
