@@ -2200,6 +2200,12 @@
           throw new Error('the ' + name + ' act bar has no rule above it');
         const btn = foot.querySelector('.sp2-btn.pri');
         if (!btn) throw new Error('the ' + name + ' act bar has no act');
+        /* ONE ACT, ONE WORD (Pavan, 2026-12-03). The three sheets do the same
+           thing \u2014 take what you picked back to the day \u2014 so they say it the
+           same way. Two of them said \u201cDone\u201d, which read as a third act. */
+        if (btn.textContent.trim() !== 'Apply')
+          throw new Error('the ' + name + ' sheet says \u201c' + btn.textContent.trim() +
+                          '\u201d where the others say \u201cApply\u201d');
         if (R(btn).right > R(foot).right - 15 || R(btn).right < R(foot).right - 17)
           throw new Error('the ' + name + ' act is not against the bar\u2019s right edge');
         /* and it is on screen whatever the body is scrolled to */

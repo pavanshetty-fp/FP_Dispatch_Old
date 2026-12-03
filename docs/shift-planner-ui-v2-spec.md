@@ -4873,3 +4873,12 @@ to its end — then checks the order and driver sheets draw none. The other read
 every sheet's width against the DS ladder and sweeps its body for capitals, and
 reads the header padding, the title and the body padding. Clip check clean on
 all five sheets, top and scrolled.
+
+### One act, one word
+
+> "Make all three say apply"
+
+The three acting sheets do the same thing — take what you picked back to the
+day — and two of them said "Done" while one said "Apply", which read as a third
+act. All three say **Apply**. The footer guard reads the label, so a fourth
+sheet cannot quietly invent a fourth word.
