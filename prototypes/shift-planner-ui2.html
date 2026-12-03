@@ -691,7 +691,9 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 /* the breakdown: the chips the unit used to carry, and the same numbers drawn */
 .sp2-util-chips{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
 .sp2-pie-wrap{position:relative;display:inline-flex;align-items:center;margin-left:6px;}
-.sp2-pie-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
+/* the mark and what it is, together: a donut on its own said nothing */
+.sp2-pie-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  width:auto;height:24px;padding:0 4px;
   border:none;border-radius:var(--r-sm,6px);background:transparent;color:var(--fp-ink-1);
   cursor:pointer;}
 .sp2-pie-btn:hover,.sp2-pie-btn.on{background:var(--fp-emphasis);}
@@ -701,11 +703,11 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 /* scoped to the foot it lives in: a blanket `.sp2-rig-foot span{display:
    inline-flex}` outranks a single class, and had been holding this card open
    on every lane since the day it was added */
-.sp2-rig-foot .sp2-pie-pop{display:none;position:absolute;left:-10px;bottom:calc(100% + 8px);z-index:60;
+.sp2-rig-box .sp2-pie-pop{display:none;position:absolute;right:-6px;left:auto;top:calc(100% + 8px);z-index:60;
   align-items:center;gap:14px;width:max-content;max-width:min(460px,70vw);padding:12px 14px;
   border:1px solid var(--fp-outline-1);border-radius:var(--r-md);background:var(--fp-surface-1b);
   box-shadow:0 8px 20px -6px rgba(3,4,5,.18);cursor:default;}
-.sp2-rig-foot .sp2-pie-pop.pinned{display:flex;}
+.sp2-rig-box .sp2-pie-pop.pinned{display:flex;}
 /* One order to a line. Laid in a row and wrapped, the card took its whole
    460px and the widest line still ran into the padding; stacked, the card
    is as wide as its widest line and nothing reaches the edge. */
@@ -738,9 +740,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    button — the board's entry is the one that carries the violet and the mark */
 /* under the drawing and centred on it: at the top right it sat on the trailer
    of a hitched rig, which is drawn taller than the box has air for */
-.sp2-rec-btn{align-self:center;margin-top:6px;border:none;background:none;padding:0;
-  color:var(--fp-ink-2);font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;}
-.sp2-rec-btn:hover{color:var(--fp-ink-1);text-decoration:underline;}
+
 /* the version switch, at the far right of the view row */
 .sp2-vr-ver{display:inline-flex;align-self:flex-end;margin:0 0 4px 10px;gap:2px;padding:2px;
   background:var(--muted);border:1px solid var(--fp-outline-1);border-radius:var(--r-md);
@@ -1584,7 +1584,28 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
   border-right:1px solid var(--fp-outline-1);}
 .sp2-two-l .sp2-ct{flex:1;align-content:start;border:none;border-radius:0;margin-top:0;}
 .sp2-two-r{flex:1 1 0;min-width:0;display:flex;}
-.sp2-rig-box{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;padding:10px;}
+.sp2-rig-box{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;
+  padding:8px 10px 10px;}
+/* everything you can do to the rig, at the far end of its readings' line.
+   Each mark is boxed: a bare glyph on a white card reads as decoration. */
+.sp2-rig-tools{display:inline-flex;align-items:center;gap:4px;}
+.sp2-rig-t{display:inline-flex;align-items:center;justify-content:center;
+  width:28px;height:28px;border:1px solid var(--fp-stroke-field);
+  border-radius:var(--r-md);background:var(--fp-surface-1b);
+  color:var(--fp-ink-3);padding:0;cursor:pointer;}
+.sp2-rig-t:hover{background:var(--fp-emphasis);color:var(--fp-ink-1);
+  border-color:var(--fp-outline-2);}
+.sp2-rig-t.rec{color:var(--accent-violet,#7c5cff);}
+.sp2-rig-t.off,.sp2-rig-t:disabled{opacity:.45;cursor:default;}
+.sp2-rig-t.off:hover,.sp2-rig-t:disabled:hover{background:var(--fp-surface-1b);
+  color:var(--fp-ink-3);border-color:var(--fp-stroke-field);}
+.sp2-rig-t-div{width:1px;height:18px;margin:0 4px;background:var(--fp-outline-1);}
+
+/* the ratio took the drawing's top corner, and the drawing keeps 20px clear
+   of it, truck or trailer */
+.sp2-rig-box>.sp2-pie-wrap{position:absolute;right:10px;top:8px;z-index:2;}
+/* 8px to the mark, 28px of mark, then the 20px the drawing keeps clear of it */
+.sp2-rig-box .sp2-rig-mid{padding-top:48px;}
 /* the drawing takes the room the two readings leave, and sits in the middle of it */
 .sp2-rig-mid{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;}
 /* the rig's own menu, at the far end of the readings' line */
@@ -1593,13 +1614,13 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
   width:26px;height:26px;border:1px solid var(--fp-stroke-field);border-radius:var(--r-md);
   background:var(--fp-surface-1b);color:var(--fp-ink-3);cursor:pointer;padding:0;}
 .sp2-rig-more:hover,.sp2-rig-more.on{background:var(--fp-emphasis);color:var(--fp-ink-1);}
-/* it opens upward: the bar is the last line of the band, and a menu below it
-   would hang over the suggestions */
+/* it hangs off the mark that opens it, which is on the card's last line */
 .sp2-rig-menu{display:none;position:absolute;right:0;bottom:calc(100% + 4px);z-index:90;
   min-width:206px;padding:5px;background:var(--fp-surface-1b);
   border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);
   box-shadow:0 -8px 20px -6px rgba(3,4,5,.18);white-space:nowrap;}
 .sp2-rig-menu.on{display:block;}
+.sp2-rig-tools .sp2-rig-menu .sp2-rig-mi{white-space:nowrap;}
 /* The bar sets every span inside it to inline-flex, which is MORE specific
    than a class on its own: without these the menu was laid out as a row of
    buttons that never went away. One row of CSS, two bugs. */
@@ -1615,15 +1636,18 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    line. What is planned and what is free belong to the rig, not to either
    half, and the table's "Balanced · N gal placed" only repeated its own
    gallons column. */
-.sp2-rig-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;
+.sp2-rig-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;
   padding:9px 12px;border-top:1px solid var(--fp-outline-1);
   font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 /* The bar reads left to right: what the rig is carrying, then what can be
    done about it at the far end — emptying it included, which used to sit up
    in the lane head away from the numbers it undoes. */
 .sp2-rig-read{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 18px;}
-.sp2-rig-act{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;
-  margin-left:auto;}
+.sp2-rig-act{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;}
+/* what is still in hand, and the ratio, close the line */
+.sp2-rig-tail{display:inline-flex;align-items:center;gap:10px;margin-left:auto;}
+.sp2-pie-l{font-size:12px;color:var(--fp-ink-3);white-space:nowrap;}
+.sp2-pie-btn:hover .sp2-pie-l,.sp2-pie-btn.on .sp2-pie-l{color:var(--fp-ink-1);}
 .sp2-rig-foot b{font-weight:600;color:var(--fp-ink-1);}
 .sp2-rig-foot span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
 .sp2-rig-foot i{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
@@ -1667,15 +1691,13 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
   margin-top:10px;background:var(--fp-surface-1b);border:1px solid var(--fp-outline-1);
   border-radius:var(--r-md);overflow:hidden;}
 .sp2-ct.loose{border-color:color-mix(in oklab,var(--status-caution) 45%,var(--fp-outline-1));}
-/* the compartments unit edits itself from its own head */
-.sp2-ct-head{position:relative;}
-.sp2-ct-edit{position:absolute;right:6px;top:50%;transform:translateY(-50%);
-  display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;
-  border:none;background:none;border-radius:var(--r-sm,6px);color:var(--fp-ink-3);
-  padding:0;cursor:pointer;}
-.sp2-ct-edit:hover{background:var(--fp-emphasis);color:var(--fp-ink-1);}
+
 
 /* the compartments sheet */
+/* the rig itself over the rows, so the tanks being set are the tanks you see */
+.sp2-ce-art{display:flex;justify-content:center;padding:4px 0 10px;}
+.sp2-ce-art .sp2-rig{margin:0;padding:0;}
+.sp2-ce-art .sp2-sv{max-width:100%;height:auto;}
 .sp2-ce-note{margin:0 0 12px;font-size:12px;color:var(--fp-ink-3);}
 .sp2-ce-head,.sp2-ce-row{display:grid;
   grid-template-columns:44px 14px minmax(0,1fr) 78px 76px 70px;
@@ -6619,13 +6641,7 @@ function sp2CompTable(k) {
   var loose = sp2Pend && sp2Pend.k === k ? sp2Pend : null;
   return '<div class="sp2-ct' + (loose ? ' loose' : '') + '">' +
       '<div class="sp2-ct-head"><span>Comp</span><span>Product</span><span>Gallons</span>' +
-        '<span title="Tank monitor">TM</span>' +
-        '<button class="sp2-ct-edit" title="Set what is in every compartment" ' +
-          'onclick="sp2CompEdit(event,\'' + k + '\')">' +
-          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-          'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>' +
-        '</button></div>' +
+        '<span title="Tank monitor">TM</span></div>' +
       rows +
     '</div>';
 }
@@ -6873,6 +6889,105 @@ function sp2ClearGo(k, what) {
 }
 // What can be done to the rig, at the far end of its own readings: hitch or
 // unhitch, then everything else behind one menu.
+// \u2500\u2500 everything you can do to the rig, over its own drawing \u2500\u2500\u2500\u2500\u2500\u2500
+// Four marks in the box's top corner: what would fill the room left, then a
+// divider, then the three that change the rig itself \u2014 hitch, set the
+// compartments, clear it out. The drawing keeps 20px clear of them, so a short
+// bobtail and a transport with a trailer behind it read the same way.
+// \u2500\u2500 how the tanks are taken up, in the drawing's own corner \u2500\u2500\u2500\u2500\u2500
+// The mark is the reading itself: a 16px donut filled to what is in the tanks,
+// named so it is not a glyph to be guessed at. Hovering gives the breakdown;
+// pressing it pins the same thing with the full-size donut beside it.
+function sp2RigRatio(k) {
+  var r = sp2RigRoom(k);
+  var pct = Math.max(0, Math.min(100, r.usedPct));
+  var C = 8, R = 6.4, len = 2 * Math.PI * R;
+  var mark = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">' +
+    '<circle cx="' + C + '" cy="' + C + '" r="' + R + '" fill="none" ' +
+      'stroke="var(--fp-card-1)" stroke-width="3.2"/>' +
+    '<circle cx="' + C + '" cy="' + C + '" r="' + R + '" fill="none" ' +
+      'stroke="currentColor" stroke-width="3.2" stroke-linecap="butt" ' +
+      'stroke-dasharray="' + (len * pct / 100).toFixed(2) + ' ' + len.toFixed(2) + '" ' +
+      'transform="rotate(-90 ' + C + ' ' + C + ')"/>' +
+  '</svg>';
+  return '<span class="sp2-pie-wrap' + (sp2PieOn === k ? ' on' : '') + '">' +
+      '<button class="sp2-pie-btn' + (sp2PieOn === k ? ' on' : '') + '" ' +
+        'title="How the tanks are taken up, order by order" aria-expanded="' +
+        (sp2PieOn === k ? 'true' : 'false') +
+        '" onclick="sp2PieToggle(event,\'' + k + '\')">' + mark +
+        '<span class="sp2-pie-l">Order ratio</span></button>' +
+      '<span class="sp2-pie-pop' + (sp2PieOn === k ? ' pinned' : '') +
+        '" onclick="event.stopPropagation()">' +
+        '<span class="sp2-pie-art">' + sp2UtilPie(k, 92) + '</span>' +
+        '<span class="sp2-pie-list">' + sp2UtilChips(k) + '</span>' +
+      '</span>' +
+    '</span>';
+}
+
+function sp2RigTools(k) {
+  var d = SP2_DRIVERS[k];
+  var ico = function (cls, title, onclick, svg, off, id) {
+    return '<button class="sp2-rig-t ' + cls + (off ? ' off' : '') + '" ' +
+      (id ? 'id="' + id + '" ' : '') + (off ? 'disabled ' : '') +
+      'title="' + title + '" onclick="' + onclick + '">' + svg + '</button>';
+  };
+  var S = function (inner, w) {
+    return '<svg width="' + (w || 14) + '" height="' + (w || 14) + '" viewBox="0 0 24 24" ' +
+      'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+      'stroke-linejoin="round">' + inner + '</svg>';
+  };
+  var rec = sp2V2()
+    ? ico('rec', 'What would fill the room left on ' + d.truck,
+          'sp2RecOpen(event,\'' + k + '\')',
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">' +
+          '<path d="M12 2.6l1.7 4.6 4.6 1.7-4.6 1.7L12 15.2l-1.7-4.6L5.7 8.9l4.6-1.7z"/>' +
+          '<path d="M18.4 14.2l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z"/></svg>') +
+        '<span class="sp2-rig-t-div" aria-hidden="true"></span>'
+    : '';
+  var hitch = d.trailer
+    ? ico('hitch', 'Remove ' + d.trailer + ' from ' + d.truck,
+          'event.stopPropagation();sp2DropTrailer(\'' + k + '\')',
+          S('<path d="M5 12h14"/>'))
+    : ico('hitch', 'Add a trailer to ' + d.truck,
+          'event.stopPropagation();sp2TrailerPop(this,\'' + k + '\')',
+          S('<path d="M12 5v14M5 12h14"/>'));
+  var edit = ico('edit', 'Set what is in every compartment',
+    'sp2CompEdit(event,\'' + k + '\')',
+    S('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 13));
+  // one truck is one choice; something behind it is three, so that opens the
+  // same menu the readings' line used to carry
+  var tQ = sp2Held(k, 'truck'), rQ = sp2Held(k, 'trailer');
+  // Emptying a tank is not deleting a record, and a bin says it is. This is
+  // fuel coming OUT: a tank with an arrow leaving it. (Pavan, 2026-12-03)
+  var drain = '<path d="M5 4h14v7a7 7 0 0 1-14 0z"/><path d="M12 14v6"/>' +
+              '<path d="M9 17.5l3 3 3-3"/>';
+  var clear = d.trailer
+    ? '<span class="sp2-rig-more-wrap">' +
+        ico('clear', 'Empty ' + d.truck + ' or ' + d.trailer,
+            'sp2RigMenu(event,\'' + k + '\')', S(drain), false, 'sp2RigMB' + k) +
+        '<span class="sp2-rig-menu" id="sp2RigM' + k + '" onclick="event.stopPropagation()">' +
+          sp2ClearItems(k) + '</span>' +
+      '</span>'
+    : ico('clear', tQ ? 'Empty ' + d.truck : d.truck + ' is already empty',
+          'event.stopPropagation();sp2ClearRig(\'' + k + '\',\'truck\')', S(drain), !tQ);
+  return '<div class="sp2-rig-tools">' + rec + hitch + edit + clear + '</div>';
+}
+// the clear choices, shared by the menu and the icon that opens it
+function sp2ClearItems(k) {
+  var d = SP2_DRIVERS[k];
+  var tQ = sp2Held(k, 'truck'), rQ = sp2Held(k, 'trailer');
+  var mi = function (label, what, q) {
+    return '<button class="sp2-rig-mi" ' + (q ? '' : 'disabled ') +
+      'onclick="event.stopPropagation();sp2RigCloseMenus();sp2ClearRig(\'' + k + '\',\'' +
+      what + '\')">' + label + '</button>';
+  };
+  return d.trailer
+    ? mi('Clear the whole rig', 'all', tQ + rQ) +
+      mi('Clear the truck only', 'truck', tQ) +
+      mi('Clear the trailer only', 'trailer', rQ)
+    : mi('Clear the truck', 'truck', tQ);
+}
+
 function sp2RigActs(k) {
   var d = SP2_DRIVERS[k], trl = d.trailer;
   var tQ = sp2Held(k, 'truck'), rQ = sp2Held(k, 'trailer');
@@ -6904,19 +7019,22 @@ function sp2RigActs(k) {
 }
 function sp2RigCloseMenus() {
   document.querySelectorAll('.sp2-rig-menu.on').forEach(function (m) { m.classList.remove('on'); });
-  document.querySelectorAll('.sp2-rig-more.on').forEach(function (b) {
+  document.querySelectorAll('.sp2-rig-more.on,.sp2-rig-t.on').forEach(function (b) {
     b.classList.remove('on'); b.setAttribute('aria-expanded', 'false');
   });
 }
 function sp2RigMenu(e, k) {
   e.stopPropagation();
   var m = document.getElementById('sp2RigM' + k), b = document.getElementById('sp2RigMB' + k);
+  if (!m) return;
   var was = m.classList.contains('on');
   sp2RigCloseMenus();
   if (was) return;
   m.classList.add('on');
-  b.classList.add('on');
-  b.setAttribute('aria-expanded', 'true');
+  if (b) {
+    b.classList.add('on');
+    b.setAttribute('aria-expanded', 'true');
+  }
 }
 
 // ══════════════════════════════════════════════════════════
@@ -7362,7 +7480,12 @@ function sp2Unit(x0, caps, widths, load, k, unitKey, uid, label) {
       // the name goes under the wheels, in the band the row reserves for it —
       // at TK.H - 4 it sat across the bottom of the tyres, and on a stacked rig
       // the second one fell off the bottom edge of the drawing altogether
-      '<text x="' + (x0 + uw / 2) + '" y="' + (TK.H + 14) + '" class="sp2-sv-tag">' + label + '</text>' +
+      // Bare, the drawing sits under a head row that already names the rig and
+      // says what it is, so naming it again inside the picture is the same
+      // fact twice. (Pavan, 2026-12-03)
+      (sp2RigBare ? ''
+        : '<text x="' + (x0 + uw / 2) + '" y="' + (TK.H + 14) +
+          '" class="sp2-sv-tag">' + label + '</text>') +
     '</g>';
 }
 
@@ -7414,7 +7537,8 @@ function sp2RigSvg(k, availPx) {
   // or the shorter trailer would be scaled up to the box and come out looking
   // bigger than the truck pulling it.
   var W = x0 + Math.max(span(truckW), trl ? span(trlW) : 0);
-  var H = TK.H + TK_TAG;
+  // no name under the vehicle means no band to hold it
+  var H = TK.H + (sp2RigBare ? 6 : TK_TAG);
   var svg = function (inner) {
     return '<svg class="sp2-sv" width="' + Math.round(W * TK.scale) +
         '" height="' + Math.round(H * TK.scale) +
@@ -7663,10 +7787,10 @@ function sp2RigRoomFoot(k) {
     : '') +
     (sp2Undo && sp2Undo.k === k
       ? '<button class="sp2-ct-btn out" onclick="event.stopPropagation();sp2LoadBack()">Undo</button>'
-      : '') +
-    // hitching and clearing belong beside the gallons they change, on the
-    // readings' own line — the drawing's box is for the drawing
-    sp2RigActs(k);
+      : '');
+  // hitching and clearing moved into the drawing's own corner, with the rest
+  // of what can be done to the rig; this line is the readings and the work
+  // still in hand (Pavan, 2026-12-03)
   // Planned and loaded are the same number on a rig whose orders all fit, and
   // the pair is what makes the difference legible when they are not: 4,300 gal
   // committed to 2,800 gal of tank leaves 2,250 gal in no compartment at all.
@@ -7686,36 +7810,13 @@ function sp2RigRoomFoot(k) {
         '<i></i><b>' + r.free.toLocaleString() + ' gal</b> free · ' + r.freePct + '%</span>';
   // Two readings, not three: loaded said the same thing as planned on every rig
   // whose orders fit, and the compartment table is where the tanks are read.
-  // the same breakdown as a shape, on the line the readings are on
-  // The mark is the reading itself: a 16px donut filled to what is in the
-  // tanks, not a glyph of a pie. Hovering it gives the breakdown; pressing it
-  // pins the same thing with the full-size donut beside it.
-  var mark = (function () {
-    var pct = Math.max(0, Math.min(100, r.usedPct));
-    var C = 8, R = 6.4, len = 2 * Math.PI * R;
-    return '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">' +
-      '<circle cx="' + C + '" cy="' + C + '" r="' + R + '" fill="none" ' +
-        'stroke="var(--fp-card-1)" stroke-width="3.2"/>' +
-      '<circle cx="' + C + '" cy="' + C + '" r="' + R + '" fill="none" ' +
-        'stroke="currentColor" stroke-width="3.2" stroke-linecap="butt" ' +
-        'stroke-dasharray="' + (len * pct / 100).toFixed(2) + ' ' + len.toFixed(2) + '" ' +
-        'transform="rotate(-90 ' + C + ' ' + C + ')"/>' +
-    '</svg>';
-  })();
-  var pie = '<span class="sp2-pie-wrap' + (sp2PieOn === k ? ' on' : '') + '">' +
-      '<button class="sp2-pie-btn' + (sp2PieOn === k ? ' on' : '') + '" ' +
-        'title="How the tanks are taken up" aria-expanded="' + (sp2PieOn === k ? 'true' : 'false') +
-        '" onclick="sp2PieToggle(event,\'' + k + '\')">' + mark + '</button>' +
-      // the donut and the share it is a share OF, once the mark is pressed
-      '<span class="sp2-pie-pop' + (sp2PieOn === k ? ' pinned' : '') +
-        '" onclick="event.stopPropagation()">' +
-        '<span class="sp2-pie-art">' + sp2UtilPie(k, 92) + '</span>' +
-        '<span class="sp2-pie-list">' + sp2UtilChips(k) + '</span>' +
-      '</span>' +
-    '</span>';
+  // the readings lead the line; what is in hand and the marks close it
   return '<div class="sp2-rig-foot' + (loose ? ' acting' : '') + '">' +
-      '<span class="sp2-rig-read">' + planned + last + pie + '</span>' +
-      (act ? '<span class="sp2-rig-act">' + act + '</span>' : '') +
+      '<span class="sp2-rig-read">' + planned + last + '</span>' +
+      '<span class="sp2-rig-tail">' +
+        (act ? '<span class="sp2-rig-act">' + act + '</span>' : '') +
+        sp2RigTools(k) +
+      '</span>' +
     '</div>';
 }
 
@@ -7872,8 +7973,16 @@ var sp2RecFor = null, sp2RecSeen = [], sp2RecMatch = {};
 // is measured against the answer. Orders the tanks no longer cover say so, on
 // their own cards and at the foot of this sheet.
 var sp2CompFor = null;
-function sp2CompProds() {
-  return Object.keys(SP2_PROD_COLORS).filter(function (p) { return !SP2_BLENDS[p]; });
+// What a compartment may be given: the products this rig's own orders call
+// for, and whatever is already in it. A tank cannot be filled with something
+// nobody on this run asked for. (Pavan, 2026-12-03)
+function sp2CompProds(k, has) {
+  var out = [];
+  SP2_ORDERS.filter(function (o) { return o.driver === k; }).forEach(function (o) {
+    sp2Lines(o).forEach(function (l) { if (out.indexOf(l.p) < 0) out.push(l.p); });
+  });
+  if (has && out.indexOf(has) < 0) out.push(has);
+  return out;
 }
 function sp2CompEdit(e, k) {
   if (e) e.stopPropagation();
@@ -7898,7 +8007,7 @@ function sp2CompSet(k, u, i, what, v) {
     }
     cell.l.q = want;
     if (!want) { cell.l.by = []; }
-    else if (!cell.l.p) cell.l.p = sp2CompProds()[0];
+    else if (!cell.l.p) cell.l.p = sp2CompProds(k, '')[0] || '';
     else sp2ByTrim(cell.l);
   }
   sp2Render();
@@ -7912,7 +8021,7 @@ function sp2CompDraw() {
     var col = SP2_PROD_COLORS[c.l.p] || 'var(--fp-outline-2)';
     var pct = c.cap ? Math.round(c.l.q / c.cap * 100) : 0;
     var opts = '<option value=""' + (c.l.p ? '' : ' selected') + '>Empty</option>' +
-      sp2CompProds().map(function (p) {
+      sp2CompProds(k, c.l.p).map(function (p) {
         return '<option' + (p === c.l.p ? ' selected' : '') + '>' + p + '</option>';
       }).join('');
     return '<div class="sp2-ce-row">' +
@@ -7947,9 +8056,15 @@ function sp2CompDraw() {
         : 'Nothing is in the tanks yet, so there is nothing for the run to run out of.') +
       '</div>';
 
+  var prods = sp2CompProds(k, '');
   sp2SheetShow('Compartments \u00b7 ' + d.truck, 'rec',
+    '<div class="sp2-ce-art">' + sp2RigBareArt(k, 420) + '</div>' +
     '<div class="sp2-ce-note">Set what is on the truck. The run is measured ' +
-      'against it, in the order the day runs it.</div>' +
+      'against it, in the order the day runs it. ' +
+      (prods.length
+        ? 'A compartment takes only what this rig\u2019s orders call for.'
+        : 'This rig has no orders on it yet, so there is nothing for its tanks to take.') +
+      '</div>' +
     '<div class="sp2-ce-head"><span>Comp</span><span></span><span>Product</span>' +
       '<span>Gallons</span><span></span><span>Fill</span></div>' +
     '<div class="sp2-ce-list">' + rows + '</div>' + foot +
@@ -8575,15 +8690,8 @@ function sp2LaneHtml(k) {
             '<div class="sp2-two-row">' +
               '<div class="sp2-two-l">' + sp2CompTable(k) + '</div>' +
               '<div class="sp2-two-r"><div class="sp2-rig-box">' +
+                sp2RigRatio(k) +
                 '<div class="sp2-rig-mid">' + sp2RigBareArt(k, 300) + '</div>' +
-                // V2: what would fill the room left is not a section under the
-                // rig but a sheet you open from beside it, where the drawing
-                // fills as you add.
-                (sp2V2()
-                  ? '<button class="sp2-rec-btn" onclick="sp2RecOpen(event,\'' + k + '\')" ' +
-                      'title="What would fill the room left on ' + d.truck + '">' +
-                      'Recommendation</button>'
-                  : '') +
               '</div></div>' +
             '</div>' +
             sp2RigRoomFoot(k) +

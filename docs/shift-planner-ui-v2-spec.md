@@ -4403,3 +4403,112 @@ The orders nobody has taken carry no band: that run is not a rig.
 101 steps green at 1512x950, clip check clean on Planned. The banner step now
 also walks every run and checks its pill reads the band the model gives, is
 coloured for it, and that the unplanned run has none.
+
+## Round 126 - the drawing box keeps its own corners
+
+The drawing beside the compartments named the rig and said what kind it was,
+under each vehicle. The head row directly above it already says both, so the
+name is gone from the picture - and with it the band that was reserved to hold
+it. The Recommendations sheet's drawings are bare too, so they lose it as well;
+their cards name the rig themselves.
+
+The box's two controls moved into its corners, out of the drawing's way
+whatever shape the rig is:
+
+- the compartments pencil, which was floating at the right of the table's
+  head row, is now at the TOP RIGHT of the drawing box. The drawing IS the
+  compartments, so that is where they are set from.
+- the Recommendation link, which sat centred under the drawing, is now at the
+  BOTTOM RIGHT of the same box.
+
+Measured: 8px in from the top-right, 10px and 8px from the bottom-right,
+neither overlapping the drawing, on a plain rig and on a hitched one.
+
+### Cost
+
+101 steps green at 1512x950, clip check clean plain and hitched. Four steps
+were turned round rather than deleted: two that required each vehicle to be
+named inside the drawing now require that it is NOT, and that the head row
+names it instead; one that wanted the offer centred under the drawing now
+wants it in the box's corner and clear of the drawing; and one that measured
+the box as exactly the drawing's height now allows the room its corner needs.
+
+## Round 127 - four marks over the drawing, and a named ratio
+
+### The marks
+
+Everything you can do to the rig is in one row in the drawing box's top
+corner, in this order:
+
+`✦ Recommendation` │ `+ Hitch` `✎ Compartments` `🗑 Clear`
+
+The offer leads, a divider parts it from the three that change the rig itself.
+The plus becomes a minus on a hitched rig and unhitches it. The pencil opens
+the compartments sheet. The bin clears the truck when that is the only choice,
+and opens the three choices under itself when there is a trailer behind it -
+the menu the readings' line used to carry, now hanging under the mark that
+opens it. A truck with nothing in it has the bin disabled rather than hidden.
+
+The drawing keeps at least 20px clear of that row, truck or trailer: the floor
+is the drawing's own padding, so it holds whatever shape the rig is. Measured
+72px on a bobtail and 77px on a hitched transport.
+
+### The readings' line
+
+Hitching and clearing left it, so it is readings only: planned and free at the
+near edge, and at the far edge the donut, which now says what it is -
+**Order ratio**. It was a 16px mark on its own, which said nothing until you
+hovered it.
+
+### Cost
+
+101 steps green at 1512x950, clip check clean plain, with the ratio pinned,
+with a trailer, and with the clear menu open. Eight guards moved with the
+controls rather than being deleted: four now look in the tools row for the
+offer, the hitch, the pencil and the bin; one checks the row is four marks led
+by the offer with a divider after it, and that no vehicle comes within 20px of
+it; one checks the far end of the readings' line is the named ratio and that
+hitching and clearing have left it; one re-reads the clear menu as something a
+hitched rig gets, hanging under its mark; and one centres the drawing in the
+room below the marks rather than in the whole box.
+
+## Round 128 - the two groups change places
+
+Round 127 put the rig's marks over the drawing and the ratio on the readings'
+line. They swap:
+
+- **The four marks are at the far end of the readings' line**, after planned
+  and free: `✦ Recommendation` │ `+ Add a trailer` `✎ Compartments`
+  `⬇ Empty it`. Each one is boxed now - a bare glyph on a white card read as
+  decoration rather than as something to press. The clear menu a hitched rig
+  gets hangs upward off its mark, since the marks are on the card's last line.
+- **The ratio took the drawing's top corner**, label and all. Its breakdown
+  opens downward from there.
+- The drawing keeps 20px clear of the ratio - the floor is measured from the
+  MARK, not from the top of the box, which is what the first attempt got wrong
+  (a tall rig came within 5px). Measured 75px on a bobtail, 80px and 210px on
+  a hitched transport.
+
+**A bin was the wrong glyph for emptying a tank** - it says "throw this record
+away". It is a tank with an arrow leaving it now, and the words are "Empty
+LT-46". Hitching reads "Add a trailer to LT-46" and its opposite "Remove
+TR-660 from LT-46".
+
+### The compartments sheet
+
+It opens on the rig itself, drawn above the rows, so the tanks being set are
+the tanks you can see. And a compartment can only be given a product this
+rig's orders actually call for: the picker holds those, plus whatever is in
+the compartment already, plus Empty. On BT-4 that is UNL87 and UNL89 and
+nothing else. A rig with no orders on it says so rather than offering the
+catalogue.
+
+### Cost
+
+101 steps green at 1512x950, clip check clean plain, with the ratio pinned,
+with the sheet open, with a trailer, and with the clear menu open. The suite
+caught a real break on the way: the clear mark took over the menu without
+taking the id the opener looks for, so every press threw. Its waits for the
+smooth rides were also rewritten - the ride starts late, plateaus in the
+middle and is finished off by a second scroll, so "it stopped moving" was not
+"it arrived".

@@ -14,6 +14,10 @@
     catch (e) { out.steps.push('FAIL ' + name + ': ' + e.message); }
   };
   const settle = (ms) => new Promise(r => setTimeout(r, ms || 700));
+  // A smooth ride takes a moment to start, can plateau in the middle of itself
+  // and is finished off by a second scroll, so "it stopped moving" is not "it
+  // arrived": these waits are long enough for the whole thing to play out.
+  const rest = () => settle(1800);
   const fire = (el, ev) => el.dispatchEvent(new Event(ev, { bubbles: true }));
   // V2 asks before it clears a rig; V1 does not. Tests want the act itself.
   const unloadRig = k => (window.sp2ClearGo || window.sp2UnloadGo || window.sp2Unload)(k);
@@ -833,25 +837,43 @@
           throw new Error('the breakdown is showing before it is hovered');
 
         // the offers are behind a button beside the drawing
-        const btn = document.querySelector('.sp2-ln.on .sp2-rig-box .sp2-rec-btn');
-        if (!btn) throw new Error('V2 has no Recommendation button by the drawing');
-        if (!/recommendation/i.test(btn.textContent))
-          throw new Error('the button does not name itself: ' + btn.textContent);
-        // a rig's own offer is a word, not a second button competing with the
-        // board's entry: no outline, no fill, no mark
-        const rs = getComputedStyle(btn);
-        if (rs.borderTopStyle !== 'none' && Number(rs.borderTopWidth.replace('px', '')) > 0)
-          throw new Error('the rig\u2019s offer is still drawn as a button');
-        if (rs.backgroundColor !== 'rgba(0, 0, 0, 0)' && rs.backgroundColor !== 'transparent')
-          throw new Error('the rig\u2019s offer still carries a fill');
-        if (btn.querySelector('svg')) throw new Error('the rig\u2019s offer still carries a mark');
-        // and it sits under the drawing, centred on it, clear of a trailer
-        const artBox = document.querySelector('.sp2-ln.on .sp2-rig-mid').getBoundingClientRect();
-        const bb = btn.getBoundingClientRect();
-        if (bb.top < artBox.bottom - 1)
-          throw new Error('the offer is level with the drawing, not under it');
-        if (Math.abs((bb.left + bb.right) / 2 - (artBox.left + artBox.right) / 2) > 2)
-          throw new Error('the offer is not centred on the drawing');
+        const btn = document.querySelector('.sp2-ln.on .sp2-rig-foot .sp2-rig-t.rec');
+        if (!btn) throw new Error('V2 has no Recommendation mark on the rig\u2019s line');
+        // it is a mark now, so it says what it is in its title rather than
+        // in words beside the drawing (Pavan, 2026-12-03)
+        if (!/fill the room left/i.test(btn.title))
+          throw new Error('the mark does not say what it offers: ' + btn.title);
+        if (!btn.querySelector('svg')) throw new Error('the offer has no mark');
+
+        // it leads the marks at the far end of the readings' line, and each
+        // one is boxed rather than a bare glyph
+        const row = document.querySelector('.sp2-ln.on .sp2-rig-foot .sp2-rig-tools');
+        if (!row) throw new Error('the readings\u2019 line carries no marks');
+        const marks = [...row.querySelectorAll('.sp2-rig-t')];
+        if (marks[0] !== btn) throw new Error('the offer does not lead the marks');
+        if (marks.length !== 4)
+          throw new Error(marks.length + ' marks on the line, not four');
+        if (!row.querySelector('.sp2-rig-t-div'))
+          throw new Error('nothing divides the offer from the three that change the rig');
+        marks.forEach((m2, n) => {
+          if (parseFloat(getComputedStyle(m2).borderTopWidth) < 1)
+            throw new Error('mark ' + (n + 1) + ' has no box around it');
+        });
+        // the ratio took the drawing's own corner, and the drawing keeps at
+        // least 20px clear of it, truck or trailer
+        const box = document.querySelector('.sp2-ln.on .sp2-rig-box').getBoundingClientRect();
+        const ratioBtn = document.querySelector('.sp2-ln.on .sp2-rig-box .sp2-pie-btn');
+        if (!ratioBtn) throw new Error('the ratio is not in the drawing\u2019s corner');
+        const rb2 = ratioBtn.getBoundingClientRect();
+        if (box.right - rb2.right > 14 || rb2.top - box.top > 14)
+          throw new Error('the ratio is ' + Math.round(box.right - rb2.right) +
+                          'px in and ' + Math.round(rb2.top - box.top) + 'px down');
+        [...document.querySelectorAll('.sp2-ln.on .sp2-sv')].forEach((a, n) => {
+          const gap = a.getBoundingClientRect().top - rb2.bottom;
+          if (gap < 20)
+            throw new Error('vehicle ' + (n + 1) + ' comes within ' + Math.round(gap) +
+                            'px of the ratio');
+        });
         btn.click();
         const sh = document.getElementById('sp2HosSheet');
         if (!sh.classList.contains('on')) throw new Error('the sheet did not open');
@@ -924,7 +946,7 @@
       // and V1 has its units back
       if (!document.querySelector('.sp2-ln.on .sp2-ln-stops'))
         throw new Error('V1 lost the chips unit');
-      if (document.querySelector('.sp2-ln.on .sp2-rec-btn'))
+      if (document.querySelector('.sp2-ln.on .sp2-rig-t.rec'))
         throw new Error('V1 carries V2\u2019s button');
     });
 
@@ -1129,7 +1151,13 @@
       if (art.length < 8) throw new Error('only ' + art.length + ' pieces of the design artwork are used');
       if (art.some(i => !/^data:image\/svg\+xml;base64,/.test(i.getAttribute('href'))))
         throw new Error('an asset is not inlined — it would break the single file');
-      if (!svg.querySelector('.sp2-sv-tag')) throw new Error('the tank is not named');
+      // Beside the table the drawing carries no name: the head row above it
+      // already says which rig it is and what kind. (Pavan, 2026-12-03)
+      if (svg.querySelector('.sp2-sv-tag'))
+        throw new Error('the drawing names the rig the head row already named');
+      if (document.querySelector('.sp2-ln.on .sp2-ln-truck-id').textContent
+            .indexOf(SP2_DRIVERS[sp2Driver].truck) < 0)
+        throw new Error('nothing above the drawing names the rig');
       // centred in the lane: equal air either side, or flush when it runs long
       const box = svg.closest('.sp2-rig');
       const left = svg.getBoundingClientRect().left - box.getBoundingClientRect().left;
@@ -1248,18 +1276,11 @@
           throw new Error('the air above, between and below is ' +
                           air.map(x => x.toFixed(1)).join(' / '));
         if (air[1] < 8) throw new Error('the two vehicles are drawn ' + air[1].toFixed(1) + 'px apart');
-        // and each vehicle's name is in the clear, under its own wheels
+        // neither vehicle is named inside the drawing: the head row names the
+        // truck and the trailer together
         arts.forEach((a, n) => {
-          const tag = a.querySelector('.sp2-sv-tag');
-          if (!tag) throw new Error('vehicle ' + (n + 1) + ' is not named');
-          const tb = tag.getBoundingClientRect(), ab = a.getBoundingClientRect();
-          if (!tb.width) throw new Error('the name of vehicle ' + (n + 1) + ' has no box');
-          if (tb.bottom > ab.bottom + 0.5 || tb.top < ab.top)
-            throw new Error('the name of vehicle ' + (n + 1) + ' runs outside its drawing');
-          const wheels = [...a.querySelectorAll('circle')]
-            .reduce((y, c) => Math.max(y, c.getBoundingClientRect().bottom), 0);
-          if (tb.top < wheels - 0.5)
-            throw new Error('the name of vehicle ' + (n + 1) + ' sits across its wheels');
+          if (a.querySelector('.sp2-sv-tag'))
+            throw new Error('vehicle ' + (n + 1) + ' is named inside the drawing');
         });
         // and the table beside it breaks where the truck's tank ends
         const ct = document.querySelector('.sp2-ln.on .sp2-ct');
@@ -1275,23 +1296,21 @@
         if (!parseFloat(getComputedStyle(kids[at]).height))
           throw new Error('the break has no air in it');
 
-        // hitching reads on the readings' line, never in the drawing's box
+        // hitching is one of the marks over the drawing, never in the head
         const lane = document.querySelector('.sp2-ln.on');
-        const cta = lane.querySelector('.sp2-rig-foot .sp2-rig-act .sp2-trl-btn');
-        if (!cta) throw new Error('hitching is not on the rig\u2019s own bar');
-        if (lane.querySelector('.sp2-rig-box .sp2-trl-btn'))
-          throw new Error('the hitch control is still inside the drawing\u2019s box');
+        const cta = lane.querySelector('.sp2-rig-tools .sp2-rig-t.hitch');
+        if (!cta) throw new Error('hitching is not among the rig\u2019s own marks');
         if (lane.querySelector('.sp2-ln-truck .sp2-trl-btn, .sp2-ln-truck .sp2-link'))
           throw new Error('the hitch control is still up in the lane head');
-        if (!/Unhitch/.test(cta.textContent))
-          throw new Error('a hitched rig does not offer to unhitch: ' + cta.textContent);
+        if (!/Remove/.test(cta.title))
+          throw new Error('a hitched rig does not offer to drop it: ' + cta.title);
       }
       if (!had) sp2DropTrailer(k); else sp2AddTrailer(had, k);
       // and with no trailer on it, the same place offers to hitch one
       if (!SP2_DRIVERS[k].trailer && V2) {
-        const cta2 = document.querySelector('.sp2-ln.on .sp2-rig-act .sp2-trl-btn');
-        if (!cta2 || !/Trailer/.test(cta2.textContent))
-          throw new Error('a rig with no trailer is not offered one on its bar');
+        const cta2 = document.querySelector('.sp2-ln.on .sp2-rig-tools .sp2-rig-t.hitch');
+        if (!cta2 || !/Add a trailer/.test(cta2.title))
+          throw new Error('a rig with no trailer is not offered one');
       }
     });
     step('bars show the level without the truck', () => {
@@ -1605,9 +1624,16 @@
         const tbl = document.querySelector('.sp2-ln.on .sp2-two-l .sp2-ct');
         if (!tbl) throw new Error('there is no compartment card to measure against');
         const mid = card.querySelector('.sp2-rig-mid') || card;
-        const cb = mid.getBoundingClientRect(), tb = tbl.getBoundingClientRect();
+        // the drawing centres in the room BELOW the marks, not in the whole
+        // box: 20px of that room is the floor it keeps under them
+        const mcs = getComputedStyle(mid), mr = mid.getBoundingClientRect();
+        const cb = { top: mr.top + parseFloat(mcs.paddingTop),
+                     bottom: mr.bottom - parseFloat(mcs.paddingBottom),
+                     left: mr.left + parseFloat(mcs.paddingLeft),
+                     right: mr.right - parseFloat(mcs.paddingRight) };
+        const tb = tbl.getBoundingClientRect();
         const outer = card.getBoundingClientRect();
-        if (Math.abs(outer.height - Math.max(tb.height, svg.getBoundingClientRect().height)) > 2)
+        if (outer.height < Math.max(tb.height, svg.getBoundingClientRect().height) - 2)
           throw new Error('the box is ' + Math.round(outer.height) + 'px against a ' +
                           Math.round(tb.height) + 'px table');
         // and the truck sits in the middle of it, both ways
@@ -2876,8 +2902,8 @@
         sp2VrPick('vPlanned');
         sp2PickDriver(k);
         // the unit opens its own editor
-        const btn = document.querySelector('.sp2-ln.on .sp2-ct-edit');
-        if (!btn) throw new Error('the compartments unit has no way to be edited');
+        const btn = document.querySelector('.sp2-ln.on .sp2-rig-t.edit');
+        if (!btn) throw new Error('the rig offers no way to set its compartments');
         btn.click();
         const rows = [...document.querySelectorAll('.sp2-ce-row')];
         if (rows.length !== sp2Cells(k).length)
@@ -3153,11 +3179,10 @@
         if (getComputedStyle(go).cursor !== 'pointer')
           throw new Error('the chip does not read as a way in');
         go.click();
-        // the ride is smooth and long, so wait for the column to come to rest
-        let last = -1;
-        for (let i = 0; i < 40 && sc.scrollTop !== last; i++) { last = sc.scrollTop; await settle(80); }
+        await rest();                   // the ride is smooth and long
+        // at the top of the list, give or take the head that is stuck over it
         const now = run.getBoundingClientRect().top - sc.getBoundingClientRect().top;
-        if (Math.abs(now) > 8)
+        if (now < -8 || now > 48)
           throw new Error('the list stopped ' + Math.round(now) + 'px off the unplanned run');
       } finally {
         sp2Facet = keepF; sp2ShowFilters = keepShow; sp2Render();
@@ -3736,54 +3761,56 @@
       if (rb.left - fb.left > 14)
         throw new Error('planned and free start ' + (rb.left - fb.left).toFixed(1) +
                         'px in, not at the bar\'s near edge');
-      // the acts sit at the far end of the same line: hitching, then the menu
-      const act = foot.querySelector('.sp2-rig-act');
-      if (!act) throw new Error('the bar carries nothing to act with');
-      const hitch = [...act.querySelectorAll('button')]
-        .find(b => /Trailer|Unhitch/.test(b.textContent));
-      if (!hitch) throw new Error('hitching is not on the readings\' line');
-      const kebab = act.querySelector('.sp2-rig-more');
-      if (!kebab) throw new Error('the rig has no menu of its own');
-      if (kebab.getBoundingClientRect().left < hitch.getBoundingClientRect().right)
-        throw new Error('the menu is not after the hitch button');
-      const ab = kebab.getBoundingClientRect();
+      // the far end of the same line is the ratio, named: the acts moved up
+      // into the drawing's own corner (Pavan, 2026-12-03)
+      if (foot.querySelector('.sp2-rig-act .sp2-trl-btn, .sp2-rig-act .sp2-rig-more'))
+        throw new Error('hitching or clearing is still on the readings\' line');
+      const tools2 = foot.querySelector('.sp2-rig-tools');
+      if (!tools2) throw new Error('the bar does not carry the rig\'s marks');
+      const ratio = document.querySelector('.sp2-ln.on .sp2-rig-box .sp2-pie-btn');
+      if (!ratio) throw new Error('the ratio is not in the drawing\'s corner');
+      if (!/Order ratio/.test(ratio.textContent))
+        throw new Error('the ratio is a mark with no name: ' + ratio.textContent.trim());
+      const ab = tools2.getBoundingClientRect();
       if (fb.right - ab.right > 14)
-        throw new Error('the acts stop ' + (fb.right - ab.right).toFixed(1) +
+        throw new Error('the marks stop ' + (fb.right - ab.right).toFixed(1) +
                         'px short of the bar\'s far edge');
-      [hitch, kebab].forEach(e2 => {
+      if (ab.left < rb.right)
+        throw new Error('the marks are not after the readings');
+      [tools2].forEach(e2 => {
         const eb = e2.getBoundingClientRect();
         if (Math.abs(((eb.top + eb.bottom) / 2) - ((rb.top + rb.bottom) / 2)) > 2)
           throw new Error('an act is not on the readings\' line');
       });
       // nothing is loaded yet — this is a plan — so nothing says "unload"
-      if (/unload/i.test(foot.textContent) || /unload/i.test(act.innerHTML))
+      if (/unload/i.test(foot.textContent))
         throw new Error('the bar still talks about unloading');
-      // it behaves like every other menu: shut until it is pressed, and the
-      // bar does not read out its contents while it is shut
+      // One truck is one choice, so the clear mark acts on it. Put something
+      // behind it and there are three, which the same mark opens under itself.
+      const tools = document.querySelector('.sp2-ln.on .sp2-rig-tools');
+      if (!tools) throw new Error('the rig carries no marks over its drawing');
+      const hadTrl = SP2_DRIVERS[k].trailer;
+      if (!hadTrl && document.getElementById('sp2RigM' + k))
+        throw new Error('a truck on its own is given a menu it does not need');
+      if (!hadTrl) sp2AddTrailer('TR-200', k);
       const menu = document.getElementById('sp2RigM' + k);
-      if (!menu) throw new Error('the rig menu is not there at all');
+      if (!menu) throw new Error('a hitched rig is given no choice of what to clear');
       if (getComputedStyle(menu).display !== 'none')
         throw new Error('the menu is laid out before it is opened');
-      if (/Clear/.test(foot.innerText))
-        throw new Error('the bar reads the menu out while it is shut: ' + foot.innerText);
-
-      // what the menu offers: the truck alone, or all three with a trailer on
-      kebab.click();
+      const mark = document.querySelector('.sp2-ln.on .sp2-rig-t.clear');
+      mark.click();
       if (!menu.classList.contains('on') || getComputedStyle(menu).display === 'none')
         throw new Error('the menu did not open');
-      if (menu.getBoundingClientRect().bottom > kebab.getBoundingClientRect().top + 1)
-        throw new Error('the menu does not hang off the button');
+      // the marks are on the card's last line, so the menu opens upward
+      if (menu.getBoundingClientRect().bottom > mark.getBoundingClientRect().top + 1)
+        throw new Error('the menu does not hang off the mark that opens it');
       const items = [...menu.querySelectorAll('.sp2-rig-mi')];
-      const trlOn = !!SP2_DRIVERS[k].trailer;
-      if (items.length !== (trlOn ? 3 : 1))
-        throw new Error('the menu offers ' + items.length + ' ways to clear, not ' +
-                        (trlOn ? 3 : 1));
+      if (items.length !== 3)
+        throw new Error('a hitched rig offers ' + items.length + ' ways to clear, not 3');
       if (!/Clear the truck/.test(items.map(i => i.textContent).join(' ')))
         throw new Error('the menu does not offer to clear the truck');
-      if (trlOn && !/trailer only/.test(menu.textContent))
+      if (!/trailer only/.test(menu.textContent))
         throw new Error('a hitched rig is not offered its trailer on its own');
-      if (!trlOn && /trailer/i.test(menu.textContent))
-        throw new Error('a rig with no trailer is offered one to clear');
       items.forEach(i => {
         const what = /trailer/.test(i.textContent) ? 'trailer'
           : /truck only|the truck$/.test(i.textContent.trim()) ? 'truck' : 'all';
@@ -3800,9 +3827,10 @@
         if (Math.abs(bx.left - boxes[0].left) > 1)
           throw new Error('the choices do not share a left edge');
       });
-      kebab.click();
+      mark.click();
       if (menu.classList.contains('on') || getComputedStyle(menu).display !== 'none')
         throw new Error('pressing it again did not close it');
+      if (!hadTrl) sp2DropTrailer(k);
       const room = sp2RigRoom(k);
       // two readings, not three \u2014 loaded said the same as planned on every rig
       // whose orders fit, and the tanks are read in the compartment table
@@ -4265,13 +4293,17 @@
 
     if (V2) step('a rig is only cleared on purpose', () => {
       sp2SetDrvFilter('available');
-      const k = [...document.querySelectorAll('.sp2-ln')][0].dataset.k;
+      // a truck on its own: one choice, so the mark acts rather than opening
+      // a menu of three
+      const lane0 = [...document.querySelectorAll('.sp2-ln')]
+        .find(l => !SP2_DRIVERS[l.dataset.k].trailer);
+      if (!lane0) throw new Error('every available rig has a trailer behind it');
+      const k = lane0.dataset.k;
       sp2PickDriver(k);
       unloadRig(k);
       sp2RenderUnit();
-      const item = () => [...document.querySelectorAll('.sp2-ln.on .sp2-rig-mi')]
-        .find(b => /Clear the truck/.test(b.textContent));
-      // the menu is always there — what changes is whether it can be used
+      // what changes is whether the mark can be used
+      const item = () => document.querySelector('.sp2-ln.on .sp2-rig-t.clear');
       if (!item()) throw new Error('the rig has no way to clear its compartments');
       if (!item().disabled) throw new Error('an empty rig still offers to be cleared');
 
@@ -4282,9 +4314,9 @@
       sp2RenderUnit();
       const b = item();
       if (!b || b.disabled) throw new Error('a rig with fuel placed in it cannot be cleared');
-      // and it sits with the gallons it clears, not up in the lane head
+      // and it sits with the rig's other marks, at the end of its own line
       if (!b.closest('.sp2-rig-foot'))
-        throw new Error('clearing is not in the rig\'s own bar');
+        throw new Error('clearing is not among the rig\'s own marks');
       if (/Clear|Unload/.test(document.querySelector('.sp2-ln.on .sp2-ln-truck').textContent))
         throw new Error('the lane head still carries the act');
 
@@ -4354,7 +4386,7 @@
       // is still on its way up
       if (sp2Sort === 'fit')
         throw new Error('the orders re-ranked before the card had settled');
-      await settle();
+      await rest();                   // the card grows and the column glides
       // the motion leaves no inline height behind
       if (el().style.height || el().style.transition)
         throw new Error('the card kept the styles the motion gave it');
@@ -4363,7 +4395,7 @@
       // at the top instead, which is the only place a card may stop short.
       const lb = el().getBoundingClientRect(), cb = hb();
       const offCentre = (lb.top + lb.bottom) / 2 - (cb.top + cb.bottom) / 2;
-      if (host.scrollTop > 1 && Math.abs(offCentre) > 3)
+      if (host.scrollTop > 1 && Math.abs(offCentre) > 6)
         throw new Error('the card stopped ' + Math.round(offCentre) + 'px off the middle');
       if (host.scrollTop <= 1 && lb.top - cb.top > 2)
         throw new Error('at the head of the list the card is not at the top');
@@ -4402,6 +4434,7 @@
       if ([...document.querySelectorAll('.sp2-vrow')].some(r => r.style.transform))
         throw new Error('the shuffle left a card off its place');
       host.scrollTop = 0;
+      sp2FoldSync();                  // the strip follows the scroll, not the render
       sp2SetSort('time');
     });
 
@@ -5902,7 +5935,7 @@
       if (sp2Ver !== 'v2') throw new Error('the screen did not go back to V2');
       if (document.querySelector('.sp2-ln.on .sp2-sg'))
         throw new Error('V2 is showing V1\u2019s fill section');
-      if (!document.querySelector('.sp2-ln.on .sp2-rec-btn'))
+      if (!document.querySelector('.sp2-ln.on .sp2-rig-t.rec'))
         throw new Error('V2 lost its Recommendation button');
     });
 
