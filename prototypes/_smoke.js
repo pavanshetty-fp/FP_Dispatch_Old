@@ -4035,6 +4035,53 @@
       if (want[0].gal + want[1].gal !== req)
         throw new Error('the two splits do not add up to the order request');
 
+      /* ONLY ONE OF THEM MOVES (Pavan, 2026-12-03). Split 1 leaves the order
+         for the truck; split 2 stays put. The one that moves is marked \u2014 in
+         the blue this screen already uses for a split \u2014 and says it again on
+         its own line: the drop, the arrow, the truck. */
+      if (!rows[0].classList.contains('move') || rows[1].classList.contains('move'))
+        throw new Error('the gallons that move are not the ones marked');
+      const bgOf = e2 => getComputedStyle(e2).backgroundColor;
+      if (bgOf(rows[0]) === bgOf(rows[1]))
+        throw new Error('both splits are on the same ground');
+      const dd0 = rows[0].querySelector('dd'), dd1 = rows[1].querySelector('dd');
+      if (getComputedStyle(dd0).color === getComputedStyle(dd1).color)
+        throw new Error('the gallons that move read the same as the ones that stay');
+      // the marked row still has to be read, and the tokens are oklab, so the
+      // browser resolves them rather than this step trying to
+      const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const toRgb = c => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#fff'; cx.fillRect(0, 0, 1, 1);
+        cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      const lum2 = c => { const [r2, g2, b2] = toRgb(c); return 0.2126 * lin(r2) + 0.7152 * lin(g2) + 0.0722 * lin(b2); };
+      const contrast = (a, b) => (Math.max(lum2(a), lum2(b)) + 0.05) / (Math.min(lum2(a), lum2(b)) + 0.05);
+      if (contrast(getComputedStyle(dd0).color, bgOf(rows[0])) < 4.5)
+        throw new Error('the moving gallons do not read against their own ground');
+
+      const line = rows[0].querySelector('p');
+      const strip = line.querySelector('.sp2-cfm-mv');
+      if (!strip) throw new Error('nothing draws the move');
+      if (rows[1].querySelector('.sp2-cfm-mv'))
+        throw new Error('the gallons that stay are drawn as moving too');
+      if (line.firstElementChild !== strip)
+        throw new Error('the marks do not open the line under Split 1');
+      const marks = [...strip.querySelectorAll('svg')];
+      if (marks.length !== 3)
+        throw new Error('the move is drawn in ' + marks.length + ' marks, not three');
+      const sz = marks.map(m => Math.round(m.getBoundingClientRect().width));
+      if (sz.some(w => w > 20)) throw new Error('the marks are an illustration, not icons: ' + sz);
+      // fuel, then the arrow, then the truck it goes onto \u2014 in that order
+      const xs = marks.map(m => m.getBoundingClientRect().left);
+      if (!(xs[0] < xs[1] && xs[1] < xs[2])) throw new Error('the move is drawn out of order');
+      if (marks.some(m => m.getAttribute('stroke') !== 'currentColor'))
+        throw new Error('a mark carries its own colour instead of the row\u2019s');
+      // they ride the line that was already there, so nothing below moves down
+      const h = e2 => Math.round(e2.getBoundingClientRect().height);
+      if (h(rows[0]) !== h(rows[1]))
+        throw new Error('the marks cost the row ' + (h(rows[0]) - h(rows[1])) + 'px of height');
+      if (Math.abs(strip.getBoundingClientRect().left - line.getBoundingClientRect().left) > 1.5)
+        throw new Error('the marks are indented from the line they open');
+
       document.getElementById('sp2CfmOk').click();
       // the number the customer was given stays on the part that ships
       const kid = SP2_ORDERS.filter(x => x.split && x.split.of === id)[0];

@@ -4908,3 +4908,20 @@ gallons are set on one width so they line up.
 in as text, never as markup. The guard in the smoke suite reads the title, the
 sentence, both row names, both numbers, both lines, the dashed rule and the
 absence of the order number in either row.
+
+### Round 134a — which half moves
+
+Split 1 is fuel leaving the order for a truck; split 2 just stays where it is.
+Only one of them moves, so only one of them is marked.
+
+- The Split 1 row sits on a 9% wash of `--status-info`, and its gallons are
+  set in that blue. It is the colour this screen already uses for a split —
+  the fit bar and the fit chip wear it too, so the box and the lane say the
+  same thing the same way.
+- Under it, on the line that already said where the fuel goes, three marks on
+  the design system's 24 grid: the drop, an arrow, the truck. Icon-sized
+  (15 / 12 / 17px), stroked in `currentColor`, so they take the row's blue.
+  They ride the existing line rather than adding one, so the row is the same
+  height as Split 2 and nothing below it moves down.
+- Split 2 stays plain. The contrast of the blue number on its own wash is
+  7.1:1, the marks 5.9:1.
