@@ -3978,12 +3978,62 @@
       btn.click();
       const dlg = document.getElementById('sp2CfmScrim');
       if (!dlg.classList.contains('on')) throw new Error('splitting does not ask first');
-      const said = document.getElementById('sp2CfmP').textContent;
+      const said = dlg.innerText;
       [req, plan.fits, plan.left].forEach(n => {
         if (said.indexOf(n.toLocaleString()) < 0)
           throw new Error('the dialog does not state ' + n.toLocaleString() + ' gal: ' + said);
       });
       if (sp2Gal(o) !== req) throw new Error('it split before the answer');
+
+      /* THE ORDER IS IN THE TITLE (Pavan, 2026-12-03), so it is not repeated
+         in every line. One sentence says what was asked for; two rows say
+         where each half of it goes. */
+      if (document.getElementById('sp2CfmT').textContent.indexOf(SP2_DRIVERS[k].truck) < 0)
+        throw new Error('the question does not name the truck it is splitting onto');
+      const lead = document.getElementById('sp2CfmP');
+      if (getComputedStyle(lead).display === 'none')
+        throw new Error('the question does not open with what was ordered');
+      if (lead.textContent.indexOf(req.toLocaleString()) < 0)
+        throw new Error('the opening sentence does not state the order request: ' + lead.textContent);
+
+      const box = document.getElementById('sp2CfmParts');
+      if (!box.classList.contains('on')) throw new Error('the split question is still a paragraph');
+      const rows = [...box.querySelectorAll('.sp2-cfm-pt')];
+      if (rows.length !== 2)
+        throw new Error('the split is in ' + rows.length + ' parts, not two');
+      const want = [
+        { k:'Split 1', gal:plan.fits, s:'Will be moved to ' + SP2_DRIVERS[k].truck },
+        { k:'Split 2', gal:plan.left, s:'Will stay as an unplanned order' },
+      ];
+      rows.forEach((r, i) => {
+        const dt = r.querySelector('dt'), dd = r.querySelector('dd'), sub = r.querySelector('p');
+        if (!dt || !dd || !sub) throw new Error('part ' + (i + 1) + ' is not a name, a number and a line');
+        if (dt.textContent.trim() !== want[i].k)
+          throw new Error('part ' + (i + 1) + ' is called \u201c' + dt.textContent.trim() +
+                          '\u201d, not \u201c' + want[i].k + '\u201d');
+        if (dd.textContent.trim() !== want[i].gal.toLocaleString() + ' gal')
+          throw new Error('part ' + (i + 1) + ' reads ' + dd.textContent.trim() +
+                          ', not ' + want[i].gal.toLocaleString() + ' gal');
+        if (sub.textContent.trim() !== want[i].s)
+          throw new Error('part ' + (i + 1) + ' says \u201c' + sub.textContent.trim() +
+                          '\u201d, not \u201c' + want[i].s + '\u201d');
+        // the number the customer was given is said once, at the top
+        if (r.textContent.indexOf(id) >= 0)
+          throw new Error('part ' + (i + 1) + ' repeats the order number');
+        // every number is read against the one beside it, so they line up
+        if (getComputedStyle(dd).fontVariantNumeric.indexOf('tabular-nums') < 0)
+          throw new Error('part ' + (i + 1) + ' does not set its figures on one width');
+        if (dd.scrollWidth > dd.clientWidth + 1)
+          throw new Error('part ' + (i + 1) + ' clips its gallons');
+        // each part is cut off from the next, so neither is read into the other
+        if (i && getComputedStyle(r).borderTopStyle !== 'dashed')
+          throw new Error('part ' + (i + 1) + ' runs into the part above it');
+        if (!i && getComputedStyle(r).borderTopWidth !== '0px')
+          throw new Error('the first part is ruled off from the sentence');
+      });
+      // the two halves add up to what was ordered
+      if (want[0].gal + want[1].gal !== req)
+        throw new Error('the two splits do not add up to the order request');
 
       document.getElementById('sp2CfmOk').click();
       // the number the customer was given stays on the part that ships

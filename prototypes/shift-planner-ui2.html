@@ -452,6 +452,22 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-dlg-ta{height:auto;min-height:68px;padding:8px 10px;line-height:1.45;resize:vertical;}
 .sp2-dlg-f{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;}
 
+/* A SPLIT IS THREE FACTS, NOT A PARAGRAPH (Pavan, 2026-12-03). What the
+   customer ordered, what this truck takes, what is left for the next one.
+   Run together in one sentence they have to be read twice and counted on
+   the fingers; as three rows each is read once. Same shape as a summary
+   card's groups in the design system — dt/dd rows, dashed rules between. */
+.sp2-cfm-parts{display:none;margin-top:12px;border:1px solid var(--fp-outline-1);
+  border-radius:var(--r-lg);overflow:hidden;}
+.sp2-cfm-parts.on{display:block;}
+.sp2-cfm-pt{padding:10px 12px;}
+.sp2-cfm-pt+.sp2-cfm-pt{border-top:1px dashed var(--fp-stroke-hairline);}
+.sp2-cfm-pt dl{display:flex;align-items:baseline;gap:12px;margin:0;}
+.sp2-cfm-pt dt{font-size:14px;line-height:20px;font-weight:500;color:var(--fp-ink-1);min-width:0;}
+.sp2-cfm-pt dd{margin:0 0 0 auto;font-size:14px;line-height:20px;font-weight:600;
+  color:var(--fp-ink-1);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.sp2-cfm-pt p{margin:3px 0 0;font-size:12px;line-height:16px;color:var(--fp-ink-3);}
+
 /* ── Timeline ─────────────────────────────────────────────── */
 .sp2-tl-wrap{flex:1;overflow:auto;min-height:0;position:relative;}
 .sp2-tl{position:relative;padding:0 16px 18px;min-width:min-content;}
@@ -2427,6 +2443,7 @@ select.sp2-dt-c{padding-right:26px;
   <div class="sp2-dlg" onclick="event.stopPropagation()">
     <div class="sp2-dlg-t" id="sp2CfmT"></div>
     <p class="sp2-dlg-p" id="sp2CfmP"></p>
+    <div class="sp2-cfm-parts" id="sp2CfmParts"></div>
     <div class="sp2-dlg-f">
       <button class="sp2-btn out" onclick="sp2CfmClose()">Cancel</button>
       <button class="sp2-btn pri" id="sp2CfmOk" onclick="sp2CfmGo()"></button>
@@ -3646,6 +3663,20 @@ function sp2SplitId(id) {
   }
   return base + '-x';
 }
+// WHAT A SPLIT DOES, IN THREE READINGS (Pavan, 2026-12-03). The order is in
+// the title, so it is not repeated in every line: the sentence says what was
+// asked for, and the two rows say where each half goes.
+function sp2SplitLead(plan) {
+  return 'Current order request is ' + plan.req.toLocaleString() + ' gal.';
+}
+function sp2SplitParts(k, plan) {
+  return [
+    { k:'Split 1', v:plan.fits.toLocaleString() + ' gal',
+      s:'Will be moved to ' + SP2_DRIVERS[k].truck },
+    { k:'Split 2', v:plan.left.toLocaleString() + ' gal',
+      s:'Will stay as an unplanned order' }
+  ];
+}
 function sp2SplitAsk(e, k, id) {
   e.stopPropagation();
   var o = SP2_ORDERS.filter(function (x) { return x.id === id; })[0];
@@ -3658,12 +3689,8 @@ function sp2SplitAsk(e, k, id) {
       'take an order off first.', 1);
   if (!plan.left)
     return sp2Toast(id + ' fits on ' + d.truck + ' whole — nothing to split.', 1);
-  var kid = sp2SplitId(o.id);
-  sp2Confirm('Split ' + id + '?',
-    plan.req.toLocaleString() + ' gal was ordered. ' + plan.fits.toLocaleString() +
-    ' gal fits on ' + d.truck + ' now and stays as ' + id + '. The other ' +
-    plan.left.toLocaleString() + ' gal becomes ' + kid +
-    ', unplanned, for another truck — same ship-to, same window.',
+  sp2Confirm('Split ' + id + ' onto ' + d.truck + '?',
+    { lead: sp2SplitLead(plan), parts: sp2SplitParts(k, plan) },
     'Split order', function () { sp2SplitGo(k, id); });
 }
 // An order the rig has no room for. The planner does not take it and then go
@@ -3682,11 +3709,11 @@ function sp2OfferSplit(k, o, room, pre, alsoN) {
   if (!plan.fits)
     return sp2Toast(head + '\nEvery compartment with room is holding another product, so none ' +
       'of it can go on — take an order off first.' + also, 1);
-  var kid = sp2SplitId(o.id);
   sp2Confirm('Split ' + o.id + ' onto ' + d.truck + '?',
-    head + ' Splitting puts ' + plan.fits.toLocaleString() + ' gal on, which takes ' + d.truck +
-    ' to ' + Math.round((cap - room + plan.fits) / cap * 100) + '% of its tanks. The other ' +
-    plan.left.toLocaleString() + ' gal becomes ' + kid + ', unplanned, for another truck.' + also,
+    { lead: pre + sp2SplitLead(plan) + ' ' + d.truck + ' has ' +
+        Math.max(0, room).toLocaleString() + ' gal of its ' + cap.toLocaleString() +
+        ' left.' + also,
+      parts: sp2SplitParts(k, plan) },
     'Split order',
     function () {
       o.driver = k;
@@ -7556,9 +7583,38 @@ function sp2DropTrailer(k) {
 // Emptying a rig throws away a morning's loading, so it is asked for twice:
 // the button says what it will clear, the dialog says what survives it.
 var sp2CfmFn = null;
+// `line` is a sentence, or { lead, parts } when the question has more than one
+// fact in it: each part is a row of its own — a name, its number, and the line
+// that says what becomes of it. Nothing is interpolated as HTML; every value
+// goes in as text.
 function sp2Confirm(title, line, label, fn) {
   document.getElementById('sp2CfmT').textContent = title;
-  document.getElementById('sp2CfmP').textContent = line;
+  var parts = line && line.parts ? line.parts : null;
+  var lead = parts ? (line.lead || '') : line;
+  var p = document.getElementById('sp2CfmP');
+  p.textContent = lead || '';
+  p.style.display = lead ? '' : 'none';
+  var box = document.getElementById('sp2CfmParts');
+  box.textContent = '';
+  (parts || []).forEach(function (x) {
+    var row = document.createElement('div');
+    row.className = 'sp2-cfm-pt';
+    var dl = document.createElement('dl');
+    var dt = document.createElement('dt');
+    dt.textContent = x.k;
+    var dd = document.createElement('dd');
+    dd.textContent = x.v;
+    dl.appendChild(dt);
+    dl.appendChild(dd);
+    row.appendChild(dl);
+    if (x.s) {
+      var sub = document.createElement('p');
+      sub.textContent = x.s;
+      row.appendChild(sub);
+    }
+    box.appendChild(row);
+  });
+  box.classList.toggle('on', Boolean(parts));
   document.getElementById('sp2CfmOk').textContent = label;
   sp2CfmFn = fn;
   document.getElementById('sp2CfmScrim').classList.add('on');

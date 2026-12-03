@@ -4882,3 +4882,29 @@ The three acting sheets do the same thing — take what you picked back to the
 day — and two of them said "Done" while one said "Apply", which read as a third
 act. All three say **Apply**. The footer guard reads the label, so a fourth
 sheet cannot quietly invent a fourth word.
+
+## Round 134 — the split question, in three readings
+
+The confirmation behind a split carried all of it in one paragraph: what was
+ordered, what fits on this truck, what is left over, and the order number
+three times. It had to be read twice and counted on the fingers.
+
+It is now a sentence and two rows.
+
+- **The title** names the order and the truck: *Split D-5157083 onto BT-4?*
+- **The sentence** is the request as it stands: *Current order request is
+  10,000 gal.* Where the question came from a drop the rig had no room for,
+  the same sentence goes on to say what room is left, and how many other
+  orders had none.
+- **Split 1** — the gallons this truck takes — *Will be moved to BT-4*
+- **Split 2** — the gallons left — *Will stay as an unplanned order*
+
+The order number is said once, in the title, and in neither row. The two rows
+sit in a bordered block with a dashed rule between them — the summary card's
+groups in the design system — so neither is read into the other, and their
+gallons are set on one width so they line up.
+
+`sp2Confirm` now takes either a sentence or `{ lead, parts }`; every value goes
+in as text, never as markup. The guard in the smoke suite reads the title, the
+sentence, both row names, both numbers, both lines, the dashed rule and the
+absence of the order number in either row.
