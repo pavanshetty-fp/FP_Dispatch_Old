@@ -4037,8 +4037,7 @@
 
       /* ONLY ONE OF THEM MOVES (Pavan, 2026-12-03). Split 1 leaves the order
          for the truck; split 2 stays put. The one that moves is marked \u2014 in
-         the blue this screen already uses for a split \u2014 and says it again on
-         its own line: the drop, the arrow, the truck. */
+         the blue this screen already uses for a split. */
       if (!rows[0].classList.contains('move') || rows[1].classList.contains('move'))
         throw new Error('the gallons that move are not the ones marked');
       const bgOf = e2 => getComputedStyle(e2).backgroundColor;
@@ -4058,29 +4057,13 @@
       if (contrast(getComputedStyle(dd0).color, bgOf(rows[0])) < 4.5)
         throw new Error('the moving gallons do not read against their own ground');
 
-      const line = rows[0].querySelector('p');
-      const strip = line.querySelector('.sp2-cfm-mv');
-      if (!strip) throw new Error('nothing draws the move');
-      if (rows[1].querySelector('.sp2-cfm-mv'))
-        throw new Error('the gallons that stay are drawn as moving too');
-      if (line.firstElementChild !== strip)
-        throw new Error('the marks do not open the line under Split 1');
-      const marks = [...strip.querySelectorAll('svg')];
-      if (marks.length !== 3)
-        throw new Error('the move is drawn in ' + marks.length + ' marks, not three');
-      const sz = marks.map(m => Math.round(m.getBoundingClientRect().width));
-      if (sz.some(w => w > 20)) throw new Error('the marks are an illustration, not icons: ' + sz);
-      // fuel, then the arrow, then the truck it goes onto \u2014 in that order
-      const xs = marks.map(m => m.getBoundingClientRect().left);
-      if (!(xs[0] < xs[1] && xs[1] < xs[2])) throw new Error('the move is drawn out of order');
-      if (marks.some(m => m.getAttribute('stroke') !== 'currentColor'))
-        throw new Error('a mark carries its own colour instead of the row\u2019s');
-      // they ride the line that was already there, so nothing below moves down
-      const h = e2 => Math.round(e2.getBoundingClientRect().height);
-      if (h(rows[0]) !== h(rows[1]))
-        throw new Error('the marks cost the row ' + (h(rows[0]) - h(rows[1])) + 'px of height');
-      if (Math.abs(strip.getBoundingClientRect().left - line.getBoundingClientRect().left) > 1.5)
-        throw new Error('the marks are indented from the line they open');
+      // the mark is the colour and nothing else: no drawing rides the line
+      if (rows.some(r2 => r2.querySelector('svg')))
+        throw new Error('a split row is drawn as well as coloured');
+      // the wash is the row, edge to edge, not a highlight behind the words
+      const rr = rows[0].getBoundingClientRect(), br = box.getBoundingClientRect();
+      if (rr.width < br.width - 2.5)
+        throw new Error('the marked row does not fill the block it sits in');
 
       document.getElementById('sp2CfmOk').click();
       // the number the customer was given stays on the part that ships

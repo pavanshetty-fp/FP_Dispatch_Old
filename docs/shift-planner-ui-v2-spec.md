@@ -4918,10 +4918,8 @@ Only one of them moves, so only one of them is marked.
   set in that blue. It is the colour this screen already uses for a split —
   the fit bar and the fit chip wear it too, so the box and the lane say the
   same thing the same way.
-- Under it, on the line that already said where the fuel goes, three marks on
-  the design system's 24 grid: the drop, an arrow, the truck. Icon-sized
-  (15 / 12 / 17px), stroked in `currentColor`, so they take the row's blue.
-  They ride the existing line rather than adding one, so the row is the same
-  height as Split 2 and nothing below it moves down.
-- Split 2 stays plain. The contrast of the blue number on its own wash is
-  7.1:1, the marks 5.9:1.
+- Split 2 stays plain. The blue number reads 7.1:1 on its own wash.
+- The colour is the whole mark. Three icons were tried under Split 1 — a drop,
+  an arrow, the truck — and taken out again (Pavan, 2026-12-03): the wash
+  already says which half moves, and the drawing only added a second thing to
+  read. The guard holds that: no row in this box carries an svg.
