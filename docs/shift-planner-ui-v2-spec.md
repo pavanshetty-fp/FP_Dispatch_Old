@@ -4923,3 +4923,21 @@ Only one of them moves, so only one of them is marked.
   an arrow, the truck — and taken out again (Pavan, 2026-12-03): the wash
   already says which half moves, and the drawing only added a second thing to
   read. The guard holds that: no row in this box carries an svg.
+
+### Round 135 — one planner in the folder
+
+Pavan kept opening the planner and getting a much older design. Nothing live
+was old: `shift-planner-ui2.html` was the only planner being worked on, and
+the other two had been archived since round 19. The trap was the title —
+both archived files call themselves “Shift Planner” while the current one is
+“Shift Planner V2”, so a bookmark, a browser history entry or a Finder recent
+reopened one of them and looked right until the design gave it away.
+
+Archiving a file inside the folder it is archived from does not stop it being
+opened. So the two were taken out of the working tree on 2026-12-04:
+`prototypes/archive/` is gone, and `prototypes/` holds one planner. Git keeps
+every version of both at `24670ee`, and the §“Archived” block in the README
+carries the one-line command that reads one back out without reviving it.
+
+The smoke suite is unchanged — its `!V2` branches still cover those files, so
+a copy restored from git can still be opened and tested.

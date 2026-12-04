@@ -26,17 +26,25 @@ python3 .claude/merge.py
 
 ### Archived
 
-`prototypes/archive/` holds the planners that came before and are no longer
-worked on or built into the combined file:
+There is one planner in this folder and it is the one being worked on. The two
+that came before were titled plainly “Shift Planner”, so a bookmark or a
+Finder recent would reopen one of them and it took a second look to notice the
+design was old. They were taken out of the folder on 2026-12-04; git still has
+every version of them.
 
-| File | What it was |
-|---|---|
-| `shift-planner-v1.html` | The first full planner — the design V2 replaced. Archived 2026-11-23. |
-| `shift-planner-v0.html` | The earliest one: selecting orders and grouping them into load orders by driver. That flow still has no home in the new design. |
+| File | What it was | Last had it |
+|---|---|---|
+| `shift-planner-v1.html` | The first full planner — the design V2 replaced | `24670ee` |
+| `shift-planner-v0.html` | The earliest one: selecting orders and grouping them into load orders by driver. That flow still has no home in the new design | `24670ee` |
 
-They open and run on their own. The smoke suite still carries their checks —
-every branch guarded by `!V2` — so an archived file can be opened and tested
-without reviving it.
+To read one without bringing it back:
+
+```bash
+git show 24670ee:prototypes/archive/shift-planner-v1.html > /tmp/old-planner.html
+```
+
+The smoke suite still carries their checks — every branch guarded by `!V2` —
+so a file restored that way can still be opened and tested.
 
 ## The shift planner
 
