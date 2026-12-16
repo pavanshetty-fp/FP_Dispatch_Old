@@ -469,10 +469,9 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-cfm-pt dd{margin:0 0 0 auto;font-size:14px;line-height:20px;font-weight:600;
   color:var(--fp-ink-1);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
 .sp2-cfm-pt p{margin:3px 0 0;font-size:12px;line-height:16px;color:var(--fp-ink-3);}
-/* ONE OF THE TWO MOVES (Pavan, 2026-12-03). Split 1 is the fuel that leaves
-   the order and goes onto this truck; split 2 just stays where it is. The
-   one that moves is the one to see first, so it takes the blue this screen
-   already uses for a split — the fit bar and the fit chip wear it too. */
+/* ONE OF THE TWO MOVES. The row that moves is the one to see first, so it
+   takes this screen's blue. (The two it once named were the halves of a split
+   order; load planning does not split orders. — Pavan, 2026-12-16) */
 .sp2-cfm-pt.move{background:color-mix(in oklab,var(--status-info) 9%,var(--fp-surface-1b));}
 .sp2-cfm-pt.move dd{color:var(--status-info);}
 
@@ -518,8 +517,6 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-pill-ok{background:color-mix(in oklab,var(--status-success) 10%,transparent);color:var(--status-success);}
 .sp2-pill-warn{background:color-mix(in oklab,var(--status-caution) 10%,transparent);color:var(--status-caution);}
 .sp2-pill-neutral{background:var(--chip);color:var(--fp-ink-3);}
-/* an order that came out of a split, or had one taken out of it */
-.sp2-pill-split{background:var(--chip);color:var(--fp-ink-2);}
 .sp2-type{font-size:10px;font-weight:600;color:var(--fp-ink-3);text-transform:uppercase;letter-spacing:0.12em;white-space:nowrap;}
 
 .sp2-empty{padding:44px 16px;text-align:center;font-size:14px;color:var(--fp-ink-3);}
@@ -1536,8 +1533,6 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-over-act:hover .sp2-over-x-l{max-width:120px;opacity:1;padding-left:6px;}
 .sp2-over-x:hover{background:color-mix(in oklab,var(--status-failed) 14%,transparent);
   color:var(--status-failed);}
-/* splitting is not a removal, so it does not wear the removal's colour */
-.sp2-over-s:hover{background:var(--fp-emphasis-hover);color:var(--fp-ink-1);}
 .sp2-fix{height:32px;padding:0 11px;border:1px solid var(--fp-stroke-field);border-radius:var(--r-md);background:var(--fp-surface-1b);color:var(--fp-ink-1);font-family:inherit;font-size:14px;font-weight:500;cursor:pointer;font-variant-numeric:tabular-nums;}
 .sp2-fix:hover{background:var(--fp-emphasis);border-color:var(--fp-ink-3);}
 .sp2-move{min-width:290px;}
@@ -1587,7 +1582,8 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-fitbar-i:hover ~ .sp2-fitbar-tip,.sp2-fitbar-tip:hover{display:block;}
 .sp2-fitbar.perfect{background:color-mix(in oklab,var(--status-success) 14%,var(--fp-surface-1b));
   color:var(--status-success);}
-.sp2-fitbar.split{background:color-mix(in oklab,var(--status-info) 13%,var(--fp-surface-1b));
+/* the window falls outside the shift: the order places, but not in these hours */
+.sp2-fitbar.outside{background:color-mix(in oklab,var(--status-info) 13%,var(--fp-surface-1b));
   color:var(--status-info);}
 /* Said once over the list, not on every card: the banner unit, 8px each side. */
 .sp2-bn{display:flex;align-items:center;gap:8px;margin:8px 8px 0;padding:9px 12px;
@@ -1645,22 +1641,12 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-card-top .sp2-fit.part{background:color-mix(in oklab,var(--status-caution) 16%,var(--fp-surface-1b));
   color:var(--status-caution);}
 .sp2-card-top .sp2-fit.part b{color:inherit;}
-.sp2-card-top .sp2-fit.split-needed{background:color-mix(in oklab,var(--status-info) 13%,var(--fp-surface-1b));
-  color:var(--status-info);}
 .sp2-card-top .sp2-fit.low{background:color-mix(in oklab,var(--status-failed) 12%,var(--fp-surface-1b));
   color:var(--status-failed);}
 .sp2-card-top .sp2-fit.low b{color:inherit;}
 .sp2-card-top .sp2-fit.none{background:color-mix(in oklab,var(--status-failed) 12%,var(--fp-surface-1b));
   color:var(--status-failed);}
 .sp2-card-top .sp2-fit.none b{color:inherit;}
-/* what a split would put on: a sentence under the window, not a second pill */
-.sp2-fitsplit{margin-top:7px;font-size:12px;line-height:1.4;
-  color:var(--status-info);
-  font-variant-numeric:tabular-nums;}
-.sp2-fitsplit b{font-weight:600;color:inherit;}
-/* the same fact in the same colour: when nothing places, the line reads in the
-   No room pill's red, not in the blue that means "a split would work" */
-.sp2-fitsplit.none{color:var(--status-failed);}
 .sp2-card-top .sp2-open{margin-left:0;}
 /* ranked by fit: no rail, no gaps — those are about time */
 .sp2-vt.ranked .sp2-vrow{gap:10px;}
@@ -2960,7 +2946,10 @@ function fitBar(o) {
   var why = 'Against ' + esc(d.name) + ' · ' + esc(d.truck) + ' — it would take the truck to ' +
     n(f.lb) + ' lb of ' + n(f.cap) + ', and ' + f.pos + ' of ' + f.slots + ' positions' +
     (f.inShift ? '.' : '. Its window falls outside the shift.');
-  return '<div class="sp2-fitbar ' + (f.inShift ? 'perfect' : 'split') + '" title="' + why + '">' +
+  // NOT 'split' — splitting an order is not a thing load planning does, on
+  // either planner (Pavan, 2026-12-16). This bar means the window falls
+  // outside the shift, and now it is named that.
+  return '<div class="sp2-fitbar ' + (f.inShift ? 'perfect' : 'outside') + '" title="' + why + '">' +
     '<span class="sp2-fitbar-t">' + f.pct + '% match' +
     (f.inShift ? '' : ' — outside the shift') + '</span></div>';
 }

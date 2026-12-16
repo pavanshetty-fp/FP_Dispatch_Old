@@ -190,6 +190,29 @@
     });
   }
 
+  // ════════════════════════════════════════════════════════════════
+  //  BOTH PLANNERS · FUEL AND LUBES
+  // ════════════════════════════════════════════════════════════════
+  // "Split order will not be applicable in the whole function of load
+  // planning fuel or lubes." (Pavan, 2026-12-16) So it is asked of both, on
+  // whichever one is loaded, before either suite's own steps.
+  if (out.page.startsWith('load-planning')) {
+    const noSplit = (what, found) => {
+      if (found) out.steps.push('FAIL load planning never splits an order: ' + what);
+    };
+    const btns = [].slice.call(document.querySelectorAll('button, a, [role="button"]'))
+      .filter(b => /\bsplit\b/i.test(b.textContent));
+    noSplit('a Split button is on the screen', btns.length);
+    noSplit('the screen offers to split an order',
+      /needs a split|Split it|Split order|Split 1|Split 2/i.test(document.body.innerText));
+    noSplit('an order is carrying a split of its own',
+      (window.SP2_ORDERS || []).some(o => o.split));
+    noSplit('a card is wearing the split pill', document.querySelectorAll('.sp2-pill-split').length);
+    noSplit('a fit bar is wearing the split state', document.querySelectorAll('.sp2-fitbar.split').length);
+    if (!out.steps.some(x => /never splits an order/.test(x)))
+      out.steps.push('ok   load planning never splits an order');
+  }
+
   if (out.page.startsWith('load-planning-fuel')) {
     // ────────────────────────────────────────────────────────────────
     //  THE FUEL PLANNER, AS IT STANDS ON 2026-12-16
@@ -789,7 +812,8 @@
   // icons that forgot their size — an illustration is sized on purpose, so it
   // declares itself with a class rather than being caught by this
   // the donut on the readings line is an illustration too, and says so
-  document.querySelectorAll('svg:not(.sp2-sv):not(.sp2-pie)').forEach(s => {
+  // .lb-sv is the lubes planner's own rig drawing, the same kind of thing
+  document.querySelectorAll('svg:not(.sp2-sv):not(.sp2-pie):not(.lb-sv)').forEach(s => {
     const r = s.getBoundingClientRect();
     if (r.width > 40 || r.height > 40) out.layout.push('oversized svg: ' + Math.round(r.width) + 'x' + Math.round(r.height));
   });

@@ -1844,8 +1844,6 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-over-act:hover .sp2-over-x-l{max-width:120px;opacity:1;padding-left:6px;}
 .sp2-over-x:hover{background:color-mix(in oklab,var(--status-failed) 14%,transparent);
   color:var(--status-failed);}
-/* splitting is not a removal, so it does not wear the removal's colour */
-.sp2-over-s:hover{background:var(--fp-emphasis-hover);color:var(--fp-ink-1);}
 .sp2-fix{height:32px;padding:0 11px;border:1px solid var(--fp-stroke-field);border-radius:var(--r-md);background:var(--fp-surface-1b);color:var(--fp-ink-1);font-family:inherit;font-size:14px;font-weight:500;cursor:pointer;font-variant-numeric:tabular-nums;}
 .sp2-fix:hover{background:var(--fp-emphasis);border-color:var(--fp-ink-3);}
 .sp2-move{min-width:290px;}
@@ -4371,15 +4369,22 @@ function sp2FillSay(plan) {
 // ════════════════════════════════
 //  ARCHIVED · SPLIT ORDERS (Pavan, 2026-12-16)
 // ════════════════════════════════
+// SETTLED 2026-12-16, Pavan: "Split order will not be applicable in the whole
+// function of load planning fuel or lubes." Not a state this screen can reach
+// and not one to build toward — on EITHER planner. An order is a whole thing:
+// it goes on this load, or the run goes back to the rack and it rides the
+// next one.
+//
 // Nothing reaches any of this. It was the second answer to "it does not fit":
 // cut the order, put what fits on this truck, leave the rest as a new order.
 // The multi-load run made it the lesser of the two — a truck that can come
-// back for the rest does not need the paperwork of a second order — so it is
-// archived. sp2FitSplitLine() is inert for the same reason: it returns '' on
-// every path, and its call site draws nothing.
-// To bring it back: sp2OfferSplit stops forwarding to sp2NewLoad, the lane's
-// loads block gets its Split order button back, and the fit bar stops reading
-// a part fit as a next-load order.
+// back for the rest does not need the paperwork of a second order.
+// sp2FitSplitLine() is inert for the same reason: it returns '' on every path,
+// and its call site draws nothing.
+//
+// It is kept here as the record of a design that was built and set aside, not
+// as a switch to flip. The working version is in git at 161e019^ if it is
+// ever wanted again.
 //
 // behind a split: fit what fits, and the rest is a second order.
 function sp2SplitPlan(k, o, limit) {
@@ -4465,8 +4470,9 @@ function sp2NewLoad(k, o, alsoN) {
   sp2Toast('Creating a new load · ' + o.id + ' rides load ' + sp2Loads(k).n + ' on ' +
     d.truck + (alsoN ? ' · ' + alsoN + ' more waiting' : ''));
 }
-// SPLITTING IS ARCHIVED (Pavan, 2026-12-16). An order is a whole thing again:
-// it goes on this load or it rides the next one, and nothing cuts it in two.
+// SPLITTING IS NOT A THING LOAD PLANNING DOES (Pavan, 2026-12-16) — fuel or
+// lubes. An order is a whole thing: it goes on this load or it rides the next
+// one, and nothing cuts it in two.
 // This is the one place the drop and the suggestion ask "it does not fit, now
 // what", and the answer is always the same \u2014 another load. Everything
 // below that still knows how to split is kept, unreachable, under ARCHIVED.
