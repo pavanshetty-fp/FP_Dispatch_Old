@@ -2355,6 +2355,10 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-two-l .sp2-ct{margin-top:0;grid-template-columns:44px minmax(0,1fr) 54px 58px 60px;}
 .sp2-two-l .sp2-ct-head>span,.sp2-two-l .sp2-ct-n,.sp2-two-l .sp2-ct-p,
 .sp2-two-l .sp2-ct-f,.sp2-two-l .sp2-cell{padding-left:7px;padding-right:7px;}
+/* … but not a select: that right-hand padding is where its caret is drawn,
+   and 7px puts the caret on the end of the word. Same rule as M-068, found by
+   the suite's own select guard. (2026-12-16) */
+.sp2-two-l .sp2-cell-u{padding-right:20px;}
 .sp2-two-l .sp2-ct-head>span{height:32px;font-size:12px;}
 .sp2-two-l .sp2-ct .sp2-lt-c{height:42px;}
 .sp2-two-l .sp2-ct-n,.sp2-two-l .sp2-ct-p,.sp2-two-l .sp2-ct-f,
@@ -4364,6 +4368,19 @@ function sp2FillSay(plan) {
 // What of this order the rig could take as it stands: the same two passes the
 // packer runs — room for the same product in a part-filled compartment first,
 // then an empty one — against a copy, so nothing moves. This is the question
+// ════════════════════════════════
+//  ARCHIVED · SPLIT ORDERS (Pavan, 2026-12-16)
+// ════════════════════════════════
+// Nothing reaches any of this. It was the second answer to "it does not fit":
+// cut the order, put what fits on this truck, leave the rest as a new order.
+// The multi-load run made it the lesser of the two — a truck that can come
+// back for the rest does not need the paperwork of a second order — so it is
+// archived. sp2FitSplitLine() is inert for the same reason: it returns '' on
+// every path, and its call site draws nothing.
+// To bring it back: sp2OfferSplit stops forwarding to sp2NewLoad, the lane's
+// loads block gets its Split order button back, and the fit bar stops reading
+// a part fit as a next-load order.
+//
 // behind a split: fit what fits, and the rest is a second order.
 function sp2SplitPlan(k, o, limit) {
   var cells = sp2Cells(k).map(function (c) { return { cap:c.cap, p:c.l.p, q:c.l.q }; });
@@ -4448,29 +4465,13 @@ function sp2NewLoad(k, o, alsoN) {
   sp2Toast('Creating a new load · ' + o.id + ' rides load ' + sp2Loads(k).n + ' on ' +
     d.truck + (alsoN ? ' · ' + alsoN + ' more waiting' : ''));
 }
+// SPLITTING IS ARCHIVED (Pavan, 2026-12-16). An order is a whole thing again:
+// it goes on this load or it rides the next one, and nothing cuts it in two.
+// This is the one place the drop and the suggestion ask "it does not fit, now
+// what", and the answer is always the same \u2014 another load. Everything
+// below that still knows how to split is kept, unreachable, under ARCHIVED.
 function sp2OfferSplit(k, o, room, pre, alsoN) {
-  var d = SP2_DRIVERS[k], cap = sp2RigCap(k);
-  var also = alsoN ? ' ' + alsoN + ' more had no room either.' : '';
-  var head = pre + o.id + ' is ' + sp2Gal(o).toLocaleString() + ' gal and ' + d.truck +
-    ' has ' + Math.max(0, room).toLocaleString() + ' gal of its ' + cap.toLocaleString() +
-    ' left.';
-  // Full is not a refusal any more. The order goes on and the run takes
-  // another load for it. (Pavan, 2026-12-15)
-  if (room <= 0) return sp2NewLoad(k, o, alsoN);
-  var plan = sp2SplitPlan(k, o, room);
-  if (!plan.fits)
-    return sp2Toast(head + '\nEvery compartment with room is holding another product, so none ' +
-      'of it can go on — take an order off first.' + also, 1);
-  sp2Confirm('Split ' + o.id + ' onto ' + d.truck + '?',
-    { lead: pre + sp2SplitLead(plan) + ' ' + d.truck + ' has ' +
-        Math.max(0, room).toLocaleString() + ' gal of its ' + cap.toLocaleString() +
-        ' left.' + also,
-      parts: sp2SplitParts(k, plan) },
-    'Split order',
-    function () {
-      o.driver = k;
-      sp2SplitGo(k, o.id, room);
-    });
+  return sp2NewLoad(k, o, alsoN);
 }
 function sp2SplitGo(k, id, limit) {
   var o = SP2_ORDERS.filter(function (x) { return x.id === id; })[0];
@@ -4868,26 +4869,19 @@ function sp2FitBar(o) {
   if (!f.fits)
     return '<div class="sp2-fitbar none" title="' + why + '.">Next load on ' +
       d.truck + '</div>';
-  var m = f.match;
-  // green when it goes on as it is, blue when it would have to be split: the
-  // colour says what you can do, the number says how well it meets the room.
-  // A split raises a question the banner cannot answer in a line, so the line
-  // carries an i and the answer waits under it.
-  // The bar carries the browser's own tooltip only where it has no i: with
-  // both, hovering brought up two.
-  return '<div class="sp2-fitbar ' + (f.splits ? 'split' : 'perfect') + '"' +
-    (f.splits ? '' : ' title="' + why + '. ' + f.total.toLocaleString() +
-      ' gal ordered against ' + f.room.toLocaleString() + ' gal free."') + '>' +
-    '<span class="sp2-fitbar-t">' + m + '% match' +
-      (f.splits ? ' \u2014 needs a split order' : '') + '</span>' +
-    (f.splits
-      ? '<span class="sp2-fitbar-i" aria-hidden="true">' +
-          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-          'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">' +
-          '<circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/>' +
-          '<line x1="12" y1="7.5" x2="12.01" y2="7.5"/></svg></span>' +
-        '<span class="sp2-tip sp2-fitbar-tip" role="tooltip">' + sp2SplitWords(o) + '</span>'
-      : '') +
+  // PART OF AN ORDER IS NOT A DELIVERY (Pavan, 2026-12-16). With splitting
+  // archived, an order that only partly fits is in the same place as one that
+  // does not fit at all: it rides the next load out of the rack, whole. So it
+  // reads that way, and the match number is kept for the orders that go on as
+  // they are.
+  if (f.splits)
+    return '<div class="sp2-fitbar none" title="' + why +
+      ', so it rides the next load out of the rack whole.">Next load on ' +
+      d.truck + '</div>';
+  return '<div class="sp2-fitbar perfect" title="' + why + '. ' +
+      f.total.toLocaleString() + ' gal ordered against ' +
+      f.room.toLocaleString() + ' gal free.">' +
+    '<span class="sp2-fitbar-t">' + f.match + '% match</span>' +
     '</div>';
 }
 // What splitting it would actually put on, in gallons and compartments. Not a
@@ -9510,10 +9504,10 @@ function sp2Drop(e, unit, idx, k) {
   // Only the first one may name a compartment; the rest pack where they fit,
   // because a named compartment can only take one order's worth.
   //
-  // A rig cannot be scheduled past its tanks. An order with more gallons than
-  // the room left is not taken: it is offered as a split instead, which is the
-  // one way more can go on — what fits goes on, the remainder becomes an order
-  // of its own, and the truck lands on full rather than over.
+  // A load cannot be scheduled past the tanks. An order with more gallons
+  // than the room left is not squeezed in and not refused: the run goes back
+  // to the rack for it, and it rides the next load out whole. Splitting it
+  // into two orders was the old answer and is archived. (2026-12-16)
   var cap = sp2RigCap(k);
   var room = cap - SP2_ORDERS.filter(function (o) { return o.driver === k; })
                              .reduce(function (a, o) { return a + sp2Gal(o); }, 0);
@@ -11211,20 +11205,9 @@ function sp2LaneHtml(k) {
               '<span class="sp2-over-id">' + o.id + '</span>' +
               '<span class="sp2-over-q">' + sp2Gal(o).toLocaleString() + ' gal</span>' +
               '<span class="sp2-over-on">After the reload</span>' +
-              // Splitting is only on offer when this rig could actually take
-              // part of it: with every compartment holding another product
-              // there is nothing to split off.
-              (sp2SplitPlan(k, o).fits
-                ? '<button class="sp2-over-act sp2-over-s" ' +
-                    'onclick="sp2SplitAsk(event,\'' + k + '\',\'' + o.id + '\')">' +
-                    // one line forking into two \u2014 the shuffle glyph that was here
-                    // reads as "swap these", which is not what this does
-                    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-                      'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-                      '<path d="M2 12h7"/><path d="M9 12l5-5h5"/><path d="M9 12l5 5h5"/>' +
-                      '<path d="m17 4 3 3-3 3"/><path d="m17 14 3 3-3 3"/></svg>' +
-                    '<span class="sp2-over-x-l">Split order</span></button>'
-                : '') +
+              // the Split order button stood here until 2026-12-16; an order
+              // that will not fit this load rides the next one whole
+              '' +
               '<button class="sp2-over-act sp2-over-x" onclick="sp2UnplanOrder(event,\'' + k + '\',\'' + o.id + '\')">' +
                 '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
                   'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
