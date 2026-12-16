@@ -286,10 +286,11 @@
       must(sp2RigRoom(sp2Driver).free > 0, sp2Driver + ' opened with no room to plan into');
     });
 
-    step('five saved views, each one a question about the day', () => {
+    step('four saved views, each one a question about the day', () => {
       const names = sp2Views.map(v => v.name);
-      must(names.length === 5, 'expected 5 views, got ' + names.length + ': ' + names);
-      ['Unassigned orders', 'Scheduled', 'Outside the window',
+      must(names.length === 4, 'expected 4 views, got ' + names.length + ': ' + names);
+      // "Outside the window" was taken off the row 2026-12-16
+      ['Unassigned orders', 'Scheduled',
        'Morning 6 AM – 2 PM', 'Blends to place'].forEach(n =>
         must(names.indexOf(n) >= 0, 'the view "' + n + '" is gone'));
     });

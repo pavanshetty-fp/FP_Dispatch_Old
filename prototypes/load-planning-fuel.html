@@ -6369,11 +6369,10 @@ var sp2Views   = [
     desc:'Every order that already has a driver, against the whole fleet — who ' +
          'is carrying what today.',
     state:{ q:'', facet:{ ostatus:['Scheduled'] } } },
-  // scheduled, but the run does not reach it inside its window
-  { id:'vOutside', name:'Outside the window',
-    desc:'Orders that are scheduled, but whose run does not reach them inside their ' +
-         'delivery window.',
-    state:{ q:'', facet:{ ostatus:['Outside'] } } },
+  // "Outside the window" stood here until 2026-12-16, when Pavan took it off
+  // the row. Outside is still a status an order can be in — the filter still
+  // offers it and the day's totals still count it — it just no longer has a
+  // saved view of its own.
   // THE MORNING SHIFT, TO THE HOUR (Pavan, 2026-12-16). It was "Morning runs"
   // against two window bands and the AM half of the fleet, which reached past
   // noon and said so nowhere. The shift window is an exact fact — 06:00 to
