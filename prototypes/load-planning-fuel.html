@@ -2399,7 +2399,7 @@ select.sp2-dt-c{padding-right:26px;
    in a 300px field is a field pretending to hold more than it does. What is
    left over goes to the fill bar, which can use it. (Pavan, 2026-12-16) */
 .sp2-ce-head,.sp2-ce-row{display:grid;
-  grid-template-columns:14px 44px 190px 86px 68px 86px minmax(56px,1fr);
+  grid-template-columns:14px 44px 190px 86px 68px 56px minmax(56px,1fr);
   align-items:center;gap:10px;}
 /* The same column heading the order sheet's table wears — one fact, one
    form: two editable tables in one screen drawn two ways read as two kinds
@@ -2431,10 +2431,15 @@ select.sp2-dt-c{padding-right:26px;
   font-family:inherit;font-size:13px;padding:0 8px;text-align:right;
   font-variant-numeric:tabular-nums;}
 .sp2-ce-cap{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
-/* the row's own action, at the size a row carries one */
-.sp2-ce-top .sp2-btn.sm{height:28px;padding:0 10px;font-size:12px;width:100%;}
-.sp2-ce-top .sp2-btn[disabled]{opacity:.45;cursor:default;}
-.sp2-ce-top .sp2-btn[disabled]:hover{background:var(--fp-surface-1b);}
+/* TOP OFF IS A BOOLEAN IN A TABLE, SO ITS TOGGLE IS A CHECKBOX. Pavan asked
+   for a toggle in place of the one-way button; the DS's toggle for a table
+   row is atom.checkbox, which names this very column — "Use for every boolean
+   in a table or form (Top off, row select ...)", "Don't use a switch or
+   toggle for a table boolean", "❌ A switch in a table cell". It is the
+   same control 3PL's products table wears for Top off. (2026-12-16) */
+.sp2-ce-top{display:flex;align-items:center;}
+.sp2-ce-top .sp2-cbx[disabled]{opacity:.45;cursor:default;}
+.sp2-ce-top .sp2-cbx[disabled]:hover{border-color:var(--fp-stroke-field);}
 .sp2-ce-bar{height:6px;border-radius:9999px;background:var(--fp-emphasis);overflow:hidden;}
 .sp2-ce-bar i{display:block;height:100%;}
 .sp2-ce-foot{margin-top:14px;padding:12px;border:1px solid var(--fp-outline-1);
@@ -10530,6 +10535,10 @@ function sp2CompDraw() {
     // the compartment's colour belongs in front of the compartment, not
     // behind it (Pavan, 2026-12-16)
     var room = c.l.p && c.l.q > 0 ? c.cap - c.l.q : 0;
+    // on = this tank is carrying gallons nobody ordered; can = the switch has
+    // somewhere to go, either way.
+    var on = sp2TopIn(c.l) > 0;
+    var can = Boolean(c.l.p) && c.l.q > 0 && (on || c.l.q < c.cap);
     return '<div class="sp2-ce-row">' +
         '<span class="sp2-ce-dot"><i style="background:' + col + ';"></i></span>' +
         '<span class="sp2-ce-n">' + sp2CompName(c.u, c.i) + '</span>' +
@@ -10542,19 +10551,25 @@ function sp2CompDraw() {
         '<span class="sp2-ce-cap">of ' + c.cap.toLocaleString() + '</span>' +
         // TOP OFF IS PER COMPARTMENT (Pavan, 2026-12-16): the air is in a
         // named tank, so the way to fill it sits in that tank's row, beside
-        // the gallons it changes. Dead when there is nothing to fill \u2014
-        // an empty compartment has no product to top up, and a full one is
-        // already there.
+        // the gallons it changes. It is a switch, not a one-way press: on
+        // fills the tank, off takes those same gallons back out. Dead only
+        // where neither is a move \u2014 an empty compartment has no product to
+        // top up, and one the orders themselves fill has no air to give back.
         '<span class="sp2-ce-top">' +
-          (room > 0
-            ? '<button class="sp2-btn sm" onclick="sp2CompTop(\'' + k + '\',\'' +
-                c.u + '\',' + c.i + ')" title="Fill the last ' +
-                room.toLocaleString() + ' gal of ' + sp2CompName(c.u, c.i) + ' with ' + c.l.p +
-                ' \u2014 more than the orders ask for">Top off</button>'
-            : '<button class="sp2-btn sm" disabled title="' +
-                (!c.l.p || !c.l.q ? 'Nothing in this compartment to top off'
-                                  : sp2CompName(c.u, c.i) + ' is already full') +
-                '">Top off</button>') +
+          '<button class="sp2-cbx' + (on ? ' picked' : '') + '"' +
+            (can ? ' onclick="sp2CompTop(\'' + k + '\',\'' + c.u + '\',' + c.i + ')"'
+                 : ' disabled') +
+            ' role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '"' +
+            ' aria-label="Top off ' + sp2CompName(c.u, c.i) + '"' +
+            ' title="' + (can
+              ? (on
+                  ? 'Take the ' + sp2TopIn(c.l).toLocaleString() + ' gal of top-off back out of ' +
+                    sp2CompName(c.u, c.i)
+                  : 'Fill the last ' + room.toLocaleString() + ' gal of ' + sp2CompName(c.u, c.i) +
+                    ' with ' + c.l.p + ' \u2014 more than the orders ask for')
+              : (!c.l.p || !c.l.q ? 'Nothing in this compartment to top off'
+                                  : sp2CompName(c.u, c.i) + ' is already full')) +
+            '"></button>' +
         '</span>' +
         '<span class="sp2-ce-bar"><i style="width:' + pct + '%;background:' +
           (c.l.q ? col : 'transparent') + ';"></i></span>' +
@@ -10596,12 +10611,25 @@ function sp2CompDraw() {
       '<button class="sp2-btn pri" onclick="sp2CompDone()">Apply</button>' +
     '</span>');
 }
-// One compartment, to its brim. The same undo as any other load, and the
-// sheet redraws with the screen or its rows keep the old gallons.
+// One compartment, to its brim \u2014 and back off it. A switch, not a one-way
+// press (Pavan, 2026-12-16): turned off, exactly the gallons top-off put in
+// come out again, and what the orders asked for is never touched either way.
+// The same undo as any other load, and the sheet redraws with the screen or
+// its rows keep the old gallons.
 function sp2CompTop(k, u, i) {
   var cell = sp2Cell(k, u, i);
-  if (!cell || !cell.l.p || !cell.l.q || cell.l.q >= cell.cap) return;
+  if (!cell || !cell.l.p || !cell.l.q) return;
   if (!sp2Undo || sp2Undo.k !== k) sp2Undo = sp2LoadSnap(k);
+  var had = sp2TopIn(cell.l);
+  if (had > 0) {
+    sp2ByTake(cell.l, SP2_TOPOFF, had);
+    cell.l.q = Math.max(0, cell.l.q - had);
+    sp2Render();
+    sp2CompDraw();
+    sp2Toast(had.toLocaleString() + ' gal of top-off taken back out of ' + sp2CompName(u, i));
+    return;
+  }
+  if (cell.l.q >= cell.cap) return;
   var take = cell.cap - cell.l.q;
   cell.l.q = cell.cap;
   sp2ByAdd(cell.l, SP2_TOPOFF, take);

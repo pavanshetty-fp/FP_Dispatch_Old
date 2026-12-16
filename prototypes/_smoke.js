@@ -666,28 +666,57 @@
         'the top off column is not beside the gallons');
     });
 
-    step('top off is dead where there is nothing to fill', () => {
+    step('top off is a switch, dead only where neither way is a move', () => {
+      // A SWITCH, NOT A PRESS (Pavan, 2026-12-16). So "full" is no longer
+      // reason enough to be dead: a tank that is full BECAUSE of top-off has
+      // to stay live, or there is no way back off it.
       const sheet = document.getElementById('sp2HosSheet');
       sheet.querySelectorAll('.sp2-ce-row').forEach(r => {
         const b = r.querySelector('.sp2-ce-top button');
+        must(b.classList.contains('sp2-cbx'),
+          'the top off column is not wearing the table checkbox');
+        const on = b.getAttribute('aria-checked') === 'true';
         const qty = Number((r.querySelector('.sp2-ce-q').value || '0').replace(/,/g, ''));
         const cap = Number((r.querySelector('.sp2-ce-cap').textContent.match(/[\d,]+/) || ['0'])[0].replace(/,/g, ''));
-        const room = qty > 0 && qty < cap;
-        must(b.disabled === !room,
-          sp2CompName && 'a compartment at ' + qty + ' of ' + cap + ' offers the wrong top off');
+        const live = qty > 0 && (on || qty < cap);
+        must(b.disabled === !live,
+          'a compartment at ' + qty + ' of ' + cap + ' offers the wrong top off');
       });
     });
 
+    // The sheet is redrawn from a string on every change, so a button held
+    // across a click is a detached node: ask for it again by its place.
+    const sw = i => document.querySelectorAll('#sp2HosSheet .sp2-ce-top button')[i];
+    const gals = () => [].slice.call(document.querySelectorAll('#sp2HosSheet .sp2-ce-q'))
+      .map(i => Number((i.value || '0').replace(/,/g, '')));
+
     await astep('topping off fills that one compartment and no other', async () => {
-      const sheet = document.getElementById('sp2HosSheet');
-      const live = [].slice.call(sheet.querySelectorAll('.sp2-ce-top button')).filter(b => !b.disabled)[0];
-      if (!live) return;
-      const rows = () => [].slice.call(document.querySelectorAll('#sp2HosSheet .sp2-ce-q')).map(i => i.value);
-      const before = rows();
-      live.click(); await settle(800);
-      const after = rows();
+      const at = [].slice.call(document.querySelectorAll('#sp2HosSheet .sp2-ce-top button'))
+        .map(b => b.disabled || b.getAttribute('aria-checked') === 'true').indexOf(false);
+      if (at < 0) return;
+      const before = gals();
+      sw(at).click(); await settle(800);
+      const after = gals();
       const moved = before.filter((v, i) => v !== after[i]).length;
       must(moved === 1, moved + ' compartments changed when one was topped off');
+      must(after[at] > before[at], 'topping off did not add gallons to that compartment');
+      must(sw(at).getAttribute('aria-checked') === 'true', 'the switch did not read as on');
+      must(!sw(at).disabled, 'a topped-off compartment has no way back off top off');
+    });
+
+    await astep('turning top off back off puts those gallons back', async () => {
+      // The whole point of a switch: the way back. What the orders asked for
+      // comes through untouched \u2014 only the top-off share moves.
+      const at = [].slice.call(document.querySelectorAll('#sp2HosSheet .sp2-ce-top button'))
+        .map(b => b.getAttribute('aria-checked')).indexOf('true');
+      if (at < 0) return;
+      const before = gals();
+      sw(at).click(); await settle(800);
+      const after = gals();
+      const moved = before.filter((v, i) => v !== after[i]).length;
+      must(moved === 1, moved + ' compartments changed when one came off top off');
+      must(after[at] < before[at], 'the top-off gallons did not come back out');
+      must(sw(at).getAttribute('aria-checked') === 'false', 'the switch still reads as on');
     });
 
     step('M-068 · every select keeps room for its own arrow', () => {
