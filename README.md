@@ -16,7 +16,8 @@ It is generated from the three sources, which still open on their own:
 |--------|-----|------|
 | `prototypes/create-order.html` | Create order | 3 steps: customer, order planning, best buy |
 | `prototypes/load-order-unassigned.html` | Edit order | Delivery order, load order and sourcing on one screen |
-| `prototypes/shift-planner-ui2.html` | Shift planner | Orders on a timeline, beside the driver and their truck |
+| `prototypes/load-planning-fuel.html` | Load planning · fuel | Orders on a timeline, beside the driver and their truck |
+| `prototypes/load-planning-lubes.html` | Load planning · lubes | The same planner for lubes: tote bays up front, pallet zones behind |
 
 Rebuild the combined file after editing any source:
 
@@ -146,7 +147,7 @@ how many still need sourcing before they can be created.
 
 ## Compartment planning
 
-Both `create-order.html` and `shift-planner-ui2.html` share the same rules:
+Both `create-order.html` and `load-planning-fuel.html` share the same rules:
 
 - A compartment holds **one product**. Products only share a compartment when the
   product is itself a blend (`BLEND_PRODUCTS` — empty until blends are defined).

@@ -1,0 +1,2154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1440">
+<title>Terminal loading — FleetPanda Prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap" rel="stylesheet">
+<style>
+/* ══ FP DS — light ══════════════════════════════════════════
+   Tokens resolved from FP-DS-2026/src/index.css; type, pills, banners, the
+   table and the rail follow the DS units rather than anything invented here:
+     unit.data-table      — 40px header, 56px rows, EVERYTHING left-aligned
+     unit.alert-banner    — B1 soft callout: tag pill · title · detail · action
+     unit.status-and-awaiting — one pill recipe: 28px, 12px, regular, no border
+     unit.summary-rail    — RailCards on the right; ONE tinted SummaryCard
+     unit.record-sheet    — section = heading band over the card's body
+   Type scale (foundations §2): 12px pills/sub-lines, 14px the UI default,
+   16px card titles. Numbers that compare are tabular.
+   Cursor (IX-95): the hand is for navigation; controls keep the arrow. */
+:root{
+  --fp-surface-base:#e8e8e4;
+  --fp-shell-ground:#f2f2f2;
+  --fp-surface-1b:#ffffff;
+  --fp-surface-1a:#f4f5f8;
+  --fp-card-1:#dee1e7;
+  --fp-card-2:#e8eaed;
+  --fp-lane:#e8eaed;
+  --fp-table-header:#f1f2f2;
+  --fp-row-hover:#e8eaed;
+  --fp-row-selected:#fee8d9;
+  --chip:#efefeb;
+  --muted:#e9eaeb;
+
+  --fp-ink-1:#030405;
+  --fp-ink-3:#4f5968;
+  --fp-ink-inverse:#f0f2f5;
+
+  --fp-outline-1:#cfd3d9;
+  --fp-outline-2:#adaeb4;
+  --fp-stroke-hairline:#c8c9cd;
+  --fp-stroke-field:#91949b;
+  --border:#c8c9cd;
+
+  --brand:#fa6400;
+  --primary:#090c0f;
+  --primary-foreground:#f0f2f5;
+  --fp-selected:#fee8d9;
+  --fp-selected-strong:#a33f00;
+  --fp-selected-border:#fdb98c;
+  --fp-emphasis:#dee0e5;
+  --fp-emphasis-hover:#e4e6ea;
+  --ring:#fa6400;
+
+  --status-caution:#b45309;
+  --status-info:#1d4ed8;
+  --status-success:#15803d;
+  --status-failed:#dc2626;
+  --status-neutral:#4f5968;
+
+  /* the banner/pill accents — the DS's own inline accent set */
+  --fp-banner-accent-info:#1d4ed8;
+  --fp-banner-accent-caution:#b45309;
+  --fp-banner-accent-warning:#b91c1c;
+  --fp-banner-accent-success:#15803d;
+
+  --pastel-violet:#c6b8f0;
+  --pastel-rose:#f2b5b5;
+  --accent-violet:#8b5cf6;
+  --accent-violet-soft:color-mix(in oklab,#8b5cf6 12%,transparent);
+  --accent-violet-ink:color-mix(in oklab,#8b5cf6 70%,var(--fp-ink-1));
+
+  --r-sm:6px; --r-md:8px; --r-lg:10px; --r-xl:14px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+*{scrollbar-width:none;}
+*::-webkit-scrollbar{width:0;height:0;display:none;}
+body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);color:var(--fp-ink-1);
+  height:100vh;overflow:hidden;font-size:14px;line-height:20px;}
+button,input{font-family:inherit;}
+/* THE CURSOR RULE (IX-95): a control keeps the arrow; only things that
+   navigate — a record card — take the hand. */
+button{cursor:default;}
+
+/* ── The one pill recipe (unit.status-and-awaiting) ────────── */
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border:none;
+  border-radius:9999px;font-size:12px;line-height:16px;font-weight:400;white-space:nowrap;max-width:100%;}
+.pill.neutral{background:var(--muted);color:var(--fp-ink-3);}
+.pill.info{background:color-mix(in oklab,var(--fp-banner-accent-info) 10%,transparent);color:var(--fp-banner-accent-info);}
+.pill.caution{background:color-mix(in oklab,var(--fp-banner-accent-caution) 10%,transparent);color:var(--fp-banner-accent-caution);}
+.pill.success{background:color-mix(in oklab,var(--status-success) 10%,transparent);color:var(--status-success);}
+.pill.critical{background:color-mix(in oklab,var(--status-failed) 10%,transparent);color:var(--status-failed);}
+.pill.sm{height:24px;padding:0 9px;font-size:11px;}
+.num{font-variant-numeric:tabular-nums;}
+
+/* ── Shell ────────────────────────────────────────────────── */
+.tl{height:100vh;display:flex;flex-direction:column;background:var(--fp-shell-ground);}
+.tl-hdr{height:56px;background:var(--fp-surface-1b);border-bottom:1px solid var(--fp-stroke-hairline);
+  display:flex;align-items:center;justify-content:space-between;padding:0 16px;flex-shrink:0;gap:12px;}
+.tl-title{display:flex;align-items:center;gap:10px;}
+.tl-title h1{font-size:16px;line-height:24px;font-weight:600;}
+.tl-back{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--fp-stroke-field);
+  border-radius:var(--r-md);background:var(--fp-surface-1b);color:var(--fp-ink-1);font-size:14px;font-weight:500;
+  text-decoration:none;cursor:pointer;}
+.tl-back:hover{background:var(--fp-emphasis);}
+.tl-hdr-r{display:flex;align-items:center;gap:10px;}
+
+.tl-body{flex:1;display:flex;overflow:hidden;min-height:0;}
+.tl-col{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--fp-surface-1b);}
+.tl-loads{flex:0 0 320px;border-right:1px solid var(--fp-stroke-hairline);}
+.tl-unit{flex:1 1 auto;background:var(--fp-shell-ground);}
+.tl-supply{flex:0 0 340px;border-left:1px solid var(--fp-stroke-hairline);}
+
+.tl-colhdr{display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.tl-colhdr h2{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;}
+.tl-colhdr .sub{font-size:12px;line-height:16px;color:var(--fp-ink-3);}
+.tl-chips{display:flex;gap:6px;flex-wrap:wrap;}
+.tl-chip{height:28px;padding:0 12px;border:1px solid var(--fp-outline-1);border-radius:9999px;background:var(--fp-surface-1b);
+  font-size:12px;color:var(--fp-ink-3);display:inline-flex;align-items:center;gap:6px;}
+.tl-chip:hover{background:var(--fp-emphasis);}
+.tl-chip.on{background:var(--fp-selected);border-color:var(--fp-selected-border);color:var(--fp-selected-strong);}
+.tl-chip-n{font-variant-numeric:tabular-nums;opacity:.75;}
+
+/* ── Load cards — the only thing on screen that navigates ─── */
+.tl-list{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;}
+.tl-card{border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);background:var(--fp-surface-1b);padding:12px;
+  cursor:pointer;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:8px;width:100%;}
+.tl-card:hover{background:var(--fp-row-hover);}
+.tl-card.on{border-color:var(--fp-selected-border);background:var(--fp-row-selected);}
+.tl-card-h{display:flex;align-items:baseline;gap:8px;}
+.tl-card-truck{font-size:14px;font-weight:600;}
+.tl-card-id{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.tl-card-sub{font-size:12px;line-height:16px;color:var(--fp-ink-3);}
+.tl-card-prods{display:flex;gap:6px;flex-wrap:wrap;}
+.tl-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.tl-card-f{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.tl-card-term{font-size:12px;color:var(--fp-ink-3);}
+
+/* ── The unit column ──────────────────────────────────────── */
+.tl-unitwrap{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;}
+.tl-u-card{border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);background:var(--fp-surface-1b);
+  overflow:hidden;flex-shrink:0;}
+.tl-u-head{padding:16px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:16px;}
+.tl-u-head h2{font-size:16px;line-height:24px;font-weight:600;display:flex;align-items:center;gap:8px;}
+.tl-u-head .sub{font-size:14px;color:var(--fp-ink-3);margin-top:4px;}
+
+/* section = heading band over the body (unit.record-sheet, card variant) */
+.tl-sect{border-bottom:1px solid var(--border);}
+.tl-sect:last-child{border-bottom:none;}
+.tl-sect-t{display:flex;align-items:baseline;justify-content:space-between;gap:16px;
+  padding:10px 16px;border-bottom:1px solid var(--border);background:var(--fp-surface-1a);
+  font-size:14px;font-weight:600;color:var(--fp-ink-3);}
+.tl-sect-t em{font-style:normal;font-weight:400;font-size:12px;color:var(--fp-ink-3);}
+.tl-sect-b{padding:16px;}
+
+/* terminal picker */
+.tl-terms{display:flex;gap:12px;}
+.tl-term{flex:1;border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);background:var(--fp-surface-1b);
+  padding:12px;font:inherit;color:inherit;text-align:left;display:flex;flex-direction:column;gap:4px;}
+.tl-term:hover{background:var(--fp-row-hover);}
+.tl-term.on{border-color:var(--fp-selected-border);background:var(--fp-row-selected);}
+.tl-term b{font-size:14px;font-weight:600;}
+.tl-term span{font-size:12px;line-height:16px;color:var(--fp-ink-3);}
+.tl-term .fills{color:var(--accent-violet-ink);}
+
+/* product tabs */
+.tl-ptabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+.tl-ptab{height:32px;padding:0 12px;border:1px solid var(--fp-outline-1);border-radius:var(--r-md);background:var(--fp-surface-1b);
+  font-size:14px;display:inline-flex;align-items:center;gap:8px;color:var(--fp-ink-1);}
+.tl-ptab:hover{background:var(--fp-emphasis);}
+.tl-ptab.on{border-color:var(--fp-stroke-field);background:var(--fp-emphasis);font-weight:500;}
+.tl-ptab-gal{color:var(--fp-ink-3);font-variant-numeric:tabular-nums;font-size:12px;}
+.tl-ptab .tick{color:var(--status-success);}
+
+/* ── The source table (unit.data-table) ───────────────────── */
+.tl-tbl{border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden;}
+.tl-tr{display:grid;grid-template-columns:1.6fr .9fr 1.7fr .7fr;align-items:center;gap:12px;
+  padding:8px 12px;min-height:56px;border-top:1px solid var(--border);background:var(--fp-surface-1b);
+  font:inherit;color:inherit;text-align:left;width:100%;}
+.tl-tr:first-child{border-top:none;}
+.tl-th{min-height:40px;background:var(--fp-table-header);font-size:12px;line-height:16px;font-weight:500;color:var(--fp-ink-3);}
+.tl-row:hover{background:var(--fp-row-hover);}
+.tl-row.on{background:var(--fp-row-selected);}
+.tl-row.unranked{background:var(--fp-surface-1a);}
+.tl-row.unranked:hover{background:var(--fp-row-hover);}
+.tl-c1{display:flex;align-items:center;gap:10px;min-width:0;}
+.tl-rank{width:26px;height:26px;flex-shrink:0;border-radius:var(--r-sm);background:var(--accent-violet-soft);
+  color:var(--accent-violet-ink);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;}
+.tl-rank.blank{background:transparent;color:transparent;}
+.tl-nm{min-width:0;display:flex;flex-direction:column;gap:3px;align-items:flex-start;}
+.tl-nm b{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+.tl-nm i{font-style:normal;font-size:12px;line-height:16px;color:var(--fp-ink-3);}
+.tl-ln{font-size:12px;line-height:16px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.tl-type{display:flex;flex-direction:column;gap:3px;align-items:flex-start;}
+.tl-tlc{font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;}
+.tl-tlc span{display:block;font-size:12px;line-height:16px;font-weight:400;color:var(--fp-ink-3);}
+
+/* allocation — planned · lifted · available, one unit */
+.tl-alloc{display:flex;flex-direction:column;gap:5px;min-width:0;}
+.tl-bar{height:8px;border-radius:9999px;background:var(--fp-emphasis);overflow:hidden;display:flex;}
+.tl-seg{height:100%;}
+.tl-seg.pl{background:var(--fp-banner-accent-caution);}
+.tl-seg.lf{background:var(--fp-outline-2);}
+.tl-seg.av{background:var(--status-success);}
+.tl-lg{display:flex;gap:10px;font-size:12px;line-height:16px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;flex-wrap:wrap;}
+.tl-lg i{font-style:normal;}
+.tl-lg .pl{color:var(--fp-banner-accent-caution);}
+.tl-lg .av{color:var(--status-success);}
+.tl-na{font-size:12px;color:var(--fp-ink-3);}
+
+/* source-type tabs under the ranked three */
+.tl-btabs{display:flex;border-top:1px solid var(--border);background:var(--fp-table-header);}
+.tl-btab{flex:1;height:36px;border:none;border-right:1px solid var(--border);background:transparent;
+  font-size:12px;color:var(--fp-ink-3);display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.tl-btab:last-child{border-right:none;}
+.tl-btab:hover{background:var(--fp-emphasis);}
+.tl-btab.on{background:var(--fp-surface-1b);color:var(--fp-ink-1);font-weight:500;box-shadow:inset 0 -2px 0 var(--brand);}
+.tl-btab-n{font-variant-numeric:tabular-nums;opacity:.75;}
+.tl-empty{padding:16px;font-size:14px;color:var(--fp-ink-3);}
+
+/* ── Banners (unit.alert-banner, B1 soft) ─────────────────── */
+.tl-bans{display:flex;flex-direction:column;gap:8px;flex-shrink:0;}
+.tl-ban{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;border-radius:var(--r-md);border:1px solid;}
+.tl-ban.info{background:color-mix(in srgb,var(--fp-banner-accent-info) 10%,var(--fp-surface-1b));
+  border-color:color-mix(in srgb,var(--fp-banner-accent-info) 30%,var(--fp-surface-1b));}
+.tl-ban.caution{background:color-mix(in srgb,var(--fp-banner-accent-caution) 10%,var(--fp-surface-1b));
+  border-color:color-mix(in srgb,var(--fp-banner-accent-caution) 30%,var(--fp-surface-1b));}
+.tl-ban.warning{background:color-mix(in srgb,var(--fp-banner-accent-warning) 5%,var(--fp-surface-1b));
+  border-color:color-mix(in srgb,var(--fp-banner-accent-warning) 20%,var(--fp-surface-1b));}
+.tl-ban-tag{height:24px;padding:0 8px;border-radius:9999px;font-size:11px;font-weight:500;letter-spacing:.04em;
+  text-transform:uppercase;display:inline-flex;align-items:center;gap:5px;flex-shrink:0;}
+.tl-ban-tag.info{background:color-mix(in oklab,var(--fp-banner-accent-info) 12%,transparent);color:var(--fp-banner-accent-info);}
+.tl-ban-tag.caution{background:color-mix(in oklab,var(--fp-banner-accent-caution) 14%,transparent);color:var(--fp-banner-accent-caution);}
+.tl-ban-tag.warning{background:color-mix(in oklab,var(--fp-banner-accent-warning) 12%,transparent);color:var(--fp-banner-accent-warning);}
+.tl-ban-t{font-size:14px;font-weight:500;color:var(--fp-ink-1);}
+.tl-ban-d{font-size:14px;color:var(--fp-ink-3);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tl-ban button{margin-left:auto;flex-shrink:0;height:32px;padding:0 12px;border-radius:var(--r-md);
+  border:1px solid var(--fp-stroke-field);background:var(--fp-surface-1b);color:var(--fp-ink-1);font-size:14px;font-weight:500;}
+.tl-ban button:hover{background:var(--fp-emphasis);}
+.tl-ban button:disabled{opacity:.6;}
+
+/* ── The side sheet ───────────────────────────────────
+   The shift planner's RecordSheet, same shell and the same width ladder:
+   form 600 for fields and text, 860 for a sheet built round its own layout,
+   1200 for a record. Recommendations are a layout of their own — 860. */
+.tl-scrim{position:fixed;inset:0;background:rgba(3,4,5,.28);z-index:210;opacity:0;
+  pointer-events:none;transition:opacity .16s ease;}
+.tl-scrim.on{opacity:1;pointer-events:auto;}
+.tl-side{position:fixed;top:0;right:0;bottom:0;width:860px;max-width:calc(100vw - 56px);z-index:211;
+  background:var(--fp-surface-1b);border-left:1px solid var(--fp-outline-1);
+  box-shadow:-12px 0 36px rgba(3,4,5,.14);transform:translateX(100%);
+  transition:transform .18s ease;display:flex;flex-direction:column;}
+.tl-side.on{transform:none;}
+.tl-side[data-size="form"]{width:600px;}
+.tl-side-h{display:flex;align-items:center;gap:12px;padding:16px;flex-shrink:0;
+  border-bottom:1px solid var(--fp-stroke-hairline);}
+.tl-side-t{font-size:16px;line-height:24px;font-weight:600;color:var(--fp-ink-1);flex-shrink:0;}
+.tl-side-h .sub{font-size:12px;line-height:18px;color:var(--fp-ink-3);min-width:0;}
+.tl-side-x{margin-left:auto;width:24px;height:24px;border:none;background:transparent;
+  border-radius:var(--r-sm,6px);color:var(--fp-ink-3);font-size:14px;cursor:pointer;flex-shrink:0;}
+.tl-side-x:hover{background:var(--fp-emphasis);}
+.tl-side-b{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;}
+/* THE ACT IS A BAR OF ITS OWN, OUTSIDE THE SCROLL — the group Applies are in
+   the list, so this one is the whole-sheet act and has to stay in reach. */
+.tl-side-f{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:16px;
+  border-top:1px solid var(--fp-stroke-hairline);background:var(--fp-surface-1b);}
+.tl-side-f .sub{margin-right:auto;font-size:12px;color:var(--fp-ink-3);
+  font-variant-numeric:tabular-nums;}
+
+/* THE OVERVIEW IS ONE UNIT, AND IT IS SHUT (Pavan: "the whole unit has to go
+   up there and it will be collapsed — everything else will be invisible").
+   What stays on the outside is the account and how much of it is left, drawn
+   with the same allocation bar the sourcing matrix uses. */
+.tl-ov-h{display:flex;align-items:flex-start;gap:10px;width:100%;padding:10px 12px;
+  border:none;background:var(--fp-surface-1a);text-align:left;font-family:inherit;cursor:pointer;
+  border-bottom:1px solid var(--fp-outline-1);}
+.tl-ov-h:hover{background:var(--fp-emphasis);}
+.tl-ov.open .tl-ov-h{border-bottom:1px solid var(--fp-outline-1);}
+.tl-ov-h .tl-chev{flex-shrink:0;margin-top:2px;color:var(--fp-ink-3);transition:transform .14s ease;}
+.tl-ov.open .tl-ov-h .tl-chev{transform:rotate(90deg);}
+.tl-ov-ht{min-width:0;flex:1;}
+.tl-ov-h b{display:block;font-size:14px;font-weight:600;color:var(--fp-ink-1);}
+.tl-ov-h span.sub{display:block;font-size:12px;line-height:18px;color:var(--fp-ink-3);}
+.tl-ov-more{flex-shrink:0;align-self:center;font-size:12px;color:var(--fp-ink-3);white-space:nowrap;}
+/* the allocation graphic, the one from the matrix, for the whole account */
+.tl-ov-sum{padding:12px;border-bottom:1px solid var(--fp-stroke-hairline);}
+.tl-ov-sum .tl-alloc{gap:6px;}
+.tl-ov-sum .tl-ratio{font-size:13px;font-weight:600;color:var(--fp-ink-1);
+  font-variant-numeric:tabular-nums;}
+.tl-ov-sum .tl-lg{font-size:12px;}
+.tl-ov-sum .tl-na{font-size:12px;color:var(--fp-ink-3);}
+.tl-ov-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;}
+/* shut: the rows and the ladder are not there at all */
+.tl-ov-rest{display:none;}
+.tl-ov.open .tl-ov-rest{display:block;}
+/* one product inside the opened unit */
+.tl-ovr{border-bottom:1px solid var(--fp-stroke-hairline);padding:10px 12px;}
+.tl-ovr:last-of-type{border-bottom:none;}
+.tl-ovr-h{display:flex;align-items:center;gap:10px;width:100%;
+  color:var(--fp-ink-1);font-variant-numeric:tabular-nums;}
+.tl-ovr-p{flex:0 0 150px;min-width:0;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;}
+.tl-ovr-g{flex:0 0 96px;font-size:12px;color:var(--fp-ink-3);}
+.tl-ovr-a{flex:1;min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tl-ovr-pr{flex-shrink:0;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;}
+.tl-ovr-pr .mut{font-size:12px;font-weight:400;color:var(--fp-ink-3);}
+.tl-ovr-pr .ok{font-size:12px;font-weight:600;color:var(--status-success);}
+.tl-ovr-b{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 24px;margin-top:10px;}
+.tl-ovr-f{min-width:0;}
+.tl-ovr-f>span{display:block;font-size:11px;font-weight:600;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--fp-ink-3);margin-bottom:3px;}
+.tl-ovr-f>div{font-size:12px;line-height:17px;color:var(--fp-ink-1);font-variant-numeric:tabular-nums;}
+.tl-ovr-f .mut{display:block;margin-top:2px;color:var(--fp-ink-3);}
+.tl-ovr-f .ok{display:block;margin-top:2px;color:var(--status-success);font-weight:600;}
+
+/* two levels of tab: the terminal, then the supplier inside it. The bulk plant
+   is a terminal of its own — it is where the gallons come from — so it sits on
+   the first level and its own second level is the rack the truck still docks at. */
+.tl-side-tabs{flex-shrink:0;background:var(--fp-surface-1b);}
+.tl-side-tabs:empty{display:none;}
+.tl-side-tabs .tl-ttabs{border-bottom:none;}
+.tl-l2{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;
+  border-top:1px solid var(--fp-stroke-hairline);border-bottom:1px solid var(--border);
+  background:var(--fp-surface-1a);}
+.tl-l2b{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;
+  border:1px solid var(--fp-outline-1);border-radius:9999px;background:var(--fp-surface-1b);
+  color:var(--fp-ink-3);font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;}
+.tl-l2b:hover{background:var(--fp-emphasis);}
+.tl-l2b.on{background:var(--fp-selected);border-color:var(--brand);color:var(--fp-selected-strong);}
+.tl-l2b .n{font-variant-numeric:tabular-nums;}
+
+/* the overview: why these trucks, on this account, at this price — the
+   loading number and the contract behind it, and what the alternatives cost */
+.tl-ov{border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);overflow:hidden;flex-shrink:0;}
+.tl-ov-f{padding:10px 12px;background:var(--fp-surface-1a);border-top:1px solid var(--fp-outline-1);
+  font-size:12px;line-height:18px;color:var(--fp-ink-3);}
+.tl-ov-f b{font-weight:600;color:var(--fp-ink-1);}
+.tl-ov-step{display:flex;align-items:baseline;gap:8px;margin-top:4px;}
+.tl-ov-step:first-of-type{margin-top:6px;}
+.tl-ov-step i{flex-shrink:0;width:18px;font-style:normal;font-weight:600;color:var(--fp-ink-3);}
+
+/* ── Recommendations, grouped by where the gallons come from ─────
+   One group is one terminal and one supplier. A truck sits in the group of the
+   supplier carrying most of its gallons, so it is listed once and applied once.
+   Everything is checked when the sheet opens: the engine's answer is the
+   default, and the dispatcher unticks what they disagree with. */
+.tl-rgrp{border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);overflow:hidden;flex-shrink:0;}
+.tl-rgrp-h{display:flex;align-items:center;gap:12px;padding:10px 12px;
+  background:var(--fp-surface-1a);border-bottom:1px solid var(--fp-outline-1);}
+.tl-rgrp-t{min-width:0;display:flex;flex-direction:column;gap:2px;}
+.tl-rgrp-t b{font-size:14px;font-weight:600;color:var(--fp-ink-1);}
+.tl-rgrp-t span{font-size:12px;color:var(--fp-ink-3);}
+.tl-rgrp-m{margin-left:auto;flex-shrink:0;font-size:12px;color:var(--fp-ink-3);
+  font-variant-numeric:tabular-nums;}
+.tl-rgrp-save{flex-shrink:0;font-size:14px;font-weight:600;color:var(--status-success);
+  font-variant-numeric:tabular-nums;}
+.tl-rgrp-b{display:flex;flex-direction:column;}
+.tl-rrow{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;
+  padding:10px 12px;border-top:1px solid var(--fp-stroke-hairline);flex-shrink:0;}
+.tl-rgrp-b .tl-rrow:first-child{border-top:none;}
+.tl-rrow:hover{background:var(--fp-row-hover,var(--fp-emphasis));}
+.tl-rrow.done{opacity:.72;}
+.tl-rrow input[type=checkbox]{grid-column:1;grid-row:1 / span 3;align-self:start;margin-top:2px;
+  width:16px;height:16px;accent-color:var(--primary);}
+.tl-rrow-t{grid-column:2;grid-row:1;display:flex;align-items:center;gap:8px;min-width:0;}
+.tl-rrow-t b{font-size:14px;font-weight:600;}
+.tl-rrow-t .id{font-size:12px;color:var(--fp-ink-3);}
+.tl-rrow-save{grid-column:3;grid-row:1;font-size:14px;font-weight:600;color:var(--status-success);
+  font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;}
+.tl-rrow-sub{grid-column:2 / span 2;grid-row:2;font-size:12px;color:var(--fp-ink-3);
+  font-variant-numeric:tabular-nums;}
+.tl-rrow-done{grid-column:3;grid-row:1;display:inline-flex;align-items:center;gap:5px;
+  justify-content:flex-end;font-size:12px;font-weight:600;color:var(--status-success);}
+.tl-rrow-lines{grid-column:2 / span 2;grid-row:3;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+.tl-rline{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;
+  border-radius:9999px;background:var(--chip);font-size:12px;color:var(--fp-ink-1);
+  font-variant-numeric:tabular-nums;}
+.tl-rline .mut{color:var(--fp-ink-3);}
+
+/* ── Recommendations ────────────────────────────
+   The banner sits at the head of the dock column, above "Loading at …", the
+   way the shift planner carries its own recommendations: the violet of a
+   highlight, the sparkle, and the count in a wash of the same violet.
+   The column is 396px wide, so this banner stacks instead of running in one
+   line — same recipe, wrapped. */
+.tl-recban{padding:12px 16px 0;flex-shrink:0;}
+.tl-ban.stack{flex-wrap:wrap;align-items:flex-start;padding:10px 12px;}
+.tl-ban.stack .tl-ban-t{flex:1 1 auto;min-width:0;white-space:normal;line-height:20px;}
+.tl-ban.stack .tl-ban-d{flex:1 0 100%;white-space:normal;overflow:visible;
+  font-size:12px;line-height:18px;}
+.tl-recs-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;height:32px;margin:8px 0 0;padding:0 12px;
+  border:1px solid var(--accent-violet);border-radius:var(--r-md);
+  background:var(--fp-surface-1b);color:var(--fp-ink-1);
+  font-family:inherit;font-size:14px;font-weight:500;cursor:pointer;}
+.tl-recs-btn:hover{background:var(--fp-emphasis);}
+.tl-recs-btn.none{color:var(--fp-ink-3);}
+.tl-recs-n{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;
+  padding:0 5px;border-radius:var(--r-sm);font-size:11px;font-weight:500;
+  background:color-mix(in oklab,var(--accent-violet) 12%,transparent);
+  color:var(--fp-ink-1);font-variant-numeric:tabular-nums;}
+.tl-recs-btn.none .tl-recs-n{background:var(--chip);color:var(--fp-ink-3);}
+/* the sheet the banner opens */
+.tl-recs{display:flex;flex-direction:column;gap:10px;}
+.tl-rec{padding:12px;border:1px solid var(--fp-outline-1);border-radius:var(--r-md);
+  background:var(--fp-surface-1b);}
+.tl-rec.on{border-color:var(--accent-violet);}
+.tl-rec-h{display:flex;align-items:center;gap:8px;min-width:0;}
+.tl-rec-h b{font-size:14px;font-weight:600;}
+.tl-rec-h .id{font-size:12px;color:var(--fp-ink-3);}
+.tl-rec-save{margin-left:auto;flex-shrink:0;font-size:14px;font-weight:600;
+  color:var(--status-success);font-variant-numeric:tabular-nums;}
+.tl-rec-sub{margin-top:4px;font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.tl-rec-why{margin-top:8px;font-size:12px;line-height:18px;color:var(--fp-ink-3);}
+.tl-rec-why b{font-weight:600;color:var(--fp-ink-1);}
+.tl-rec-lines{display:flex;flex-direction:column;gap:5px;margin-top:10px;}
+.tl-rec-line{display:flex;align-items:center;gap:8px;font-size:12px;
+  color:var(--fp-ink-1);font-variant-numeric:tabular-nums;}
+.tl-rec-line .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--fp-ink-3);}
+.tl-rec-f{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;
+  border-top:1px solid var(--fp-stroke-hairline);}
+.tl-rec-f .was{flex:1;min-width:0;font-size:12px;color:var(--fp-ink-3);
+  font-variant-numeric:tabular-nums;}
+.tl-rec-done{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;
+  font-size:12px;font-weight:600;color:var(--status-success);}
+.tl-rec-none{font-size:13px;line-height:20px;color:var(--fp-ink-3);}
+
+/* override reason */
+.tl-reason{display:flex;flex-direction:column;gap:8px;}
+.tl-reason label{font-size:14px;color:var(--fp-ink-1);display:flex;align-items:center;gap:8px;}
+.tl-reason input{height:36px;border:1px solid var(--fp-stroke-field);border-radius:var(--r-md);background:var(--fp-surface-1b);
+  font-size:14px;padding:0 12px;outline:none;width:100%;color:var(--fp-ink-1);}
+.tl-reason input:focus{border-color:var(--ring);box-shadow:0 0 0 2px color-mix(in oklab,var(--ring) 45%,transparent);}
+.tl-reason input.req{border-color:var(--status-failed);}
+
+/* ── The one tinted SummaryCard of this sheet ─────────────── */
+.tl-sum{border-radius:var(--r-xl);padding:4px;
+  background:linear-gradient(135deg,var(--pastel-violet),var(--pastel-rose) 45%,var(--fp-surface-1a));}
+.tl-sum-t{font-size:16px;line-height:24px;font-weight:600;color:var(--fp-ink-1);padding:8px 12px 10px;}
+.tl-sum-in{border-radius:var(--r-lg);border:1px solid var(--border);background:var(--fp-surface-1b);padding:12px;
+  display:flex;flex-direction:column;gap:4px;}
+.tl-row2{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:4px 0;}
+.tl-row2 dt{font-size:14px;color:var(--fp-ink-1);min-width:0;}
+.tl-row2 dt i{font-style:normal;display:block;font-size:12px;line-height:16px;color:var(--fp-ink-3);}
+.tl-row2 dd{font-size:14px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.tl-row2.total{border-top:1px dashed var(--border);margin-top:4px;padding-top:10px;}
+.tl-row2.total dt{font-size:16px;font-weight:500;}
+.tl-row2.total dd{font-size:16px;font-weight:600;color:var(--fp-ink-1);}
+
+/* sheet foot */
+.tl-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;
+  border-top:1px solid var(--border);}
+.tl-foot-aside{font-size:14px;color:var(--fp-ink-3);display:flex;align-items:center;gap:8px;}
+.tl-foot-aside.pending{color:var(--fp-banner-accent-caution);}
+.tl-cta{height:36px;padding:0 16px;border:none;border-radius:var(--r-md);background:var(--primary);
+  color:var(--primary-foreground);font-size:14px;font-weight:500;}
+.tl-cta:hover{opacity:.9;}
+.tl-cta:disabled{background:var(--fp-outline-2);}
+.tl-blank{flex:1;display:flex;align-items:center;justify-content:center;color:var(--fp-ink-3);font-size:14px;}
+
+/* ── Supply rail — RailCards (unit.summary-rail) ──────────── */
+.tl-sup{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px;}
+.tl-supterm{border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;background:var(--fp-surface-1b);}
+.tl-supterm-h{padding:10px 16px;background:var(--fp-surface-1a);display:flex;align-items:center;justify-content:space-between;
+  gap:8px;border-bottom:1px solid var(--border);}
+.tl-supterm-h b{font-size:14px;font-weight:600;color:var(--fp-ink-3);}
+.tl-supterm-h span{font-size:12px;color:var(--fp-ink-3);}
+.tl-acct{padding:10px 16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:7px;}
+.tl-acct:first-child{border-top:none;}
+.tl-acct.mine{box-shadow:inset 3px 0 0 var(--brand);}
+.tl-acct-h{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.tl-acct-h b{font-size:14px;font-weight:500;}
+.tl-acct-h .no{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.tl-acct-p{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fp-ink-3);flex-wrap:wrap;}
+
+/* toast */
+.tl-toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(14px);opacity:0;pointer-events:none;
+  background:var(--primary);color:var(--primary-foreground);font-size:14px;padding:10px 16px;border-radius:var(--r-lg);
+  transition:opacity .18s ease,transform .18s ease;max-width:560px;z-index:60;}
+.tl-toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+.tl-toast.warn{background:var(--fp-banner-accent-caution);}
+svg.ic{width:16px;height:16px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+svg.ic.sm{width:14px;height:14px;}
+
+/* ══ Version toggle ═════════════════════════════════════════ */
+.tl-vseg{display:inline-flex;border:1px solid var(--fp-outline-1);border-radius:var(--r-md);overflow:hidden;}
+.tl-vsegb{height:32px;padding:0 14px;border:none;background:var(--fp-surface-1b);color:var(--fp-ink-3);font-size:14px;}
+.tl-vsegb+.tl-vsegb{border-left:1px solid var(--fp-outline-1);}
+.tl-vsegb:hover{background:var(--fp-emphasis);}
+.tl-vsegb.on{background:var(--fp-selected);color:var(--fp-selected-strong);font-weight:500;}
+.tl-feed{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--fp-ink-3);}
+.tl-feed .dot{width:7px;height:7px;border-radius:50%;background:var(--status-success);}
+
+/* ══ VERSION 2 — terminal first ═════════════════════════════
+   V1 asks "where does this truck load?"; V2 asks "what is going through this
+   terminal today?" The trucks are what is placed, the terminal is the place,
+   and the plan is what the placing builds up.
+
+   V2 carries the whole supply model the Figma work settled: rack market and
+   starting point decide the freight; the buyer publishes Preference 1–3 over
+   the engine's own ranking and says why; every price is read against the best
+   one; a product's gallons can be split across two sources; a source that is
+   short offers Split load or Request allocation. */
+.tl-v2-trucks{flex:0 0 300px;border-right:1px solid var(--fp-stroke-hairline);}
+.tl-v2-term{flex:1 1 auto;background:var(--fp-shell-ground);min-width:0;}
+.tl-v2-dock{flex:0 0 396px;border-left:1px solid var(--fp-stroke-hairline);}
+
+/* toolbar over the terminal tabs */
+.tl-tbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--fp-surface-1b);
+  border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap;}
+.tl-tbar .sp{margin-left:auto;}
+.tl-sel{height:32px;padding:0 10px;border:1px solid var(--fp-stroke-field);border-radius:var(--r-md);
+  background:var(--fp-surface-1b);color:var(--fp-ink-1);font-size:14px;font-family:inherit;}
+.tl-lab{font-size:12px;color:var(--fp-ink-3);}
+.tl-btn{height:32px;padding:0 12px;border:1px solid var(--fp-stroke-field);border-radius:var(--r-md);
+  background:var(--fp-surface-1b);color:var(--fp-ink-1);font-size:14px;display:inline-flex;align-items:center;gap:7px;}
+.tl-btn:hover{background:var(--fp-emphasis);}
+.tl-btn.pri{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary);}
+.tl-btn.pri:hover{opacity:.9;}
+.tl-btn:disabled{opacity:.5;}
+.tl-btn.sm{height:26px;padding:0 11px;font-size:12px;}
+.tl-mini{height:26px;padding:0 9px;border:1px solid var(--fp-stroke-field);border-radius:var(--r-sm);
+  background:var(--fp-surface-1b);color:var(--fp-ink-1);font-size:12px;display:inline-flex;align-items:center;gap:5px;}
+.tl-mini:hover{background:var(--fp-emphasis);}
+
+/* trucks waiting to be placed */
+.tl-truck{border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);background:var(--fp-surface-1b);padding:12px;
+  display:flex;flex-direction:column;gap:8px;cursor:grab;}
+.tl-truck:hover{background:var(--fp-row-hover);}
+.tl-truck.drag{opacity:.45;}
+.tl-truck.placed{opacity:.55;}
+.tl-truck-h{display:flex;align-items:center;gap:8px;}
+.tl-truck-h b{font-size:14px;font-weight:600;}
+.tl-truck-h span{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.tl-truck-sub{font-size:12px;line-height:16px;color:var(--fp-ink-3);}
+.tl-truck-f{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.tl-star{margin-left:auto;width:24px;height:24px;border:none;background:transparent;color:var(--fp-outline-2);
+  display:inline-flex;align-items:center;justify-content:center;border-radius:var(--r-sm);}
+.tl-star:hover{background:var(--fp-emphasis);}
+.tl-star.on{color:var(--brand);}
+
+/* terminal tabs */
+.tl-ttabs{display:flex;border-bottom:1px solid var(--border);background:var(--fp-surface-1b);flex-shrink:0;}
+.tl-ttab{flex:1;min-width:0;padding:10px 14px;border:none;border-right:1px solid var(--border);background:transparent;
+  text-align:left;display:flex;flex-direction:column;gap:3px;color:var(--fp-ink-3);}
+.tl-ttab:last-child{border-right:none;}
+.tl-ttab:hover{background:var(--fp-emphasis);}
+.tl-ttab.on{background:var(--fp-surface-1a);color:var(--fp-ink-1);box-shadow:inset 0 -2px 0 var(--brand);}
+.tl-ttab b{font-size:14px;font-weight:600;}
+.tl-ttab span{font-size:12px;line-height:16px;font-variant-numeric:tabular-nums;}
+.tl-ttab.drop{background:var(--fp-selected);box-shadow:inset 0 -2px 0 var(--brand);}
+.tl-v2-body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;}
+
+/* demand coverage */
+.tl-cov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+.tl-covc{border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);padding:12px;background:var(--fp-surface-1b);
+  display:flex;flex-direction:column;gap:7px;}
+.tl-covc b{font-size:14px;font-weight:500;display:flex;align-items:center;gap:8px;}
+.tl-covc .f{font-size:12px;line-height:16px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.tl-covc .f em{font-style:normal;color:var(--fp-banner-accent-caution);}
+.tl-covc .f em.over{color:var(--status-failed);}
+.tl-covbar{height:8px;border-radius:9999px;background:var(--fp-emphasis);overflow:hidden;}
+.tl-covbar span{display:block;height:100%;background:var(--status-success);}
+.tl-covbar span.over{background:var(--status-failed);}
+
+/* the terminal's own matrix: accounts down, products across */
+.tl-mx{width:100%;min-width:720px;border-collapse:collapse;}
+.tl-mx th,.tl-mx td{text-align:left;vertical-align:top;padding:10px 12px;border-top:1px solid var(--border);}
+.tl-mx thead th{border-top:none;background:var(--fp-table-header);font-size:12px;line-height:16px;font-weight:500;
+  color:var(--fp-ink-3);height:40px;vertical-align:middle;}
+.tl-mx tbody tr:hover{background:var(--fp-row-hover);}
+.tl-acct-nm b{font-size:14px;font-weight:500;display:block;}
+.tl-acct-nm i{font-style:normal;font-size:12px;line-height:16px;color:var(--fp-ink-3);display:block;font-variant-numeric:tabular-nums;}
+.tl-px b{font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;display:block;}
+.tl-px .d{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.tl-px .d.up{color:var(--status-failed);}
+.tl-px .d.best{color:var(--status-success);}
+.tl-px .r{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;}
+.tl-eng{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:9999px;font-size:11px;
+  background:var(--chip);color:var(--fp-ink-3);}
+.tl-pref{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:9999px;font-size:11px;
+  background:var(--accent-violet-soft);color:var(--accent-violet-ink);font-weight:500;}
+.tl-pref.why{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;cursor:help;}
+.tl-legend{display:flex;gap:10px;font-size:11px;color:var(--fp-ink-3);margin-top:4px;flex-wrap:wrap;}
+.tl-legend i{font-style:normal;display:inline-flex;align-items:center;gap:4px;}
+.tl-legend .k{width:8px;height:8px;border-radius:2px;display:inline-block;}
+
+/* contract / spot / bulk comparison */
+.tl-cmp{display:grid;grid-template-columns:1.1fr 1.5fr 1.2fr 1.2fr;align-items:start;gap:12px;
+  padding:10px 12px;min-height:56px;border-top:1px solid var(--border);background:var(--fp-surface-1b);}
+.tl-cmp:first-child{border-top:none;}
+.tl-cmp.head{min-height:40px;align-items:center;background:var(--fp-table-header);font-size:12px;line-height:16px;
+  font-weight:500;color:var(--fp-ink-3);}
+.tl-cell{display:flex;flex-direction:column;gap:3px;align-items:flex-start;min-width:0;}
+.tl-cell b{font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;}
+.tl-cell i{font-style:normal;font-size:12px;line-height:16px;color:var(--fp-ink-3);}
+.tl-cell.best b{color:var(--accent-violet-ink);}
+.tl-prod{display:flex;align-items:center;gap:8px;font-size:14px;}
+
+/* loading accounts */
+.tl-acctrow{padding:12px 16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:7px;}
+.tl-acctrow:first-child{border-top:none;}
+.tl-acctrow.mine{box-shadow:inset 3px 0 0 var(--brand);}
+.tl-seg.yr{background:var(--brand);}
+.tl-lg .yr{color:var(--fp-selected-strong);}
+.tl-ratio{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+
+/* the dock */
+.tl-dockzone{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;}
+.tl-dockzone.over{background:var(--fp-selected);}
+.tl-drop{border:1px dashed var(--fp-outline-2);border-radius:var(--r-lg);padding:24px 16px;text-align:center;
+  font-size:14px;color:var(--fp-ink-3);}
+.tl-dockzone.over .tl-drop{border-color:var(--brand);color:var(--fp-selected-strong);}
+.tl-docked{border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);background:var(--fp-surface-1b);overflow:hidden;flex-shrink:0;}
+.tl-docked-h{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--fp-surface-1a);
+  border-bottom:1px solid var(--border);cursor:grab;}
+.tl-docked-h b{font-size:14px;font-weight:600;}
+.tl-docked-h span{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.tl-x{width:28px;height:28px;border:none;border-radius:var(--r-sm);background:transparent;color:var(--fp-ink-3);
+  display:inline-flex;align-items:center;justify-content:center;margin-left:auto;}
+.tl-x:hover{background:var(--fp-emphasis);color:var(--fp-ink-1);}
+.tl-line{padding:10px 12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;}
+.tl-line:first-child{border-top:none;}
+.tl-line-h{display:flex;align-items:center;gap:8px;}
+.tl-line-h b{font-size:14px;font-weight:500;}
+.tl-line-h .g{margin-left:auto;font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.tl-alias{display:flex;align-items:center;gap:8px;}
+.tl-alias select{flex:1;min-width:0;}
+.tl-src{border:1px solid var(--fp-outline-1);border-radius:var(--r-md);padding:9px 10px;display:flex;
+  flex-direction:column;gap:6px;background:var(--fp-surface-1b);}
+.tl-src.short{border-color:color-mix(in srgb,var(--status-failed) 40%,var(--fp-surface-1b));
+  background:color-mix(in srgb,var(--status-failed) 4%,var(--fp-surface-1b));}
+.tl-src-h{display:flex;align-items:baseline;gap:8px;}
+.tl-src-h b{font-size:13px;font-weight:500;}
+.tl-src-h .tlc{margin-left:auto;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;}
+.tl-src-sub{font-size:12px;line-height:16px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.tl-src-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.tl-qty{width:88px;height:28px;border:1px solid var(--fp-stroke-field);border-radius:var(--r-sm);
+  background:var(--fp-surface-1b);color:var(--fp-ink-1);font-size:13px;padding:0 8px;font-family:inherit;
+  font-variant-numeric:tabular-nums;}
+.tl-sum-bad{color:var(--status-failed);font-size:12px;}
+.tl-manual{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:9px 10px;
+  border:1px dashed var(--fp-outline-2);border-radius:var(--r-md);}
+.tl-manual label{font-size:11px;color:var(--fp-ink-3);display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em;}
+.tl-manual select{width:100%;}
+.tl-instr{width:100%;min-height:56px;border:1px solid var(--fp-stroke-field);border-radius:var(--r-md);
+  background:var(--fp-surface-1b);color:var(--fp-ink-1);font-size:13px;padding:8px 10px;font-family:inherit;resize:vertical;}
+.tl-dockhead{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:4px;flex-shrink:0;}
+.tl-dockhead b{font-size:14px;font-weight:600;}
+.tl-dockhead span{font-size:12px;line-height:16px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.tl-dockfoot{border-top:1px solid var(--border);padding:12px 16px;display:flex;flex-direction:column;gap:8px;flex-shrink:0;
+  background:var(--fp-surface-1a);max-height:38%;overflow-y:auto;}
+.tl-dockfoot-t{font-size:14px;font-weight:600;color:var(--fp-ink-3);}
+.tl-adds{display:flex;flex-direction:column;gap:6px;}
+.tl-add{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:16px;}
+.tl-add .l{display:flex;align-items:center;gap:7px;min-width:0;color:var(--fp-ink-1);}
+.tl-add .r{font-variant-numeric:tabular-nums;color:var(--fp-ink-3);white-space:nowrap;}
+.tl-add.over .r{color:var(--status-failed);}
+
+/* route strip — what the starting point changes */
+.tl-route{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--fp-outline-1);
+  border-radius:var(--r-lg);background:var(--fp-surface-1b);font-size:12px;color:var(--fp-ink-3);flex-wrap:wrap;}
+.tl-route b{font-size:12px;font-weight:600;color:var(--fp-ink-1);}
+.tl-route .leg{display:inline-flex;align-items:center;gap:7px;}
+.tl-route .arrow{width:34px;height:1px;background:var(--fp-outline-2);position:relative;}
+.tl-route .arrow::after{content:'';position:absolute;right:0;top:-3px;border-left:5px solid var(--fp-outline-2);
+  border-top:3.5px solid transparent;border-bottom:3.5px solid transparent;}
+.tl-route .mi{font-variant-numeric:tabular-nums;}
+
+/* dialogs */
+.tl-modal{position:fixed;inset:0;background:rgba(3,4,5,.42);display:flex;align-items:center;justify-content:center;z-index:80;}
+.tl-modal[hidden]{display:none;}
+.tl-sheet{width:620px;max-width:calc(100vw - 48px);max-height:84vh;display:flex;flex-direction:column;
+  background:var(--fp-surface-1b);border:1px solid var(--fp-outline-1);border-radius:var(--r-xl);overflow:hidden;}
+.tl-sheet-h{display:flex;align-items:flex-start;gap:16px;padding:16px;border-bottom:1px solid var(--border);}
+.tl-sheet-h h3{font-size:16px;line-height:24px;font-weight:600;}
+.tl-sheet-h .sub{font-size:14px;color:var(--fp-ink-3);margin-top:4px;}
+.tl-sheet-b{padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;}
+.tl-sheet-f{padding:16px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:flex-end;gap:8px;}
+.tl-sheet-f .sub{margin-right:auto;font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.tl-field{display:flex;flex-direction:column;gap:6px;}
+.tl-field label{font-size:14px;color:var(--fp-ink-1);}
+.tl-field input,.tl-field select,.tl-field textarea{height:36px;border:1px solid var(--fp-stroke-field);
+  border-radius:var(--r-md);background:var(--fp-surface-1b);color:var(--fp-ink-1);font-size:14px;padding:0 12px;
+  font-family:inherit;width:100%;}
+.tl-field textarea{height:88px;padding:10px 12px;resize:vertical;}
+.tl-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.tl-audit{display:flex;flex-direction:column;}
+.tl-auditrow{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--border);font-size:14px;}
+.tl-auditrow:first-child{border-top:none;}
+.tl-auditrow .t{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;width:76px;flex-shrink:0;}
+</style>
+</head>
+<body>
+<div class="tl">
+  <header class="tl-hdr">
+    <div class="tl-title">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M3 20h10V4H3zM13 9h3l3 3v6a2 2 0 0 1-2 2h-1"/><path d="M6 8h4"/></svg>
+      <h1>Terminal loading</h1>
+      <span class="pill neutral">Denver Hub</span>
+      <span class="pill neutral">Mon 8 Dec</span>
+    </div>
+    <div class="tl-hdr-r">
+      <span class="pill neutral num" id="tlCount">–</span>
+      <a class="tl-back" href="load-planning-fuel.html">
+        <svg class="ic sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg> Load planning · fuel
+      </a>
+    </div>
+  </header>
+
+  <div class="tl-body" id="tlBody2">
+    <aside class="tl-col tl-v2-trucks">
+      <div class="tl-colhdr">
+        <h2>Planned trucks <span class="pill neutral num" id="v2TruckN">–</span></h2>
+        <div class="sub">Drag a truck onto a terminal tab, or into the column on the right.</div>
+      </div>
+      <div class="tl-list" id="v2Trucks"></div>
+    </aside>
+
+    <main class="tl-col tl-v2-term">
+      <div class="tl-tbar" id="v2Tbar"></div>
+      <div class="tl-ttabs" id="v2Tabs"></div>
+      <div class="tl-v2-body" id="v2Body"></div>
+    </main>
+
+    <aside class="tl-col tl-v2-dock">
+      <div class="tl-recban" id="v2RecBan"></div>
+      <div class="tl-dockhead" id="v2DockHead"></div>
+      <div class="tl-dockzone" id="v2Dock"></div>
+      <div class="tl-dockfoot" id="v2DockFoot"></div>
+    </aside>
+  </div>
+  <div class="tl-scrim" id="tlScrim"></div>
+  <aside class="tl-side" id="tlSide" data-size="recs" aria-label="Recommendations" aria-hidden="true">
+    <div class="tl-side-h"><span class="tl-side-t" id="tlSideT">Recommendations</span>
+      <span class="sub" id="tlSideSub"></span>
+      <button class="tl-side-x" id="tlSideX" title="Close">✕</button></div>
+    <div class="tl-side-tabs" id="tlSideTabs"></div>
+    <div class="tl-side-b" id="tlSideB"></div>
+    <div class="tl-side-f" id="tlSideF"></div>
+  </aside>
+  <div class="tl-modal" id="tlModal" hidden></div>
+  <div class="tl-toast" id="tlToast"></div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════════
+   DATA — all stubbed (plan-load-rules R10.8 / R11.9). No real OPIS price,
+   contract, allocation or PPC feed exists yet; every number below is
+   synthesised from a stable hash so the screen reads the same on each load.
+   ════════════════════════════════════════════════════════════ */
+function H(s){ var x=2166136261; for (var i=0;i<s.length;i++){ x^=s.charCodeAt(i); x=Math.imul(x,16777619); } return x>>>0; }
+function R(s){ return (H(s)%10000)/10000; }
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function el(id){ return document.getElementById(id); }
+function n(v){ return Number(v||0).toLocaleString(); }
+
+var ICN = {
+  alert:'<svg class="ic sm" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+  check:'<svg class="ic sm" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+  info:'<svg class="ic sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+  spark:'<svg class="ic sm" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg>',
+  card:'<svg class="ic sm" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
+  fuel:'<svg class="ic sm" viewBox="0 0 24 24"><path d="M3 20h10V4H3zM13 9h3l3 3v6a2 2 0 0 1-2 2h-1"/><path d="M6 8h4"/></svg>',
+  x:'<svg class="ic sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  star:'<svg class="ic sm" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="m12 3 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6L3.3 9.4l6-.9z"/></svg>',
+  link:'<svg class="ic sm" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg>',
+  hist:'<svg class="ic sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/></svg>',
+  plus:'<svg class="ic sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  chev:'<svg class="ic sm tl-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>',
+  map:'<svg class="ic sm" viewBox="0 0 24 24"><path d="m9 4-6 3v13l6-3 6 3 6-3V4l-6 3z"/><path d="M9 4v13M15 7v13"/></svg>'
+};
+
+// Products the tank fleet carries, with the planner's colours.
+var PRODS = {
+  'UNL87':     { name:'UNL 87',    color:'#2f6fb0', base:2.914 },
+  'UNL91':     { name:'UNL 91',    color:'#5d5fa8', base:3.182 },
+  'CLR DSL':   { name:'CLR DSL',   color:'#2e8b74', base:3.044 },
+  'DYED DSL':  { name:'DYED DSL',  color:'#a8524f', base:2.861 },
+  'Kerosene':  { name:'Kerosene',  color:'#8a5a2b', base:3.418 },
+  'Diesel DEF':{ name:'Diesel DEF',color:'#3f7a3f', base:1.642 }
+};
+
+// Terminals in reach of the hub, and the commercial suppliers that rack there.
+// A supplier is who the tenant signs with and pays — not the refiner, not the
+// terminal operator (R11.2). basis: contract (allocation + MTQ) or spot (neither).
+var TERMS = [
+  { name:'Commerce City rack', op:'Magellan', mi:12.4 },
+  { name:'Buckeye CC',         op:'Buckeye',  mi:23.1 },
+  { name:'Valero West',        op:'Valero',   mi:31.4 }
+];
+var SUPS = {
+  'Commerce City rack': [['Kendrick Oil','contract'],['Flint Hills','contract'],['Gulf Spot','spot']],
+  'Buckeye CC':         [['Sunoco','contract'],['Kendrick Oil','contract'],['Permian Spot','spot']],
+  'Valero West':        [['Valero','contract'],['Gulf Spot','spot']]
+};
+var BULK = [{ name:'Denver Hub bulk plant', mi:0.5 }];
+// Our own stock is cheap but FINITE — without a day's stock on it the bulk
+// plant wins every product and the recommendation stops being a choice.
+BULK[0].stock = {};
+var FREIGHT_PER_MI = 0.0018;
+Object.keys(PRODS).forEach(function(p){            // 1,500–6,000 gal on hand, by product
+  BULK[0].stock[p] = 1500 + Math.round(R('bs|'+p)*9)*500;
+});                     // $/gal per mile (create-order.html)
+
+function freight(mi){ return +(mi*FREIGHT_PER_MI).toFixed(3); }
+function basePrice(term, sup, prod){
+  var p = PRODS[prod].base, k = 'px|'+term+'|'+sup+'|'+prod;
+  var spread = (R(k)-0.5)*0.11;                  // OPIS index + spread, stubbed
+  return +(p+spread).toFixed(3);
+}
+// The bulk plant's own cost basis. It is not a flat discount: some products
+// sit in the plant cheap, others were bought in at a worse moment, so the
+// comparison has something to say.
+function bulkStock(prod){ return BULK[0].stock[prod]; }
+// gallons this plan has already drawn from the bulk plant today
+function bulkPlanned(prod, exceptId){
+  return LOADS.reduce(function(a,l){
+    if (l.id===exceptId) return a;
+    return a + v2Entries(l.id,prod).reduce(function(b,e){
+      return b + (e.kind==='bulk' ? (+e.gal||0) : 0); }, 0);
+  }, 0);
+}
+function bulkLanded(prod){ return +(bulkBase(prod)+freight(BULK[0].mi)).toFixed(3); }
+function bulkBase(prod){ return +(PRODS[prod].base - 0.04 + (R('bulk|'+prod)-0.5)*0.44).toFixed(3); }
+function loadingNo(sup, prod){ return sup.split(' ')[0]+' '+(1000+(H('ln|'+sup+'|'+prod)%9000)); }
+function contractId(sup, term, prod){ return '#'+(H('ct|'+sup+'|'+term+'|'+prod)).toString(36).toUpperCase().slice(0,5); }
+
+// MTQ pace, contracts only (R10.3). Behind pace near the contract's end = must lift.
+function mtq(term, sup, prod){
+  var s='mtq|'+term+'|'+sup+'|'+prod;
+  var pace=+(0.65+R(s)*0.75).toFixed(2), daysLeft=3+Math.floor(R(s+'d')*39), weekly=12500;
+  var st,label;
+  if (daysLeft<=8 && pace<0.95){ st='atrisk'; label='At risk · must lift'; }
+  else if (pace<0.85){ st='behind'; label='Behind pace'; }
+  else if (pace>1.12){ st='ahead'; label='Ahead of pace'; }
+  else { st='onpace'; label='On pace'; }
+  return { status:st, label:label, pace:pace, daysLeft:daysLeft, weekly:weekly };
+}
+
+/* Balances per loading account × product, for TODAY (R11.12).
+   Allocation = the buyer's ceiling, shared across dispatchers.
+   Available  = Allocation − Planned − Lifted. Planned grows as loads confirm. */
+var BAL = {};
+function balKey(term, sup, prod){ return term+'|'+sup+'|'+prod; }
+(function seedBalances(){
+  TERMS.forEach(function(t){
+    SUPS[t.name].forEach(function(row){
+      if (row[1]!=='contract') return;
+      Object.keys(PRODS).forEach(function(p){
+        var k=balKey(t.name,row[0],p);
+        BAL[k] = {
+          allocation: 8000+(H('al|'+k)%7)*1000,
+          lifted:     (H('lf|'+k)%4)*500,
+          planned:    (H('pl|'+k)%7+3)*700,
+          loadingNo:  loadingNo(row[0],p),
+          contract:   contractId(row[0],t.name,p),
+          mtq:        mtq(t.name,row[0],p)
+        };
+      });
+    });
+  });
+})();
+function available(b){ return b.allocation - b.planned - b.lifted; }
+
+/* The day's load orders — handed over by the shift planner. One row per
+   PACKED TRUCK (the unit of sourcing, settled 2026-12-07), not per delivery
+   order: the planner has already decided what rides on this truck. */
+var LOADS = [
+  { id:'L-2041', truck:'BT-7',  type:'Bobtail',    driver:'Arpita Shah',    shift:'06:00–14:00', stops:3, lines:[['UNL87',1200],['CLR DSL',900]] },
+  { id:'L-2042', truck:'TW-10', type:'Tank wagon', driver:'Marcus Webb',    shift:'06:00–14:00', stops:4, lines:[['UNL87',2000],['UNL91',1000],['CLR DSL',2000]] },
+  { id:'L-2043', truck:'PB-13', type:'Tank wagon', driver:'Linh Tran',      shift:'05:00–13:00', stops:5, lines:[['DYED DSL',2000],['CLR DSL',1500],['Kerosene',1000]] },
+  { id:'L-2044', truck:'HV-16', type:'Transport',  driver:'Diego Fuentes',  shift:'07:00–15:00', stops:3, lines:[['UNL87',2000],['UNL91',2000],['CLR DSL',2000],['DYED DSL',1500]] },
+  { id:'L-2045', truck:'LT-19', type:'Transport',  driver:'Samuel Okafor',  shift:'07:00–15:00', stops:4, lines:[['CLR DSL',2500],['DYED DSL',2500],['UNL87',2000]] },
+  { id:'L-2046', truck:'BT-22', type:'Bobtail',    driver:'Nadia Rahman',   shift:'08:00–16:00', stops:2, lines:[['Diesel DEF',700],['CLR DSL',1200]] },
+  { id:'L-2047', truck:'TW-25', type:'Tank wagon', driver:'Grace Okonkwo',  shift:'05:00–13:00', stops:4, lines:[['UNL87',2000],['Kerosene',1000]] },
+  { id:'L-2048', truck:'PB-28', type:'Tank wagon', driver:'Hector Alvarez', shift:'08:00–16:00', stops:3, lines:[['UNL91',1500],['CLR DSL',2000],['DYED DSL',1500]] },
+  { id:'L-2049', truck:'HV-31', type:'Transport',  driver:'Mei Lin Chow',   shift:'06:00–14:00', stops:5, lines:[['UNL87',2000],['CLR DSL',2000],['DYED DSL',2000],['Kerosene',1500]] }
+];
+LOADS.forEach(function(l){ l.terminal=null; l.src={}; l.committed={}; l.status='needs'; l.prod=l.lines[0][0]; });
+
+// A driver's PPC credential is carded against a supplier's loading account
+// (R11.6). Not carded = the pull will be refused at the rack.
+var CARDED = {};
+LOADS.forEach(function(l){
+  var all=['Kendrick Oil','Flint Hills','Sunoco','Valero','Gulf Spot','Permian Spot'];
+  CARDED[l.driver] = all.filter(function(s,i){ return R('cd|'+l.driver+'|'+s) > (i===0?0.05:0.28); });
+});
+function isCarded(driver, sup){ return (CARDED[driver]||[]).indexOf(sup)>=0; }
+
+function gallons(l, prod){ var x=l.lines.filter(function(r){ return r[0]===prod; })[0]; return x?x[1]:0; }
+function totalGal(l){ return l.lines.reduce(function(a,b){ return a+b[1]; },0); }
+
+/* ── State ─────────────────────────────────────────────────── */
+function loadById(id){ return LOADS.filter(function(l){ return l.id===id; })[0]; }
+
+
+/* ════════════════════════════════════════════════════════════
+   RENDER
+   ════════════════════════════════════════════════════════════ */
+function toast(msg, warn){
+  var t=el('tlToast'); t.textContent=msg; t.className='tl-toast on'+(warn?' warn':'');
+  clearTimeout(toast._t); toast._t=setTimeout(function(){ t.className='tl-toast'+(warn?' warn':''); }, 3200);
+}
+
+function prodChip(prod, gal){
+  var p=PRODS[prod];
+  return '<span class="pill neutral"><span class="tl-dot" style="background:'+p.color+'"></span>'+
+    esc(p.name)+' · <span class="num">'+n(gal)+'</span></span>';
+}
+
+/* ════════════════════════════════════════════════════════════
+   VERSION 2 — terminal first, with the whole supply model
+   ────────────────────────────────────────────────────────────
+   V1 takes one truck and asks where it loads. V2 takes one terminal and asks
+   what is going through it today. Around that sit the pieces the sourcing
+   work settled elsewhere:
+     · RACK MARKET decides which terminals are even in play (R11.2/R11.3)
+     · STARTING POINT (hub or the first ship-to) decides the miles, so it
+       decides the freight, so it decides the landed price
+     · the ENGINE ranks by landed cost; the BUYER publishes Preference 1–3
+       over that ranking and records WHY when the two disagree (R10.5) —
+       the reason belongs to the buyer, not to the dispatcher
+     · every price is read against the best one on the screen (+$0.0248)
+     · a product's gallons can be SPLIT across two sources (R10.6)
+     · a source that cannot cover the gallons says SHORT BY, and offers the
+       two ways out: split the load, or request more allocation (R11.11)
+     · OTHER LOADING OPTIONS is manual: terminal → supplier → supplier # →
+       loading #, for when none of the published three will do
+   ════════════════════════════════════════════════════════════ */
+
+/* ── More of the world: a second rack market, and what a supplier is ── */
+TERMS.push({ name:'Sinclair Cheyenne', op:'Sinclair',    mi:101.6 });
+TERMS.push({ name:'Frontier Cheyenne', op:'HF Sinclair', mi:108.2 });
+SUPS['Sinclair Cheyenne'] = [['Sinclair','contract'],['Kendrick Oil','contract'],['Permian Spot','spot']];
+SUPS['Frontier Cheyenne'] = [['HF Sinclair','contract'],['Gulf Spot','spot']];
+['Sinclair Cheyenne','Frontier Cheyenne'].forEach(function(tn){     // the balances the first seed never saw
+  SUPS[tn].forEach(function(row){
+    if (row[1]!=='contract') return;
+    Object.keys(PRODS).forEach(function(p){
+      var k=balKey(tn,row[0],p);
+      BAL[k]={ allocation:8000+(H('al|'+k)%7)*1000, lifted:(H('lf|'+k)%4)*500,
+               planned:(H('pl|'+k)%7+3)*700, loadingNo:loadingNo(row[0],p),
+               contract:contractId(row[0],tn,p), mtq:mtq(tn,row[0],p) };
+    });
+  });
+});
+
+var MARKETS = [
+  { name:'Denver rack',   terms:['Commerce City rack','Buckeye CC','Valero West'] },
+  { name:'Cheyenne rack', terms:['Sinclair Cheyenne','Frontier Cheyenne'] }
+];
+// Branded = the refiner's own barrel at the rack; unbranded = the same gallon
+// without the brand. The buyer's screens split on it, so this one does too.
+var SUP_BRAND = { 'Kendrick Oil':'branded', 'Flint Hills':'branded', 'Sunoco':'branded',
+  'Valero':'branded', 'Sinclair':'branded', 'HF Sinclair':'branded',
+  'Gulf Spot':'unbranded', 'Permian Spot':'unbranded' };
+// A purchase alias is the name the gallon is bought under. It is not the
+// product: one product is bought under several aliases, and the alias decides
+// which contracts are even open to you.
+var ALIASES = {
+  'UNL87':     ['UL87T — Unleaded 87 transport','UL87R — Unleaded 87 rack'],
+  'UNL91':     ['UL91T — Unleaded 91 transport','UL91P — Unleaded 91 premium'],
+  'CLR DSL':   ['DCT — Diesel clear transport','DCB — Diesel clear bulk'],
+  'DYED DSL':  ['DDT — Diesel dyed transport','DDS — Diesel dyed short truck'],
+  'Kerosene':  ['K1T — Kerosene #1 transport'],
+  'Diesel DEF':['DEFT — DEF transport']
+};
+var DEALS = [];                                     // day deals the buyer adds
+var AUDIT = [];                                     // every act on this screen
+var REQS  = {};                                     // allocation requests sent
+var BUYER_REASONS = [
+  'Protect supply where the monthly allocation is at risk.',
+  'Use the terminal with confirmed loading availability.',
+  'Hold the contract pace before the month ends.',
+  'Keep the branded barrel where the brand is committed.'
+];
+var V2DAY = new Date(2026,11,8);
+function fmtD(d){ return d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+d.getFullYear(); }
+function addD(d,n){ var x=new Date(d.getTime()); x.setDate(x.getDate()+n); return x; }
+function audit(what){ AUDIT.unshift({ t:new Date(), what:what }); }
+function clock(d){ return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+
+var V2 = { market:MARKETS[0].name, terminal:'Commerce City rack', from:'hub', origin:'Denver Hub',
+           brand:'all', at:{}, src:{}, alias:{}, instr:{}, manual:{}, urgent:{} };
+
+function termByName(nm){ return TERMS.filter(function(t){ return t.name===nm; })[0]; }
+function v2TerminalOf(id){ return V2.at[id]||null; }
+function v2LoadsAt(term){ return LOADS.filter(function(l){ return V2.at[l.id]===term; }); }
+function marketTerms(){ return (MARKETS.filter(function(m){ return m.name===V2.market; })[0]||MARKETS[0]).terms; }
+// The starting point moves the whole freight basis: from the hub it is the
+// terminal's own distance; from the first ship-to it is that leg instead.
+function v2Miles(term){
+  var t=termByName(term); if (!t) return 0;
+  return V2.from==='hub' ? t.mi : +(t.mi*(0.7+R('sp|'+term)*0.8)).toFixed(1);
+}
+function firstLeg(term){ return +(8+R('leg|'+term+'|'+V2.from)*26).toFixed(1); }
+function effFrom(term,sup,prod){
+  var d=addD(V2DAY,-Math.floor(R('ef|'+term+sup+prod)*5));
+  var hh=6+Math.floor(R('eh|'+term+sup+prod)*14), mm=(H('em|'+term+sup+prod)%4)*15;
+  return fmtD(d)+' '+('0'+hh).slice(-2)+':'+('0'+mm).slice(-2);
+}
+function brandOk(sup){ return V2.brand==='all' || SUP_BRAND[sup]===V2.brand; }
+function aliasOk(sup,prod,alias){ return !alias || R('ax|'+sup+'|'+alias) > 0.22; }
+function acctKey(e){ return e.terminal+'|'+e.supplier; }
+
+/* ── Every source for one product at one terminal, ranked twice ───── */
+function v2Sources(term, prod, gal, alias){
+  var mi=v2Miles(term), fr=freight(mi), rows=[];
+  (SUPS[term]||[]).forEach(function(row){
+    if (!brandOk(row[0]) || !aliasOk(row[0],prod,alias)) return;
+    if (row[1]==='contract'){
+      var b=BAL[balKey(term,row[0],prod)]; if (!b) return;
+      rows.push({ kind:'contract', terminal:term, supplier:row[0], mi:mi, loadingNo:b.loadingNo,
+        contract:b.contract, bal:b, mtq:b.mtq, eff:effFrom(term,row[0],prod),
+        mustLift:(b.mtq.status==='atrisk'||b.mtq.status==='behind'),
+        landed:+(basePrice(term,row[0],prod)+fr).toFixed(3) });
+    } else {
+      rows.push({ kind:'spot', terminal:term, supplier:row[0], mi:mi, loadingNo:null, contract:null,
+        bal:null, mtq:null, eff:effFrom(term,row[0],prod), mustLift:false,
+        landed:+(basePrice(term,row[0],prod)+0.04+fr).toFixed(3) });
+    }
+  });
+  // The BULK PLANT is our own stock, so it has no account and no allocation —
+  // but it is a real way to fill the truck, and the buyer reads it against the
+  // rack every morning. It belongs in the same ranking, not beside it.
+  BULK.forEach(function(bp){
+    rows.push({ kind:'bulk', terminal:term, supplier:bp.name, mi:bp.mi, loadingNo:null, contract:null,
+      bal:null, mtq:null, eff:'Own stock · today', mustLift:false,
+      landed:bulkLanded(prod) });
+  });
+  DEALS.forEach(function(d){
+    if (d.terminal!==term || d.product!==prod) return;
+    rows.push({ kind:'deal', terminal:term, supplier:d.supplier, mi:mi, loadingNo:null, contract:null,
+      bal:null, mtq:null, eff:'Day deal · today', mustLift:false, dealGal:d.gal, landed:+(d.price+fr).toFixed(3) });
+  });
+  if (!rows.length) return rows;
+  // The ENGINE ranks on landed cost alone.
+  rows.slice().sort(function(a,b){ return a.landed-b.landed; }).forEach(function(r,i){ r.engine=i+1; });
+  // The BUYER publishes three preferences: must-lift contracts first, then
+  // price. Where that disagrees with the engine, the buyer says why.
+  rows.filter(function(r){ return r.kind==='contract'; })
+      .sort(function(a,b){ if (a.mustLift!==b.mustLift) return a.mustLift?-1:1; return a.landed-b.landed; })
+      .slice(0,3).forEach(function(r,i){
+        r.pref=i+1;
+        if (r.engine!==r.pref) r.why=BUYER_REASONS[H('wh|'+r.terminal+r.supplier+prod)%BUYER_REASONS.length];
+      });
+  var best=Math.min.apply(null, rows.map(function(r){ return r.landed; }));
+  rows.forEach(function(r){ r.best=(r.landed===best); r.delta=+(r.landed-best).toFixed(4);
+    r.gal=gal; r.tlc=Math.round(gal*r.landed); });
+  rows.sort(function(a,b){ return (a.pref||9)-(b.pref||9) || a.landed-b.landed; });
+  return rows;
+}
+function prefOne(term, prod, alias, notSupplier){
+  var rows=v2Sources(term,prod,0,alias).filter(function(r){ return r.supplier!==notSupplier; });
+  return rows.filter(function(r){ return r.pref; })[0] || rows[0] || null;
+}
+
+/* ── The plan: entries per truck, per product ─────────────────────── */
+function v2Entries(id, prod){ return ((V2.src[id]||{})[prod])||[]; }
+function v2SetEntries(id, prod, arr){ V2.src[id]=V2.src[id]||{}; V2.src[id][prod]=arr; }
+function v2Place(id, term){
+  var l=loadById(id); if (!l) return;
+  if (!term){ delete V2.at[id]; delete V2.src[id]; renderV2(); audit(l.truck+' taken off the terminal');
+    toast(l.truck+' taken off the terminal'); return; }
+  V2.at[id]=term; V2.src[id]={};
+  l.lines.forEach(function(ln){
+    var p=prefOne(term, ln[0], (V2.alias[id]||{})[ln[0]]);
+    if (p) v2SetEntries(id, ln[0], [{ terminal:p.terminal, supplier:p.supplier, kind:p.kind, gal:ln[1] }]);
+  });
+  renderV2(); audit(l.truck+' placed at '+term+' · '+n(totalGal(l))+' gal');
+  toast(l.truck+' loads at '+term+' · '+n(totalGal(l))+' gal added to today’s plan');
+}
+// What this whole plan has put on one loading account today.
+function v2PlannedOn(term, sup, prod){
+  var g=0;
+  LOADS.forEach(function(l){
+    v2Entries(l.id, prod).forEach(function(e){ if (e.terminal===term && e.supplier===sup) g+=e.gal; });
+  });
+  return g;
+}
+function v2AvailFor(e, prod, selfGal){
+  var b=BAL[balKey(e.terminal,e.supplier,prod)];
+  if (!b) return null;                                           // spot and day deals carry no allocation
+  return b.allocation - b.planned - b.lifted - (v2PlannedOn(e.terminal,e.supplier,prod) - selfGal);
+}
+function v2TermGal(term){ return v2LoadsAt(term).reduce(function(a,l){ return a+totalGal(l); },0); }
+function v2LineGal(id, prod){ return v2Entries(id,prod).reduce(function(a,e){ return a+(+e.gal||0); },0); }
+
+/* ── Column 1 — the planned trucks ─────────────────────────────────── */
+function renderV2Trucks(){
+  var host=el('v2Trucks');
+  host.innerHTML = LOADS.map(function(l){
+    var at=v2TerminalOf(l.id), dos=1+(H('do|'+l.id)%3);
+    return '<div class="tl-truck'+(at?' placed':'')+'" draggable="true" data-id="'+l.id+'">'+
+      '<div class="tl-truck-h"><b>'+esc(l.truck)+'</b><span>'+esc(l.id)+'</span>'+
+        '<button class="tl-star'+(V2.urgent[l.id]?' on':'')+'" data-star="'+l.id+'" title="Mark this load as urgent">'+ICN.star+'</button></div>'+
+      '<div class="tl-truck-sub">'+esc(l.driver)+' · '+esc(l.shift)+' · <span class="num">'+n(totalGal(l))+'</span> gal</div>'+
+      '<div class="tl-truck-sub">Load window '+esc(l.shift.split('–')[0])+' · PO '+(10000+(H('po|'+l.id)%8999))+'</div>'+
+      '<div class="tl-card-prods">'+l.lines.map(function(ln){ return prodChip(ln[0],ln[1]); }).join('')+'</div>'+
+      '<div class="tl-truck-f">'+(at
+        ? '<span class="pill success">'+ICN.check+' '+esc(at)+'</span>'
+        : '<span class="pill caution">'+ICN.alert+' No terminal yet</span>')+
+        '<span class="pill neutral sm">'+ICN.link+' '+dos+(dos===1?' delivery order':' delivery orders')+'</span></div>'+
+    '</div>';
+  }).join('');
+  var placed = LOADS.filter(function(l){ return !!v2TerminalOf(l.id); }).length;
+  el('v2TruckN').textContent = (LOADS.length-placed)+' to place';
+  el('tlCount').textContent  = placed+' of '+LOADS.length+' placed';
+  host.querySelectorAll('.tl-truck').forEach(wireDrag);
+  host.querySelectorAll('[data-star]').forEach(function(b){
+    b.addEventListener('click', function(ev){ ev.stopPropagation();
+      V2.urgent[b.dataset.star]=!V2.urgent[b.dataset.star]; renderV2Trucks(); });
+  });
+}
+function wireDrag(card){
+  card.addEventListener('dragstart', function(ev){
+    ev.dataTransfer.setData('text/plain', card.dataset.id);
+    ev.dataTransfer.effectAllowed='move'; card.classList.add('drag');
+  });
+  card.addEventListener('dragend', function(){ card.classList.remove('drag'); });
+}
+
+/* ── Column 2 — the terminal ───────────────────────────────────────── */
+function renderV2Terminal(){
+  var terms=marketTerms();
+  if (terms.indexOf(V2.terminal)<0) V2.terminal=terms[0];
+  var term=V2.terminal, t=termByName(term);
+
+  /* toolbar — market, brand, starting point, the price feed and the two
+     acts the buyer's matrix carries (audit log, day deal) */
+  el('v2Tbar').innerHTML =
+    '<span class="tl-lab">Rack market</span>'+
+    '<select class="tl-sel" id="v2Market">'+MARKETS.map(function(m){
+      return '<option'+(V2.market===m.name?' selected':'')+'>'+esc(m.name)+'</option>'; }).join('')+'</select>'+
+    '<div class="tl-vseg" role="group" aria-label="Branded or unbranded">'+
+      [['all','All'],['branded','Branded'],['unbranded','Unbranded']].map(function(b){
+        return '<button class="tl-vsegb'+(V2.brand===b[0]?' on':'')+'" data-brand="'+b[0]+'">'+b[1]+'</button>'; }).join('')+'</div>'+
+    '<span class="tl-lab">Starting point</span>'+
+    '<select class="tl-sel" id="v2From">'+
+      '<option value="hub"'+(V2.from==='hub'?' selected':'')+'>Hub</option>'+
+      '<option value="shipto"'+(V2.from==='shipto'?' selected':'')+'>Ship to</option></select>'+
+    '<select class="tl-sel" id="v2Origin">'+(V2.from==='hub'
+      ? '<option>Denver Hub</option><option>Cheyenne Hub</option>'
+      : LOADS.map(function(l){ return '<option>'+esc(l.truck)+' — first drop</option>'; }).join(''))+'</select>'+
+    '<span class="sp"></span>'+
+    '<span class="tl-feed"><span class="dot"></span>Prices as of 06:30</span>'+
+    '<button class="tl-btn" id="v2Audit">'+ICN.hist+' Audit log</button>'+
+    '<button class="tl-btn" id="v2Deal">'+ICN.plus+' New day deal</button>';
+
+  el('v2Tabs').innerHTML = terms.map(function(nm){
+    var x=termByName(nm), g=v2TermGal(nm), c=v2LoadsAt(nm).length;
+    return '<button class="tl-ttab'+(V2.terminal===nm?' on':'')+'" data-term="'+esc(nm)+'">'+
+      '<b>'+esc(nm)+'</b><span>'+esc(x.op)+' · '+v2Miles(nm).toFixed(1)+' mi · '+n(g)+' gal planned'+
+      (c?' · '+c+(c===1?' truck':' trucks'):'')+'</span></button>';
+  }).join('');
+
+  /* demand coverage — what the delivery orders asked for against what the
+     load orders now plan (the buyer's question, asked on the dispatcher's
+     screen because this is where the planning happens) */
+  var plannedByProd={};
+  LOADS.forEach(function(l){ if (!v2TerminalOf(l.id)) return;
+    l.lines.forEach(function(ln){ plannedByProd[ln[0]]=(plannedByProd[ln[0]]||0)+ln[1]; }); });
+  var covProds=Object.keys(PRODS).filter(function(p){ return plannedByProd[p]; });
+  if (covProds.length<3) Object.keys(PRODS).forEach(function(p){ if (covProds.length<3 && covProds.indexOf(p)<0) covProds.push(p); });
+  var cov=covProds.slice(0,3).map(function(p){
+    var req=4000+(H('req|'+p)%14)*1000, pl=plannedByProd[p]||0, pct=Math.round(pl/req*100);
+    var left=req-pl;
+    return '<div class="tl-covc"><b><span class="tl-dot" style="background:'+PRODS[p].color+'"></span>'+esc(PRODS[p].name)+'</b>'+
+      '<div class="f">'+n(pl)+' / '+n(req)+' planned · '+pct+'% · '+
+        (left>=0?'<em>'+n(left)+' gal remaining</em>':'<em class="over">'+n(-left)+' gal over-planned</em>')+'</div>'+
+      '<div class="tl-covbar"><span class="'+(left<0?'over':'')+'" style="width:'+Math.min(100,pct)+'%"></span></div></div>';
+  }).join('');
+
+  /* the terminal's own matrix: loading accounts down, products across */
+  var prods=Object.keys(plannedByProd).filter(function(p){
+    return v2LoadsAt(term).some(function(l){ return gallons(l,p); }); });
+  if (!prods.length) prods=Object.keys(PRODS).slice(0,3);
+  prods=prods.slice(0,3);
+  var srcByProd={}; prods.forEach(function(p){ srcByProd[p]=v2Sources(term,p,1000,null); });
+  var accts={};
+  prods.forEach(function(p){ srcByProd[p].forEach(function(r){ if (r.kind==='contract') accts[r.supplier]=r; }); });
+  var acctList=Object.keys(accts);
+  var mx='<table class="tl-mx"><thead><tr>'+
+    '<th style="width:26%">Loading account · supplier</th>'+
+    '<th style="width:15%">Effective from</th>'+
+    prods.map(function(p){ return '<th>'+esc(PRODS[p].name)+'</th>'; }).join('')+
+    '<th style="width:20%">Allocation today'+
+      '<div class="tl-legend"><i><span class="k" style="background:var(--fp-outline-2)"></span>Lifted</i>'+
+      '<i><span class="k" style="background:var(--fp-banner-accent-caution)"></span>Planned</i>'+
+      '<i><span class="k" style="background:var(--status-success)"></span>Available</i></div></th>'+
+    '</tr></thead><tbody>'+
+    (acctList.length ? acctList.map(function(sup){
+      var any=accts[sup], b0=any.bal;
+      var cells=prods.map(function(p){
+        var r=srcByProd[p].filter(function(x){ return x.supplier===sup; })[0];
+        if (!r) return '<td><span class="tl-px"><b>N/A</b></span></td>';
+        return '<td><span class="tl-px"><b>$'+r.landed.toFixed(4)+'</b>'+
+          (r.best?'<span class="d best">Best price</span>':'<span class="d up">+$'+r.delta.toFixed(4)+'</span>')+
+          '<span class="r"><span class="tl-eng">Engine #'+r.engine+'</span>'+
+            (r.pref?'<span class="tl-pref'+(r.why?' why':'')+'"'+
+              (r.why?' title="Engine #'+r.engine+' → Preference '+r.pref+' — '+esc(r.why)+'"':'')+
+              '>Preference '+r.pref+'</span>':'')+
+            (r.mustLift?'<span class="pill caution sm">Must lift</span>':'')+'</span>'+
+        '</span></td>';
+      }).join('');
+      var p0=prods[0], bb=BAL[balKey(term,sup,p0)];
+      var mine=v2PlannedOn(term,sup,p0);
+      var av=bb.allocation-bb.planned-bb.lifted-mine, pct=Math.round(Math.max(0,av)/bb.allocation*100);
+      function pc(v){ return (Math.max(0,v)/bb.allocation*100).toFixed(1)+'%'; }
+      var win='Contract '+fmtD(addD(V2DAY,bb.mtq.daysLeft-29))+' – '+fmtD(addD(V2DAY,bb.mtq.daysLeft));
+      return '<tr><td><span class="tl-acct-nm"><b>'+esc(bb.loadingNo)+'</b><i>'+esc(sup)+' · '+esc(SUP_BRAND[sup]||'branded')+'</i>'+
+          '<i>Contract '+esc(bb.contract)+' · '+esc(term)+' · TX</i></span></td>'+
+        '<td><span class="tl-acct-nm"><i>'+esc(any.eff)+'</i><i>'+esc(win)+'</i>'+
+          '<i>'+bb.mtq.daysLeft+' days remaining</i></span></td>'+
+        cells+
+        '<td><div class="tl-alloc"><div class="tl-bar">'+
+            '<span class="tl-seg lf" style="width:'+pc(bb.lifted)+'"></span>'+
+            '<span class="tl-seg pl" style="width:'+pc(bb.planned)+'"></span>'+
+            '<span class="tl-seg yr" style="width:'+pc(mine)+'"></span>'+
+            '<span class="tl-seg av" style="width:'+pc(av)+'"></span></div>'+
+          '<div class="tl-ratio">'+n(Math.max(0,av))+' / '+n(bb.allocation)+' · '+pct+'% remaining</div>'+
+          '<div class="tl-lg"><i>'+n(bb.lifted)+' lifted</i><i class="pl">'+n(bb.planned)+' planned</i>'+
+            (mine?'<i class="yr">'+n(mine)+' this plan</i>':'')+'</div>'+
+          '<span class="pill '+(bb.mtq.status==='atrisk'?'critical':bb.mtq.status==='behind'?'caution':bb.mtq.status==='onpace'?'success':'neutral')+' sm">'+esc(bb.mtq.label)+'</span>'+
+          (REQS[term+'|'+sup]?'<span class="pill info sm">Allocation requested</span>':'')+
+        '</div></td></tr>';
+    }).join('') : '<tr><td colspan="'+(3+prods.length)+'"><div class="tl-empty">No loading account at this terminal matches the market and brand filter.</div></td></tr>')+
+    '</tbody></table>';
+
+  /* contract against spot and the bulk plant — the comparison the Figma
+     screens never make, kept because it is the only place the three meet */
+  var cmp='<div class="tl-cmp head"><span>Product</span><span>Contract</span><span>Spot and day deals</span><span>Bulk plant</span></div>';
+  cmp += prods.map(function(p){
+    var rows=srcByProd[p];
+    var c=rows.filter(function(r){ return r.kind==='contract'; })[0];
+    var s=rows.filter(function(r){ return r.kind!=='contract'; }).sort(function(a,b){ return a.landed-b.landed; })[0];
+    var bulk={ supplier:BULK[0].name, landed:bulkLanded(p) };
+    var cands=[]; if (c) cands.push(c.landed); if (s) cands.push(s.landed); cands.push(bulk.landed);
+    var best=Math.min.apply(null,cands);
+    function cell(v,sub,tag){
+      if (v==null) return '<span class="tl-cell"><b>N/A</b><i>none here</i></span>';
+      return '<span class="tl-cell'+(v===best?' best':'')+'"><b>$'+v.toFixed(4)+'</b>'+
+        (v===best?'<i style="color:var(--status-success)">Best price</i>':'<i>+$'+(v-best).toFixed(4)+'</i>')+
+        '<i>'+sub+'</i>'+(tag||'')+'</span>';
+    }
+    return '<div class="tl-cmp">'+
+      '<span class="tl-prod"><span class="tl-dot" style="background:'+PRODS[p].color+'"></span>'+esc(PRODS[p].name)+'</span>'+
+      cell(c?c.landed:null, c?esc(c.supplier)+' · '+esc(c.loadingNo):'', c&&c.mustLift?'<span class="pill caution sm">Must lift</span>':'')+
+      cell(s?s.landed:null, s?esc(s.supplier)+(s.kind==='deal'?' · day deal':' · no contract'):'')+
+      cell(bulk.landed, 'Own stock · 0.5 mi')+
+    '</div>';
+  }).join('');
+
+  var route='<div class="tl-route"><b>'+(V2.from==='hub'?'Denver Hub':'First ship-to')+'</b>'+
+    '<span class="arrow"></span><span class="leg"><b>'+esc(term)+'</b><span class="mi">'+v2Miles(term).toFixed(1)+' mi</span></span>'+
+    '<span class="arrow"></span><span class="leg">First drop<span class="mi">'+firstLeg(term).toFixed(1)+' mi</span></span>'+
+    '<button class="tl-mini" id="v2Map" style="margin-left:auto">'+ICN.map+' View on map</button></div>';
+
+  el('v2Body').innerHTML =
+    '<div class="tl-u-card">'+
+      '<div class="tl-u-head"><div><h2>'+ICN.fuel+' '+esc(term)+'</h2>'+
+        '<div class="sub">'+esc(t.op)+' · '+esc(V2.market)+' · '+v2Miles(term).toFixed(1)+' mi from the '+
+        (V2.from==='hub'?'hub':'first ship-to')+' · '+n(v2TermGal(term))+' gal planned here today</div></div>'+
+        '<span class="pill neutral num">'+v2LoadsAt(term).length+' trucks</span></div>'+
+      '<div class="tl-sect"><div class="tl-sect-t">Demand coverage<em>Gallons the delivery orders asked for, against what the load orders plan</em></div>'+
+        '<div class="tl-sect-b"><div class="tl-cov">'+cov+'</div></div></div>'+
+      '<div class="tl-sect"><div class="tl-sect-t">Sourcing matrix<em>The engine ranks on landed cost; the buyer publishes Preference 1–3 and says why</em></div>'+
+        '<div class="tl-sect-b">'+route+'<div class="tl-tbl" style="margin-top:12px;overflow-x:auto">'+mx+'</div></div></div>'+
+      '<div class="tl-sect"><div class="tl-sect-t">Contract, spot and bulk<em>Landed per gallon, side by side</em></div>'+
+        '<div class="tl-sect-b"><div class="tl-tbl">'+cmp+'</div></div></div>'+
+    '</div>';
+
+  el('v2Market').addEventListener('change', function(){ V2.market=this.value; renderV2(); });
+  el('v2From').addEventListener('change', function(){ V2.from=this.value; renderV2();
+    toast('Freight now measured from the '+(V2.from==='hub'?'hub':'first ship-to')+' — every landed price moved with it.'); });
+  el('v2Audit').addEventListener('click', openAudit);
+  el('v2Deal').addEventListener('click', openDeal);
+  var mp=el('v2Map'); if (mp) mp.addEventListener('click', openMap);
+  el('v2Tbar').querySelectorAll('[data-brand]').forEach(function(b){
+    b.addEventListener('click', function(){ V2.brand=b.dataset.brand; renderV2(); });
+  });
+  el('v2Tabs').querySelectorAll('.tl-ttab').forEach(function(b){
+    b.addEventListener('click', function(){ V2.terminal=b.dataset.term; renderV2(); });
+    b.addEventListener('dragover', function(ev){ ev.preventDefault(); b.classList.add('drop'); });
+    b.addEventListener('dragleave', function(){ b.classList.remove('drop'); });
+    b.addEventListener('drop', function(ev){ ev.preventDefault(); b.classList.remove('drop');
+      var id=ev.dataTransfer.getData('text/plain'); if (!id) return;
+      V2.terminal=b.dataset.term; v2Place(id, b.dataset.term); });
+  });
+}
+
+/* ── Column 3 — the dock, where the load order is actually built ───── */
+function srcCard(l, prod, e, i, entries){
+  var all=v2Sources(e.terminal, prod, e.gal, (V2.alias[l.id]||{})[prod]);
+  var r=all.filter(function(x){ return x.supplier===e.supplier && x.terminal===e.terminal; })[0];
+  var av=e.kind==='bulk' ? bulkStock(prod)-bulkPlanned(prod, l.id) : v2AvailFor(e, prod, e.gal);
+  var short = av!=null && e.gal>av ? e.gal-av : 0;
+  var tag = r ? (r.kind==='contract' ? '<span class="pill info sm">Contract</span>'
+               : r.kind==='deal' ? '<span class="pill success sm">Day deal</span>'
+               : r.kind==='bulk' ? '<span class="pill neutral sm">Bulk plant</span>'
+               : '<span class="pill neutral sm">Spot</span>') : '';
+  return '<div class="tl-src'+(short?' short':'')+'" data-i="'+i+'">'+
+    '<div class="tl-src-h"><b>'+esc(e.terminal)+'</b>'+tag+
+      '<span class="tlc">$'+(r?n(Math.round(e.gal*r.landed)):'–')+'</span></div>'+
+    '<div class="tl-src-sub">'+esc(e.supplier)+(r&&r.loadingNo?' · '+esc(r.loadingNo):'')+
+      (r?' · $'+r.landed.toFixed(4)+'/gal'+(r.best?' · <span style="color:var(--status-success)">Best price</span>':' · +$'+r.delta.toFixed(4)):'')+'</div>'+
+    (av!=null?'<div class="tl-src-sub">'+n(Math.max(0,av))+' gal '+(e.kind==='bulk'?'on hand at the bulk plant':'available on this account')+'</div>':
+              '<div class="tl-src-sub">No allocation — '+(r&&r.kind==='deal'?'day deal':r&&r.kind==='bulk'?'our own stock':'spot lift')+'</div>')+
+    (short?'<div class="tl-src-sub" style="color:var(--status-failed)">'+ICN.alert+' Short by '+n(short)+' gal</div>':'')+
+    '<div class="tl-src-acts">'+
+      '<input class="tl-qty" type="number" value="'+e.gal+'" data-qty="'+i+'" aria-label="Gallons from this source">'+
+      '<button class="tl-mini" data-split="'+i+'">'+ICN.plus+' Split load</button>'+
+      (short?'<button class="tl-mini" data-req="'+i+'">Request allocation</button>':'')+
+      (entries.length>1?'<button class="tl-mini" data-rm="'+i+'">Remove</button>':'')+
+      (REQS[acctKey(e)]?'<span class="pill info sm">Allocation requested</span>':'')+
+    '</div></div>';
+}
+function renderV2Dock(){
+  var term=V2.terminal, loads=v2LoadsAt(term);
+  el('v2DockHead').innerHTML='<b>Loading at '+esc(term)+'</b>'+
+    '<span>'+loads.length+(loads.length===1?' truck':' trucks')+' · '+n(v2TermGal(term))+' gal planned today</span>';
+
+  el('v2Dock').innerHTML = loads.length ? loads.map(function(l){
+    var lines=l.lines.map(function(ln){
+      var prod=ln[0], entries=v2Entries(l.id,prod), sum=v2LineGal(l.id,prod);
+      var aliases=ALIASES[prod]||[], chosen=(V2.alias[l.id]||{})[prod]||'';
+      var man=V2.manual[l.id+'|'+prod];
+      return '<div class="tl-line" data-prod="'+esc(prod)+'" data-load="'+l.id+'">'+
+        '<div class="tl-line-h"><span class="tl-dot" style="background:'+PRODS[prod].color+'"></span>'+
+          '<b>'+esc(PRODS[prod].name)+'</b><span class="g">'+n(ln[1])+' gal</span></div>'+
+        '<div class="tl-alias"><select class="tl-sel" data-alias="'+esc(prod)+'">'+
+          '<option value="">Select purchase alias</option>'+
+          aliases.map(function(a){ return '<option'+(chosen===a?' selected':'')+'>'+esc(a)+'</option>'; }).join('')+
+          '</select></div>'+
+        entries.map(function(e,i){ return srcCard(l,prod,e,i,entries); }).join('')+
+        (sum!==ln[1]?'<div class="tl-sum-bad">'+ICN.alert+' Sources add up to '+n(sum)+' of '+n(ln[1])+' gal</div>':'')+
+        '<button class="tl-mini" data-manual="'+esc(prod)+'">'+(man?'Hide':'Other loading options')+'</button>'+
+        (man?manualHtml(l,prod):'')+
+      '</div>';
+    }).join('');
+    return '<div class="tl-docked" data-id="'+l.id+'">'+
+      '<div class="tl-docked-h" draggable="true" data-id="'+l.id+'"><b>'+esc(l.truck)+'</b>'+
+        '<span>'+esc(l.id)+' · '+n(totalGal(l))+' gal</span>'+
+        (V2.urgent[l.id]?'<span class="pill critical sm">Urgent</span>':'')+
+        '<button class="tl-x" data-drop="'+l.id+'" title="Take this truck off the terminal">'+ICN.x+'</button></div>'+
+      lines+
+      '<div class="tl-line"><div class="tl-line-h"><b>Loading instructions</b></div>'+
+        '<textarea class="tl-instr" data-instr="'+l.id+'" placeholder="Anything the driver needs at the rack…">'+esc(V2.instr[l.id]||'')+'</textarea></div>'+
+    '</div>';
+  }).join('') : '<div class="tl-drop">Drag a planned truck here to load it at '+esc(term)+'.</div>';
+
+  // what the dock adds, account by account
+  var byAcct={};
+  loads.forEach(function(l){ l.lines.forEach(function(ln){
+    v2Entries(l.id,ln[0]).forEach(function(e){
+      var k=e.terminal+'|'+e.supplier+'|'+ln[0];
+      byAcct[k]=byAcct[k]||{ prod:ln[0], e:e, gal:0 }; byAcct[k].gal+=(+e.gal||0);
+    });
+  }); });
+  var keys=Object.keys(byAcct);
+  el('v2DockFoot').innerHTML='<div class="tl-dockfoot-t">What this adds</div>'+
+    (keys.length ? '<div class="tl-adds">'+keys.map(function(k){
+      var x=byAcct[k], b=BAL[balKey(x.e.terminal,x.e.supplier,x.prod)];
+      var av=b? b.allocation-b.planned-b.lifted-v2PlannedOn(x.e.terminal,x.e.supplier,x.prod) : null;
+      return '<div class="tl-add'+(av!=null&&av<0?' over':'')+'"><span class="l"><span class="tl-dot" style="background:'+PRODS[x.prod].color+'"></span>'+
+        esc(PRODS[x.prod].name)+' · '+esc(b?b.loadingNo:x.e.supplier)+'</span>'+
+        '<span class="r">+'+n(x.gal)+' gal · '+(av==null?'no allocation':av<0?n(-av)+' over':n(av)+' left')+'</span></div>';
+    }).join('')+'</div>'
+    : '<div class="tl-add"><span class="l">Nothing yet</span><span class="r">–</span></div>');
+
+  var zone=el('v2Dock');
+  if (!zone.dataset.wired){
+    zone.dataset.wired='1';
+    zone.addEventListener('dragover', function(ev){ ev.preventDefault(); zone.classList.add('over'); });
+    zone.addEventListener('dragleave', function(ev){ if (ev.target===zone) zone.classList.remove('over'); });
+    zone.addEventListener('drop', function(ev){ ev.preventDefault(); zone.classList.remove('over');
+      var id=ev.dataTransfer.getData('text/plain'); if (id) v2Place(id, V2.terminal); });
+  }
+  zone.querySelectorAll('.tl-docked-h').forEach(wireDrag);
+  zone.querySelectorAll('[data-drop]').forEach(function(b){
+    b.addEventListener('click', function(ev){ ev.stopPropagation(); v2Place(b.dataset.drop, null); });
+  });
+  zone.querySelectorAll('[data-instr]').forEach(function(x){
+    x.addEventListener('change', function(){ V2.instr[x.dataset.instr]=x.value; });
+  });
+  zone.querySelectorAll('.tl-line').forEach(function(line){
+    var id=line.dataset.load, prod=line.dataset.prod;
+    line.querySelectorAll('[data-alias]').forEach(function(sel){
+      sel.addEventListener('change', function(){
+        V2.alias[id]=V2.alias[id]||{}; V2.alias[id][prod]=sel.value;
+        var p=prefOne(V2.terminal, prod, sel.value);                 // the alias changes which contracts are open
+        var l=loadById(id);
+        if (p) v2SetEntries(id, prod, [{ terminal:p.terminal, supplier:p.supplier, kind:p.kind, gal:gallons(l,prod) }]);
+        renderV2(); toast(sel.value ? 'Purchase alias set — the contracts open to this line changed.' : 'Purchase alias cleared.');
+      });
+    });
+    line.querySelectorAll('[data-qty]').forEach(function(inp){
+      inp.addEventListener('change', function(){
+        var es=v2Entries(id,prod).slice(); es[+inp.dataset.qty].gal=Math.max(0,parseInt(inp.value,10)||0);
+        v2SetEntries(id,prod,es); renderV2();
+      });
+    });
+    line.querySelectorAll('[data-split]').forEach(function(b){
+      b.addEventListener('click', function(){ openSplit(id, prod, +b.dataset.split); });
+    });
+    line.querySelectorAll('[data-rm]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var es=v2Entries(id,prod).slice(), gone=es.splice(+b.dataset.rm,1)[0];
+        es[0].gal+=gone.gal; v2SetEntries(id,prod,es); renderV2();
+      });
+    });
+    line.querySelectorAll('[data-req]').forEach(function(b){
+      b.addEventListener('click', function(){ openRequest(id, prod, +b.dataset.req); });
+    });
+    line.querySelectorAll('[data-manual]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var k=id+'|'+prod; V2.manual[k]=!V2.manual[k]; renderV2Dock();
+      });
+    });
+  });
+  wireManual();
+}
+// Other loading options: no list to pick from, a path to type — terminal,
+// supplier, the supplier's own number, then the loading number.
+function manualHtml(l, prod){
+  var k=l.id+'|'+prod, cur=v2Entries(l.id,prod)[0]||{};
+  var sups=(SUPS[cur.terminal]||SUPS[V2.terminal]||[]).map(function(r){ return r[0]; });
+  return '<div class="tl-manual" data-mk="'+esc(k)+'">'+
+    '<div><label>Terminal</label><select class="tl-sel" data-m="term">'+
+      TERMS.map(function(t){ return '<option'+(cur.terminal===t.name?' selected':'')+'>'+esc(t.name)+'</option>'; }).join('')+'</select></div>'+
+    '<div><label>Supplier</label><select class="tl-sel" data-m="sup">'+
+      sups.map(function(s){ return '<option'+(cur.supplier===s?' selected':'')+'>'+esc(s)+'</option>'; }).join('')+'</select></div>'+
+    '<div><label>Supplier #</label><select class="tl-sel" data-m="supno">'+
+      sups.map(function(s){ return '<option>'+esc(s.split(' ')[0].toUpperCase())+'-'+(100+(H('sn|'+s)%899))+'</option>'; }).join('')+'</select></div>'+
+    '<div><label>Loading #</label><select class="tl-sel" data-m="ldn">'+
+      sups.map(function(s){ return '<option>'+esc(loadingNo(s,prod))+'</option>'; }).join('')+'</select></div>'+
+  '</div>';
+}
+function wireManual(){
+  document.querySelectorAll('[data-mk]').forEach(function(box){
+    var parts=box.dataset.mk.split('|'), id=parts[0], prod=parts[1];
+    box.querySelectorAll('select').forEach(function(sel){
+      sel.addEventListener('change', function(){
+        var term=box.querySelector('[data-m="term"]').value, sup=box.querySelector('[data-m="sup"]').value;
+        var es=v2Entries(id,prod).slice();
+        if (!es.length) return;
+        es[0]={ terminal:term, supplier:sup, kind:'contract', gal:es[0].gal };
+        v2SetEntries(id,prod,es); renderV2();
+        audit(loadById(id).truck+' · '+PRODS[prod].name+' set by hand to '+sup+' at '+term);
+        toast('Source set by hand — '+sup+' at '+term+'.');
+      });
+    });
+  });
+}
+
+/* ── Dialogs ───────────────────────────────────────────────────────── */
+function modal(html){ var m=el('tlModal'); m.innerHTML='<div class="tl-sheet">'+html+'</div>'; m.hidden=false;
+  m.querySelectorAll('[data-close]').forEach(function(b){ b.addEventListener('click', closeModal); }); }
+function closeModal(){ el('tlModal').hidden=true; el('tlModal').innerHTML=''; }
+
+function openSplit(id, prod, i){
+  var l=loadById(id), es=v2Entries(id,prod), e=es[i];
+  var av=v2AvailFor(e, prod, e.gal), short=(av!=null && e.gal>av) ? e.gal-av : 0;
+  var suggest=short||Math.round(e.gal/2);
+  modal('<div class="tl-sheet-h"><div><h3>Split this load</h3>'+
+      '<div class="sub">'+esc(PRODS[prod].name)+' · '+esc(l.truck)+' · '+n(e.gal)+' gal on '+esc(e.supplier)+'</div></div></div>'+
+    '<div class="tl-sheet-b">'+
+      (short?'<div class="tl-ban warning"><span class="tl-ban-tag warning">'+ICN.alert+'Short</span>'+
+        '<span class="tl-ban-t">This source is short by '+n(short)+' gal</span>'+
+        '<span class="tl-ban-d">The shortfall is filled in below.</span></div>':'')+
+      '<div class="tl-field"><label>Gallons to move to a second source</label>'+
+        '<input id="splitGal" type="number" value="'+suggest+'" max="'+e.gal+'"></div>'+
+      '<div class="tl-field"><label>Second source</label><div class="tl-src-sub" id="splitWho">—</div></div>'+
+    '</div>'+
+    '<div class="tl-sheet-f"><button class="tl-btn" data-close>Cancel</button>'+
+      '<button class="tl-btn pri" id="splitGo">Split load</button></div>');
+  var p=prefOne(V2.terminal, prod, (V2.alias[id]||{})[prod], e.supplier);
+  el('splitWho').textContent = p ? p.supplier+' · '+p.terminal+(p.loadingNo?' · '+p.loadingNo:'')+' · $'+p.landed.toFixed(4)+'/gal'
+                                 : 'No second source available';
+  el('splitGo').addEventListener('click', function(){
+    var g=Math.max(1, Math.min(e.gal, parseInt(el('splitGal').value,10)||0));
+    if (!p) return;
+    var arr=es.slice(); arr[i]={ terminal:e.terminal, supplier:e.supplier, kind:e.kind, gal:e.gal-g };
+    arr.splice(i+1,0,{ terminal:p.terminal, supplier:p.supplier, kind:p.kind, gal:g });
+    v2SetEntries(id,prod,arr); closeModal(); renderV2();
+    audit(l.truck+' · '+PRODS[prod].name+' split: '+n(g)+' gal to '+p.supplier);
+    toast(n(g)+' gal moved to '+p.supplier+' — the line is now split across two sources.');
+  });
+}
+
+function openRequest(id, prod, i){
+  var l=loadById(id), e=v2Entries(id,prod)[i];
+  var av=v2AvailFor(e, prod, e.gal), short=Math.max(0, e.gal-(av||0));
+  modal('<div class="tl-sheet-h"><div><h3>Request allocation</h3>'+
+      '<div class="sub">'+esc(e.supplier)+' · '+esc(e.terminal)+' · '+esc(PRODS[prod].name)+'</div></div></div>'+
+    '<div class="tl-sheet-b">'+
+      '<div class="tl-ban warning"><span class="tl-ban-tag warning">'+ICN.alert+'Short</span>'+
+        '<span class="tl-ban-t">Short by '+n(short)+' gal on today’s allocation</span>'+
+        '<span class="tl-ban-d">'+esc(l.truck)+' needs '+n(e.gal)+' gal.</span></div>'+
+      '<div class="tl-grid2"><div class="tl-field"><label>Gallons requested</label>'+
+        '<input id="reqGal" type="number" value="'+short+'"></div>'+
+        '<div class="tl-field"><label>Needed for</label><input value="Today · '+esc(fmtD(V2DAY))+'" readonly></div></div>'+
+      '<div class="tl-field"><label>Reason</label>'+
+        '<textarea id="reqWhy" placeholder="Why the buyer should raise today’s ceiling…"></textarea></div>'+
+    '</div>'+
+    '<div class="tl-sheet-f"><button class="tl-btn" data-close>Cancel</button>'+
+      '<button class="tl-btn pri" id="reqGo" disabled>Notify buyer</button></div>');
+  el('reqWhy').addEventListener('input', function(){ el('reqGo').disabled = !this.value.trim(); });
+  el('reqGo').addEventListener('click', function(){
+    REQS[acctKey(e)]=true; closeModal(); renderV2();
+    audit('Allocation requested · '+e.supplier+' at '+e.terminal+' · '+n(parseInt(el('reqGal')?el('reqGal').value:short,10)||short)+' gal');
+    toast('Request sent to the buyer — the account shows as requested until they answer.');
+  });
+}
+
+function openAudit(){
+  modal('<div class="tl-sheet-h"><div><h3>Audit log</h3>'+
+      '<div class="sub">Every act on today’s plan, newest first</div></div></div>'+
+    '<div class="tl-sheet-b"><div class="tl-audit">'+
+      (AUDIT.length?AUDIT.map(function(a){
+        return '<div class="tl-auditrow"><span class="t">'+clock(a.t)+'</span><span>'+esc(a.what)+'</span></div>'; }).join('')
+      :'<div class="tl-empty">Nothing yet today.</div>')+
+    '</div></div>'+
+    '<div class="tl-sheet-f"><button class="tl-btn" data-close>Close</button></div>');
+}
+
+function openDeal(){
+  var terms=marketTerms();
+  modal('<div class="tl-sheet-h"><div><h3>New day deal</h3>'+
+      '<div class="sub">A price agreed for today only — it joins the options as a day deal</div></div></div>'+
+    '<div class="tl-sheet-b">'+
+      '<div class="tl-grid2">'+
+        '<div class="tl-field"><label>Terminal</label><select id="dlTerm">'+terms.map(function(t){ return '<option>'+esc(t)+'</option>'; }).join('')+'</select></div>'+
+        '<div class="tl-field"><label>Supplier</label><select id="dlSup">'+Object.keys(SUP_BRAND).map(function(s){ return '<option>'+esc(s)+'</option>'; }).join('')+'</select></div>'+
+        '<div class="tl-field"><label>Product</label><select id="dlProd">'+Object.keys(PRODS).map(function(p){ return '<option value="'+esc(p)+'">'+esc(PRODS[p].name)+'</option>'; }).join('')+'</select></div>'+
+        '<div class="tl-field"><label>Price per gallon</label><input id="dlPrice" type="number" step="0.0001" value="2.8500"></div>'+
+        '<div class="tl-field"><label>Gallons offered</label><input id="dlGal" type="number" value="10000"></div>'+
+        '<div class="tl-field"><label>Good for</label><input value="Today only" readonly></div>'+
+      '</div></div>'+
+    '<div class="tl-sheet-f"><button class="tl-btn" data-close>Cancel</button>'+
+      '<button class="tl-btn pri" id="dlGo">Add day deal</button></div>');
+  el('dlGo').addEventListener('click', function(){
+    var d={ terminal:el('dlTerm').value, supplier:el('dlSup').value, product:el('dlProd').value,
+            price:parseFloat(el('dlPrice').value)||0, gal:parseInt(el('dlGal').value,10)||0 };
+    DEALS.push(d); closeModal(); renderV2();
+    audit('Day deal added · '+d.supplier+' at '+d.terminal+' · $'+d.price.toFixed(4)+'/gal');
+    toast('Day deal added — it now sits beside the contracts for '+PRODS[d.product].name+'.');
+  });
+}
+
+function openMap(){
+  var term=V2.terminal, mi=v2Miles(term), leg=firstLeg(term);
+  var W=520, y=92;
+  modal('<div class="tl-sheet-h"><div><h3>'+esc(term)+' on the route</h3>'+
+      '<div class="sub">Starting point: '+(V2.from==='hub'?'Denver Hub':'the first ship-to')+' · the legs this plan drives</div></div></div>'+
+    '<div class="tl-sheet-b"><svg viewBox="0 0 '+W+' 170" style="width:100%;height:auto">'+
+      '<line x1="60" y1="'+y+'" x2="260" y2="'+y+'" stroke="var(--fp-outline-2)" stroke-width="2"/>'+
+      '<line x1="260" y1="'+y+'" x2="460" y2="'+y+'" stroke="var(--fp-outline-2)" stroke-width="2" stroke-dasharray="5 4"/>'+
+      '<circle cx="60" cy="'+y+'" r="9" fill="var(--fp-ink-3)"/>'+
+      '<circle cx="260" cy="'+y+'" r="11" fill="var(--brand)"/>'+
+      '<circle cx="460" cy="'+y+'" r="9" fill="var(--status-success)"/>'+
+      '<text x="60" y="'+(y+30)+'" text-anchor="middle" font-size="12" fill="var(--fp-ink-1)">'+(V2.from==='hub'?'Denver Hub':'First ship-to')+'</text>'+
+      '<text x="260" y="'+(y+30)+'" text-anchor="middle" font-size="12" fill="var(--fp-ink-1)">'+esc(term)+'</text>'+
+      '<text x="460" y="'+(y+30)+'" text-anchor="middle" font-size="12" fill="var(--fp-ink-1)">First drop</text>'+
+      '<text x="160" y="'+(y-12)+'" text-anchor="middle" font-size="12" fill="var(--fp-ink-3)">'+mi.toFixed(1)+' mi</text>'+
+      '<text x="360" y="'+(y-12)+'" text-anchor="middle" font-size="12" fill="var(--fp-ink-3)">'+leg.toFixed(1)+' mi</text>'+
+    '</svg>'+
+    '<div class="tl-src-sub">Freight is charged on the first leg: $'+freight(mi).toFixed(4)+' a gallon at '+mi.toFixed(1)+' mi.</div></div>'+
+    '<div class="tl-sheet-f"><button class="tl-btn" data-close>Close</button></div>');
+}
+
+/* ── Recommendations ────────────────────────────────────
+   The dispatcher plans one truck at a time; the engine plans all nine at once.
+   For every truck it prices the WHOLE line-up at EVERY terminal in the world —
+   contracts, rack spot and the bulk plant together, landed, freight from the
+   chosen starting point included — and keeps the cheapest read that today's
+   allocation can actually cover. Against the plan on screen that gives three
+   kinds of answer:
+     PLACE   — this truck has no terminal yet, and here is its cheapest one
+     MOVE    — it is at the wrong terminal, and the move is worth $X
+     SWITCH  — right terminal, wrong accounts
+   A move worth less than $20 is noise, not a recommendation, so it is dropped.
+   ────────────────────────────────────────────────── */
+var REC_MIN = 20;
+
+// gallons THIS truck already has on that account, so the allocation it is
+// itself filling is never counted against it
+function recOwnOn(l, term, sup, prod){
+  return v2Entries(l.id, prod).reduce(function(a,e){
+    return a + (e.terminal===term && e.supplier===sup ? (+e.gal||0) : 0); }, 0);
+}
+// The engine plans the WHOLE fleet in one pass, so it keeps a ledger of what it
+// has already spoken for — bulk stock and loading accounts both. Without it
+// every truck is told to take the same cheap gallons, nine times over.
+function recAvail(l, r, prod, led){
+  led = led || { bulk:{}, acct:{} };
+  if (r.kind==='bulk')
+    return bulkStock(prod) - bulkPlanned(prod, l.id) - (led.bulk[prod]||0);
+  if (r.kind!=='contract' || !r.bal) return null;      // spot and day deals carry no ceiling
+  var b=r.bal, k=balKey(r.terminal, r.supplier, prod);
+  return b.allocation - b.planned - b.lifted
+       - (v2PlannedOn(r.terminal, r.supplier, prod) - recOwnOn(l, r.terminal, r.supplier, prod))
+       - (led.acct[k]||0);
+}
+function recCommit(plan, led){
+  plan.lines.forEach(function(x){
+    if (x.r.kind==='bulk') led.bulk[x.prod]=(led.bulk[x.prod]||0)+x.gal;
+    else if (x.r.kind==='contract'){
+      var k=balKey(x.r.terminal, x.r.supplier, x.prod);
+      led.acct[k]=(led.acct[k]||0)+x.gal;
+    }
+  });
+}
+// the cheapest way to fill this whole truck at this one terminal
+function recPlanAt(l, term, led){
+  var lines=[], total=0, short=0, ok=true;
+  l.lines.forEach(function(ln){
+    var prod=ln[0], gal=ln[1];
+    var rows=v2Sources(term, prod, gal, (V2.alias[l.id]||{})[prod]).slice()
+              .sort(function(a,b){ return a.landed-b.landed; });
+    if (!rows.length){ ok=false; return; }
+    var fits=rows.filter(function(r){ var av=recAvail(l,r,prod,led); return av==null || av>=gal; });
+    var pick=fits[0]||rows[0];
+    if (!fits.length) short+=gal;
+    lines.push({ prod:prod, gal:gal, r:pick, short:!fits.length });
+    total += gal*pick.landed;
+  });
+  return ok ? { term:term, lines:lines, total:Math.round(total), short:short } : null;
+}
+// what the plan on screen costs right now
+function recCurrent(l){
+  var term=v2TerminalOf(l.id); if (!term) return null;
+  var total=0, lines=[];
+  l.lines.forEach(function(ln){
+    var prod=ln[0];
+    v2Entries(l.id, prod).forEach(function(e){
+      var rows=v2Sources(e.terminal, prod, +e.gal||0, (V2.alias[l.id]||{})[prod]);
+      var r=rows.filter(function(x){ return x.supplier===e.supplier && x.terminal===e.terminal; })[0];
+      if (r) total += (+e.gal||0)*r.landed;
+      lines.push({ prod:prod, gal:+e.gal||0, r:r });
+    });
+  });
+  return { term:term, lines:lines, total:Math.round(total) };
+}
+function v2Recs(){
+  var out=[], led={ bulk:{}, acct:{} };
+  // trucks already on a terminal are read first — their gallons are real, and
+  // what is left over is what the unplaced trucks are actually choosing from
+  var order=LOADS.slice().sort(function(a,b){
+    var pa=v2TerminalOf(a.id)?0:1, pb=v2TerminalOf(b.id)?0:1;
+    return pa-pb || totalGal(b)-totalGal(a);
+  });
+  order.forEach(function(l){
+    var opts=TERMS.map(function(t){ return recPlanAt(l, t.name, led); }).filter(Boolean);
+    if (!opts.length) return;
+    opts.sort(function(a,b){ return (a.short-b.short) || (a.total-b.total); });
+    var best=opts[0], cur=recCurrent(l),
+        next=opts.filter(function(o){ return o.term!==best.term; })[0];
+    if (!cur){
+      recCommit(best, led);
+      out.push({ id:l.id, l:l, kind:'place', plan:best, from:null, was:null, save:0,
+        why:'No terminal yet. <b>'+esc(best.term)+'</b> lands all '+n(totalGal(l))+' gal cheapest today'+
+            (next?', $'+n(Math.max(0,next.total-best.total))+' under the next terminal':'')+'.' });
+      return;
+    }
+    var save=cur.total-best.total;
+    if (save < REC_MIN) return;
+    var kinds={}; best.lines.forEach(function(x){ kinds[x.r.kind]=1; });
+    var why = best.term!==cur.term
+      ? 'Off <b>'+esc(cur.term)+'</b> and onto <b>'+esc(best.term)+'</b>: $'+n(save)+' on the same gallons'
+      : 'Same terminal, cheaper accounts: $'+n(save)+' on the same gallons';
+    why += kinds.bulk ? ' \u2014 the bulk plant beats the rack on at least one product today.'
+         : kinds.spot ? ' \u2014 a rack spot price beats the contract on at least one product today.'
+         : ' \u2014 every gallon stays on contract.';
+    recCommit(best, led);
+    out.push({ id:l.id, l:l, kind:(best.term!==cur.term?'move':'switch'), plan:best,
+               from:cur.term, was:cur.total, save:save, why:why });
+  });
+  out.sort(function(a,b){
+    if ((a.kind==='place')!==(b.kind==='place')) return a.kind==='place' ? -1 : 1;
+    return a.kind==='place' ? totalGal(b.l)-totalGal(a.l) : b.save-a.save;
+  });
+  return out;
+}
+
+/* ── The banner, at the head of the dock column ─────────────── */
+function renderV2RecBan(){
+  var recs=v2Recs(), worth=recs.reduce(function(a,r){ return a+r.save; }, 0),
+      toPlace=recs.filter(function(r){ return r.kind==='place'; }).length;
+  var moves=recs.length-toPlace, bits=[];
+  if (toPlace) bits.push(toPlace+(toPlace===1?' truck to place':' trucks to place'));
+  if (moves)   bits.push(moves+(moves===1?' better move':' better moves'));
+  var title = bits.length ? bits.join(' \u00b7 ') : 'Today\u2019s plan is already the cheapest read';
+  var detail = !recs.length
+      ? 'Checked every contract, rack spot price and the bulk plant.'
+      : (worth>0 ? 'Worth $'+n(worth)+' against contracts, rack spot and the bulk plant.'
+                 : 'Priced against contracts, rack spot and the bulk plant.');
+  el('v2RecBan').innerHTML =
+    '<div class="tl-ban info stack">'+
+      '<span class="tl-ban-tag info">'+ICN.spark+'Sourcing</span>'+
+      '<span class="tl-ban-t">'+title+'</span>'+
+      '<span class="tl-ban-d">'+detail+'</span>'+
+      '<button class="tl-recs-btn'+(recs.length?'':' none')+'" id="v2RecsGo">'+ICN.spark+
+        'Recommendations<span class="tl-recs-n">'+recs.length+'</span></button>'+
+    '</div>';
+  el('v2RecsGo').addEventListener('click', openRecs);
+}
+
+/* ── The side sheet it opens ─────────────────────────────
+   Grouped by WHERE THE GALLONS COME FROM — one terminal, one supplier — because
+   that is the call being made: this account takes these trucks today. A truck
+   belongs to the group of the supplier carrying most of its gallons, so it is
+   listed once and applied once. Every row opens checked; the group's Apply
+   takes the ones still ticked. */
+var RECS_VIEW=[], RECS_GRPS=[], RECS_TREE=[], RECS_T1=null, RECS_T2=null,
+    RECS_DONE={}, RECS_PICK={}, RECS_OVOPEN={};
+var REC_KIND={ place:['Place','info'], move:['Move','caution'], switch:['Switch accounts','neutral'] };
+
+function recLead(r){
+  var by={}; r.plan.lines.forEach(function(x){ by[x.r.supplier]=(by[x.r.supplier]||0)+x.gal; });
+  return Object.keys(by).sort(function(a,b){ return by[b]-by[a] || a.localeCompare(b); })[0];
+}
+function recGroups(recs){
+  var map={}, out=[];
+  recs.forEach(function(r){
+    var sup=recLead(r), key=r.plan.term+'|'+sup;
+    if (!map[key]){ map[key]={ key:key, term:r.plan.term, sup:sup, acct:null, recs:[] }; out.push(map[key]); }
+    if (!map[key].acct) r.plan.lines.forEach(function(x){
+      if (x.r.supplier===sup && x.r.loadingNo && !map[key].acct) map[key].acct=x.r.loadingNo; });
+    map[key].recs.push(r);
+  });
+  out.forEach(function(g){
+    g.gal  = g.recs.reduce(function(a,r){ return a+totalGal(r.l); }, 0);
+    g.save = g.recs.reduce(function(a,r){ return a+r.save; }, 0);
+  });
+  out.sort(function(a,b){ return b.save-a.save || b.recs.length-a.recs.length ||
+                                 a.term.localeCompare(b.term); });
+  return out;
+}
+function recLive(g){ return g.recs.filter(function(r){ return !RECS_DONE[r.id]; }); }
+// Counts are what is LEFT to do, not what the engine found: applying a group
+// takes its trucks out of every total that leads to it.
+function recSum(recs){
+  return { n:recs.length,
+           gal:recs.reduce(function(a,r){ return a+totalGal(r.l); }, 0),
+           save:recs.reduce(function(a,r){ return a+r.save; }, 0) };
+}
+function recTermLive(t){
+  return t.kids.reduce(function(a,k){ return a.concat(recLive(k)); }, []);
+}
+function recPicked(g){ return recLive(g).filter(function(r){ return RECS_PICK[r.id]; }); }
+
+function recRow(r){
+  var k=REC_KIND[r.kind], done=RECS_DONE[r.id];
+  return '<label class="tl-rrow'+(done?' done':'')+'">'+
+    '<input type="checkbox" data-pick="'+r.id+'"'+(done?' disabled':'')+
+      (RECS_PICK[r.id]&&!done?' checked':'')+' aria-label="Apply this truck">'+
+    '<span class="tl-rrow-t"><b>'+esc(r.l.truck)+'</b><span class="id">'+esc(r.l.id)+'</span>'+
+      '<span class="pill '+k[1]+' sm">'+k[0]+'</span></span>'+
+    (done?'<span class="tl-rrow-done">'+ICN.check+'Applied</span>'
+         :'<span class="tl-rrow-save">'+(r.save>0?'Save $'+n(r.save):'–')+'</span>')+
+    '<span class="tl-rrow-sub">'+esc(r.l.driver)+' · '+esc(r.l.shift)+' · '+
+      n(totalGal(r.l))+' gal · '+(r.from?'now at '+esc(r.from):'no terminal yet')+'</span>'+
+    '<span class="tl-rrow-lines">'+r.plan.lines.map(function(x){
+      return '<span class="tl-rline"><span class="tl-dot" style="background:'+PRODS[x.prod].color+'"></span>'+
+        esc(PRODS[x.prod].name)+' <span class="mut">'+n(x.gal)+' gal · '+esc(x.r.supplier)+
+        (x.r.loadingNo?' · '+esc(x.r.loadingNo):'')+' · $'+x.r.landed.toFixed(4)+'</span>'+
+        (x.short?' <span class="pill caution sm">Short</span>':'')+'</span>';
+    }).join('')+'</span>'+
+  '</label>';
+}
+/* ── Two levels of tab ─────────────────────────────────
+   First the place the gallons come from — a rack terminal, or the bulk plant,
+   which is a place of its own. Then, inside it, the account: the supplier at
+   that rack, or (under the bulk plant) the rack the truck still docks at. */
+function recTree(groups){
+  var BN=BULK[0].name, map={}, out=[];
+  groups.forEach(function(g){
+    var l1 = g.sup===BN ? BN : g.term;
+    g.l2  = g.sup===BN ? g.term : g.sup;
+    if (!map[l1]){ map[l1]={ name:l1, bulk:(l1===BN), kids:[], n:0, gal:0, save:0 }; out.push(map[l1]); }
+    map[l1].kids.push(g); map[l1].n+=g.recs.length; map[l1].gal+=g.gal; map[l1].save+=g.save;
+  });
+  out.forEach(function(t){ t.kids.sort(function(a,b){
+    return b.recs.length-a.recs.length || a.l2.localeCompare(b.l2); }); });
+  out.sort(function(a,b){ return (a.bulk?1:0)-(b.bulk?1:0) || b.n-a.n ||
+                                 a.name.localeCompare(b.name); });
+  return out;
+}
+function recPick(){
+  var t1=RECS_TREE.filter(function(t){ return t.name===RECS_T1; })[0] || RECS_TREE[0];
+  RECS_T1=t1.name;
+  var g=t1.kids.filter(function(k){ return k.key===RECS_T2; })[0] || t1.kids[0];
+  RECS_T2=g.key;
+  return { t1:t1, g:g };
+}
+
+/* ── The overview ──────────────────────────────────────
+   Why these trucks, on this account: the loading number and the contract
+   behind it, what is left of today's allocation, the landed price — and what
+   the ladder below it costs. Contract while the allocation covers it, then the
+   rack market, then our own bulk stock. */
+// Stock these recommendations have already claimed but nobody has applied yet.
+// Without it the overview says the bulk plant is cheaper and leaves out the
+// reason it was not used: there is none of it left by the time we get here.
+function recBulkSpoken(prod){
+  return RECS_VIEW.reduce(function(a,r){
+    if (RECS_DONE[r.id]) return a;                 // applied gallons are in the plan already
+    return a + r.plan.lines.reduce(function(b,x){
+      return b + (x.r.kind==='bulk' && x.prod===prod ? x.gal : 0); }, 0);
+  }, 0);
+}
+function recBulkLeft(prod){
+  return bulkStock(prod) - bulkPlanned(prod, null) - recBulkSpoken(prod);
+}
+function recParts(g){
+  var by={};
+  g.recs.forEach(function(r){ r.plan.lines.forEach(function(x){
+    if (x.r.supplier!==g.sup || x.r.terminal!==g.term) return;
+    if (!by[x.prod]) by[x.prod]={ prod:x.prod, gal:0, r:x.r };
+    by[x.prod].gal += x.gal;
+  }); });
+  return Object.keys(by).map(function(k){ return by[k]; })
+          .sort(function(a,b){ return b.gal-a.gal; });
+}
+function ovAccount(r, prod){
+  if (r.kind==='bulk')
+    return 'No contract<span class="mut">Our own stock, drawn at the plant</span>';
+  if (r.kind!=='contract')
+    return 'No contract<span class="mut">Spot lift, priced on the day</span>';
+  var d=r.mtq?r.mtq.daysLeft:0,
+      win=fmtD(addD(V2DAY, d-29))+' – '+fmtD(addD(V2DAY, d));
+  return esc(r.contract)+'<span class="mut">'+esc(win)+'<br>'+d+
+         ' days remaining<br>Effective '+esc(r.eff)+'</span>';
+}
+function ovAlloc(r, prod, gal){
+  if (r.kind==='bulk'){
+    return n(bulkStock(prod))+' gal in the plant today<span class="mut">'+
+           n(Math.max(0,recBulkLeft(prod)))+' gal still unspoken for</span>'; }
+  if (r.kind!=='contract' || !r.bal) return 'No ceiling<span class="mut">Spot takes what it is given</span>';
+  var b=r.bal, av=b.allocation-b.planned-b.lifted;
+  return n(b.allocation)+' gal allocated<span class="mut">'+n(b.lifted)+' lifted · '+n(b.planned)+
+    ' planned · '+n(Math.max(0,av))+' available</span>';
+}
+function ovInstead(r, prod, gal, term){
+  var alt=v2Sources(term, prod, gal, null), bits=[];
+  function cheapest(kind, notSup){
+    return alt.filter(function(x){ return x.kind===kind && x.supplier!==notSup; })
+              .sort(function(a,b){ return a.landed-b.landed; })[0];
+  }
+  if (r.kind!=='contract'){
+    var c=cheapest('contract');
+    if (c){ var b=c.bal, av=b?b.allocation-b.planned-b.lifted:0;
+      bits.push('Contract '+esc(c.supplier)+' $'+c.landed.toFixed(4)+
+        (av<gal?' · only '+n(Math.max(0,av))+' gal left today':' · '+n(av)+' gal left')); }
+  }
+  if (r.kind!=='spot'){
+    var sp=cheapest('spot');
+    if (sp) bits.push('Rack spot '+esc(sp.supplier)+' $'+sp.landed.toFixed(4)+
+      ' · '+(sp.landed>r.landed?'+':'')+'$'+(sp.landed-r.landed).toFixed(4));
+  }
+  if (r.kind!=='bulk'){
+    var bk=cheapest('bulk'), left=recBulkLeft(prod);
+    if (bk) bits.push('Bulk plant $'+bk.landed.toFixed(4)+' · '+
+      (left<=0 ? 'nothing left once the trucks above are loaded'
+               : left<gal ? 'only '+n(left)+' gal left after the trucks above'
+                          : n(left)+' gal still on hand'));
+  }
+  return bits.length ? bits.map(function(x){ return '<span class="mut" style="margin-top:0">'+x+'</span>'; }).join('')
+                     : '<span class="mut" style="margin-top:0">Nothing else quoted here today</span>';
+}
+// The account drawn, not listed: the same allocation bar the sourcing matrix
+// uses — lifted, planned, what this plan is adding, what is left — totted up
+// over the products this group draws from the supplier.
+function recCommon(g){
+  var parts=recParts(g), kind=parts.length?parts[0].r.kind:'contract';
+
+  if (kind==='bulk'){
+    var on=0, spoken=0, mine=0;
+    parts.forEach(function(x){
+      on     += bulkStock(x.prod);
+      spoken += bulkPlanned(x.prod, null) + recBulkSpoken(x.prod);
+      mine   += x.gal;
+    });
+    var free=Math.max(0, on-spoken);
+    function pb(v){ return (Math.max(0,v)/Math.max(1,on)*100).toFixed(1)+'%'; }
+    return '<div class="tl-ov-sum"><div class="tl-alloc">'+
+      '<div class="tl-bar">'+
+        '<span class="tl-seg lf" style="width:'+pb(spoken-mine)+'"></span>'+
+        '<span class="tl-seg yr" style="width:'+pb(mine)+'"></span>'+
+        '<span class="tl-seg av" style="width:'+pb(free)+'"></span></div>'+
+      '<div class="tl-ratio">'+n(free)+' / '+n(on)+' gal · '+
+        Math.round(free/Math.max(1,on)*100)+'% of the plant still unspoken for</div>'+
+      '<div class="tl-lg"><i>'+n(Math.max(0,spoken-mine))+' already spoken for</i>'+
+        '<i class="yr">'+n(mine)+' this plan</i>'+
+        '<i class="av">'+n(free)+' free</i></div>'+
+      '<div class="tl-ov-pills"><span class="pill neutral sm">Own stock · no loading account</span>'+
+        '<span class="pill neutral sm">'+parts.length+(parts.length===1?' product':' products')+
+        ' · '+n(mine)+' gal</span></div>'+
+    '</div></div>';
+  }
+
+  if (kind!=='contract'){
+    var sg=parts.reduce(function(t,x){ return t+x.gal; }, 0);
+    return '<div class="tl-ov-sum"><div class="tl-alloc">'+
+      '<div class="tl-na">Spot takes what it is given — no allocation to draw down, '+
+      'and the price is the price on the day.</div>'+
+      '<div class="tl-ov-pills"><span class="pill neutral sm">No contract, no account</span>'+
+        '<span class="pill neutral sm">'+parts.length+(parts.length===1?' product':' products')+
+        ' · '+n(sg)+' gal</span></div>'+
+    '</div></div>';
+  }
+
+  var al=0, lf=0, pl=0, mine=0, behind=0, pace=null;
+  parts.forEach(function(x){
+    var bb=x.r.bal; if (!bb) return;
+    al+=bb.allocation; lf+=bb.lifted;
+    pl+=v2PlannedOn(x.r.terminal, x.r.supplier, x.prod);
+    mine+=x.gal;
+    if (x.r.mustLift) behind++;
+    if (!pace || (bb.mtq && bb.mtq.status==='atrisk')) pace=bb.mtq;
+  });
+  var av=Math.max(0, al-lf-pl-mine);
+  function pc(v){ return (Math.max(0,v)/Math.max(1,al)*100).toFixed(1)+'%'; }
+  return '<div class="tl-ov-sum"><div class="tl-alloc">'+
+    '<div class="tl-bar">'+
+      '<span class="tl-seg lf" style="width:'+pc(lf)+'"></span>'+
+      '<span class="tl-seg pl" style="width:'+pc(pl)+'"></span>'+
+      '<span class="tl-seg yr" style="width:'+pc(mine)+'"></span>'+
+      '<span class="tl-seg av" style="width:'+pc(av)+'"></span></div>'+
+    '<div class="tl-ratio">'+n(av)+' / '+n(al)+' gal · '+
+      Math.round(av/Math.max(1,al)*100)+'% of today’s allocation left</div>'+
+    '<div class="tl-lg"><i>'+n(lf)+' lifted</i><i class="pl">'+n(pl)+' planned</i>'+
+      '<i class="yr">'+n(mine)+' this plan</i><i class="av">'+n(av)+' available</i></div>'+
+    '<div class="tl-ov-pills">'+
+      (pace?'<span class="pill '+(pace.status==='atrisk'?'critical':pace.status==='behind'?'caution'
+            :pace.status==='onpace'?'success':'neutral')+' sm">'+esc(pace.label)+'</span>':'')+
+      (behind?'<span class="pill caution sm">'+behind+' of '+parts.length+' must lift</span>':'')+
+      '<span class="pill neutral sm">'+parts.length+(parts.length===1?' product':' products')+
+        ' · '+n(mine)+' gal</span>'+
+      (REQS[g.key.replace('|','|')]?'<span class="pill info sm">Allocation requested</span>':'')+
+    '</div>'+
+  '</div></div>';
+}
+// One product, inside the opened unit.
+function recOvRow(g, x){
+  var acct = x.r.kind==='contract' ? x.r.loadingNo
+           : x.r.kind==='bulk' ? 'Own stock at the plant' : 'Spot lift · no account';
+  return '<div class="tl-ovr">'+
+    '<div class="tl-ovr-h">'+
+      '<span class="tl-ovr-p"><span class="tl-dot" style="background:'+PRODS[x.prod].color+'"></span>'+
+        esc(PRODS[x.prod].name)+'</span>'+
+      '<span class="tl-ovr-g">'+n(x.gal)+' gal</span>'+
+      '<span class="tl-ovr-a">'+esc(acct)+'</span>'+
+      '<span class="tl-ovr-pr">$'+x.r.landed.toFixed(4)+
+        (x.r.best?'<span class="ok">Best price</span>'
+                 :'<span class="mut">+$'+(x.r.delta||0).toFixed(4)+'</span>')+
+        (x.r.mustLift?'<span class="pill caution sm">Must lift</span>':'')+'</span>'+
+    '</div>'+
+    '<div class="tl-ovr-b">'+
+      '<div class="tl-ovr-f"><span>'+(x.r.kind==='contract'?'Contract':'Account')+'</span>'+
+        '<div>'+ovAccount(x.r, x.prod)+'</div></div>'+
+      '<div class="tl-ovr-f"><span>'+(x.r.kind==='bulk'?'Stock on this product':'Allocation on this product')+
+        '</span><div>'+ovAlloc(x.r, x.prod, x.gal)+'</div></div>'+
+      '<div class="tl-ovr-f"><span>Instead of</span><div>'+ovInstead(x.r, x.prod, x.gal, g.term)+'</div></div>'+
+    '</div></div>';
+}
+function recOverview(g){
+  var parts=recParts(g), BN=BULK[0].name, isBulk=(g.sup===BN), lv=recSum(recLive(g)),
+      open=RECS_OVOPEN[g.key];
+  var title = isBulk ? esc(g.sup)+' · for trucks loading at '+esc(g.term)
+                     : esc(g.sup)+' at '+esc(g.term);
+  var sub = isBulk
+    ? 'Our own stock is the cheapest covered read for these gallons today, '+
+      'and the rack cannot beat it on what is left.'
+    : (lv.n ? lv.n+(lv.n===1?' truck':' trucks')+' · '+n(lv.gal)+' gal · '+
+              (lv.save>0?'$'+n(lv.save)+' better than where they sit now'
+                        :'placed here for the first time')
+            : 'All '+g.recs.length+(g.recs.length===1?' truck':' trucks')+' applied · '+n(g.gal)+' gal');
+  return '<div class="tl-ov'+(open?' open':'')+'">'+
+    '<button class="tl-ov-h" data-ov="'+esc(g.key)+'" aria-expanded="'+(open?'true':'false')+'">'+
+      ICN.chev+'<span class="tl-ov-ht"><b>'+title+'</b><span class="sub">'+sub+'</span></span>'+
+      '<span class="tl-ov-more">'+(open?'Hide the detail'
+        :'Why these '+parts.length+(parts.length===1?' product':' products'))+'</span>'+
+    '</button>'+
+    recCommon(g)+
+    '<div class="tl-ov-rest">'+
+      parts.map(function(x){ return recOvRow(g, x); }).join('')+
+      '<div class="tl-ov-f"><b>How the ladder was read</b>'+
+        '<div class="tl-ov-step"><i>1</i><span>Contract at the terminal, while today\u2019s allocation covers the gallons.</span></div>'+
+        '<div class="tl-ov-step"><i>2</i><span>The rack market, when no contract has the gallons or the spot price beats it.</span></div>'+
+        '<div class="tl-ov-step"><i>3</i><span>Our own bulk plant last, and only as far as the stock on hand goes.</span></div>'+
+      '</div>'+
+    '</div></div>';
+}
+
+/* ── One group: the trucks on this account ──────────────────── */
+function recGroupHtml(g){
+  var live=recLive(g), picked=recPicked(g), all=live.length && picked.length===live.length,
+      sum=recSum(live);
+  return '<div class="tl-rgrp" data-g="'+esc(g.key)+'">'+
+    '<div class="tl-rgrp-h">'+
+      '<input type="checkbox" data-gpick="'+esc(g.key)+'"'+(all?' checked':'')+
+        (live.length?'':' disabled')+' aria-label="Apply every truck in this group">'+
+      '<span class="tl-rgrp-t"><b>'+(live.length
+          ? live.length+(live.length===1?' truck':' trucks')+' on this account'
+          : 'All '+g.recs.length+(g.recs.length===1?' truck':' trucks')+' applied')+'</b>'+
+        '<span>'+esc(g.sup)+(g.acct?' · '+esc(g.acct):'')+
+        ' · '+esc(g.term)+'</span></span>'+
+      '<span class="tl-rgrp-m">'+n(live.length?sum.gal:g.gal)+' gal</span>'+
+      (sum.save>0?'<span class="tl-rgrp-save">Save $'+n(sum.save)+'</span>':'')+
+      '<button class="tl-btn pri sm" data-gapply="'+esc(g.key)+'"'+(picked.length?'':' disabled')+'>'+
+        (live.length?'Apply '+picked.length:'Applied')+'</button>'+
+    '</div>'+
+    '<div class="tl-rgrp-b">'+g.recs.map(recRow).join('')+'</div>'+
+  '</div>';
+}
+function recsTabs(){
+  if (!RECS_GRPS.length) return '';
+  var at=recPick();
+  return '<div class="tl-ttabs">'+RECS_TREE.map(function(t){
+      var v=recSum(recTermLive(t));
+      return '<button class="tl-ttab'+(t.name===at.t1.name?' on':'')+'" data-t1="'+esc(t.name)+'">'+
+        '<b>'+esc(t.name)+'</b><span>'+(v.n
+          ? v.n+(v.n===1?' truck':' trucks')+' · '+n(v.gal)+' gal'+(v.save>0?' · $'+n(v.save):'')
+          : 'All '+t.n+' applied')+'</span></button>'; }).join('')+'</div>'+
+    '<div class="tl-l2" role="group" aria-label="Account">'+at.t1.kids.map(function(k){
+      var lv=recLive(k).length;
+      return '<button class="tl-l2b'+(k.key===at.g.key?' on':'')+'" data-t2="'+esc(k.key)+'">'+
+        esc(k.l2)+'<span class="n">'+(lv?lv:ICN.check)+'</span></button>'; }).join('')+'</div>';
+}
+function recsBody(){
+  if (!RECS_GRPS.length)
+    return '<div class="tl-rec-none">Every truck on the board is already on its cheapest terminal '+
+           'and its cheapest accounts, read against contracts, rack spot prices and the bulk plant.</div>';
+  var at=recPick();
+  return recOverview(at.g)+recGroupHtml(at.g);
+}
+
+function applyRec(r){
+  V2.at[r.id]=r.plan.term; V2.src[r.id]={};
+  r.plan.lines.forEach(function(x){
+    v2SetEntries(r.id, x.prod, [{ terminal:x.r.terminal, supplier:x.r.supplier, kind:x.r.kind, gal:x.gal }]);
+  });
+  RECS_DONE[r.id]=true;
+  audit(r.l.truck+' → '+r.plan.term+' · '+recLead(r)+' from a recommendation'+
+        (r.save>0?' · $'+n(r.save)+' saved':''));
+  renderV2();
+}
+function applyMany(recs, what){
+  if (!recs.length) return;
+  var saved=recs.reduce(function(a,r){ return a+r.save; }, 0);
+  recs.forEach(applyRec);
+  toast(recs.length+(recs.length===1?' truck ':' trucks ')+what+(saved>0?' · $'+n(saved)+' saved':''));
+  recsRefresh();
+}
+function recsRefresh(){
+  var b=el('tlSideB'); if (!b) return;
+  el('tlSideTabs').innerHTML=recsTabs();
+  b.innerHTML=recsBody();
+  var live=RECS_VIEW.filter(function(r){ return !RECS_DONE[r.id]; }),
+      pick=live.filter(function(r){ return RECS_PICK[r.id]; }),
+      save=pick.reduce(function(a,r){ return a+r.save; }, 0);
+  el('tlSideSub').textContent = RECS_VIEW.length
+    ? RECS_TREE.length+(RECS_TREE.length===1?' place':' places')+' · '+
+      RECS_GRPS.length+(RECS_GRPS.length===1?' account':' accounts')+' · '+
+      RECS_VIEW.length+(RECS_VIEW.length===1?' truck':' trucks')+' priced at every terminal'
+    : 'Nothing to change';
+  el('tlSideN').textContent = pick.length+(pick.length===1?' truck selected':' trucks selected')+
+    (save>0?' · $'+n(save)+' to save':'');
+  el('tlSideGo').disabled = !pick.length;
+  el('tlSideGo').textContent = 'Apply '+pick.length+' selected';
+  wireRecs();
+}
+function wireRecs(){
+  var b=el('tlSideB'), t=el('tlSideTabs');
+  t.querySelectorAll('[data-t1]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      if (RECS_T1===btn.dataset.t1) return;
+      RECS_T1=btn.dataset.t1; RECS_T2=null; recsRefresh();   // first account of the new terminal
+    });
+  });
+  t.querySelectorAll('[data-t2]').forEach(function(btn){
+    btn.addEventListener('click', function(){ RECS_T2=btn.dataset.t2; recsRefresh(); });
+  });
+  b.querySelectorAll('[data-ov]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var k=btn.dataset.ov; RECS_OVOPEN[k]=!RECS_OVOPEN[k]; recsRefresh();
+    });
+  });
+  b.querySelectorAll('[data-pick]').forEach(function(c){
+    c.addEventListener('change', function(){ RECS_PICK[c.dataset.pick]=c.checked; recsRefresh(); });
+  });
+  b.querySelectorAll('[data-gpick]').forEach(function(c){
+    var g0=RECS_GRPS.filter(function(x){ return x.key===c.dataset.gpick; })[0];
+    if (g0){ var lv=recLive(g0).length, pk=recPicked(g0).length;
+             c.indeterminate = pk>0 && pk<lv; }        // part of the group: neither on nor off
+    c.addEventListener('change', function(){
+      var g=RECS_GRPS.filter(function(x){ return x.key===c.dataset.gpick; })[0]; if (!g) return;
+      recLive(g).forEach(function(r){ RECS_PICK[r.id]=c.checked; });
+      recsRefresh();
+    });
+  });
+  b.querySelectorAll('[data-gapply]').forEach(function(btn){
+    btn.addEventListener('click', function(ev){ ev.preventDefault();
+      var g=RECS_GRPS.filter(function(x){ return x.key===btn.dataset.gapply; })[0]; if (!g) return;
+      applyMany(recPicked(g), 'loading on '+g.sup+' at '+g.term);
+    });
+  });
+}
+function openSide(title){
+  el('tlSideT').textContent=title;
+  el('tlSide').classList.add('on'); el('tlSide').setAttribute('aria-hidden','false');
+  el('tlScrim').classList.add('on');
+}
+function closeSide(){
+  el('tlSide').classList.remove('on'); el('tlSide').setAttribute('aria-hidden','true');
+  el('tlScrim').classList.remove('on');
+}
+function openRecs(){
+  RECS_VIEW=v2Recs(); RECS_DONE={}; RECS_PICK={};
+  RECS_VIEW.forEach(function(r){ RECS_PICK[r.id]=true; });   // the engine's answer is the default
+  RECS_GRPS=recGroups(RECS_VIEW); RECS_TREE=recTree(RECS_GRPS); RECS_T1=null; RECS_T2=null;
+  el('tlSideF').innerHTML='<span class="sub" id="tlSideN"></span>'+
+    '<button class="tl-btn" id="tlSideClose">Close</button>'+
+    '<button class="tl-btn pri" id="tlSideGo">Apply selected</button>';
+  el('tlSideClose').addEventListener('click', closeSide);
+  el('tlSideGo').addEventListener('click', function(){
+    applyMany(RECS_VIEW.filter(function(r){ return !RECS_DONE[r.id] && RECS_PICK[r.id]; }), 'placed');
+  });
+  openSide('Recommendations');
+  recsRefresh();
+}
+
+function renderV2(){ renderV2Trucks(); renderV2Terminal(); renderV2Dock(); renderV2RecBan(); }
+
+/* ── Boot ───────────────────────────────────── */
+(function boot(){
+  el('tlSideX').addEventListener('click', closeSide);
+  el('tlScrim').addEventListener('click', closeSide);
+  document.addEventListener('keydown', function(e){
+    if (e.key!=='Escape') return;
+    if (!el('tlModal').hidden) closeModal(); else closeSide();
+  });
+  // Two trucks come over from the planner already placed, so the screen opens
+  // on a real mid-shift state rather than an empty terminal.
+  v2Place(LOADS[0].id,'Commerce City rack');
+  v2Place(LOADS[1].id,'Commerce City rack');
+  AUDIT.length = 0;                       // the seed is the starting state, not an act
+  renderV2();
+})();
+</script>
+</body>
+</html>

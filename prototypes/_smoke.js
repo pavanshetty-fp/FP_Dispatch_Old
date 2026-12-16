@@ -190,12 +190,12 @@
     });
   }
 
-  if (out.page.startsWith('shift-planner')) {
+  if (out.page.startsWith('shift-planner') || out.page.startsWith('load-planning-fuel')) {
     // V2 is the same planner with a different information model: a lane at rest
     // shows its hours only when one bites, the card leads with the order number
     // on its own row, and the products are chips in aligned rows. The checks
     // that read those three things branch; everything else is shared.
-    const V2 = out.page.indexOf('ui2') >= 0;
+    const V2 = out.page.indexOf('ui2') >= 0 || out.page.indexOf('load-planning-fuel') >= 0;
     // One V2 lane is trying the side-by-side middle, where the drawing drops
     // its labels because the table beside it carries them. The checks that
     // read the drawing move to a lane that still draws them.
