@@ -955,6 +955,61 @@
       must(sp2Visible().length > one.length, 'the day did not come back');
     });
 
+    await astep('a time stays on screen for as long as its run of orders', async () => {
+      // (Pavan, 2026-12-17) A dozen orders at 06:00 used to carry the label on
+      // the first of them only, so scrolling into the run left every card
+      // under it with no time at all.
+      await resetDay(); await home();
+      // A run of one time only exists in time order, and only in ONE list:
+      // with a rig chosen the column splits into what it can carry and what
+      // it cannot, which cuts every run in two. So this reads the day whole.
+      const hadRig = sp2Driver, hadSort = sp2Sort;
+      sp2Driver = null; sp2Sort = 'time'; sp2Render(); await settle(500);
+      try {
+      const wrap = q('#sp2TlWrap');
+      const runs = qa('#sp2Tl .sp2-vclust')
+        .sort((a, b) => b.querySelectorAll('.sp2-vrow').length -
+                        a.querySelectorAll('.sp2-vrow').length);
+      const run = runs.filter(c => c.querySelectorAll('.sp2-vrow').length >= 3)[0];
+      must(run, 'no run of three orders at one time to read, out of ' + runs.length +
+        ' runs on ' + qa('#sp2Tl .sp2-vrow').length + ' rows');
+      const lab = run.querySelector(':scope > .sp2-vtime.vstick');
+      must(lab, 'a run of one time has no label of its own');
+      must(getComputedStyle(lab).position === 'sticky', 'the label does not stick');
+      // no row inside the run carries a second copy of the time
+      [].slice.call(run.querySelectorAll('.sp2-vrow .sp2-vtime')).forEach(t =>
+        must(getComputedStyle(t).visibility === 'hidden',
+          'a row inside the run shows its own time as well as the sticky one'));
+
+      // at rest it sits exactly where the first row's time would. At rest
+      // means nothing has scrolled past the top of the column yet.
+      wrap.scrollTop = 0; await settle(350);
+      const rest = lab.getBoundingClientRect();
+      const slot = run.querySelector('.sp2-vrow .sp2-vtime').getBoundingClientRect();
+      must(Math.abs(rest.top - slot.top) < 1 && Math.abs(rest.right - slot.right) < 1,
+        'the sticky time does not sit in the time column');
+
+      // mid-run the label holds while the run's own top has gone
+      const rows = run.querySelectorAll('.sp2-vrow');
+      rows[Math.floor(rows.length / 2)].scrollIntoView({ block:'center' });
+      await settle(450);
+      let wb = wrap.getBoundingClientRect(), lb = lab.getBoundingClientRect();
+      must(run.getBoundingClientRect().top < wb.top, 'the run never scrolled past its own top');
+      must(lb.top >= wb.top - 1 && lb.bottom <= wb.bottom + 1,
+        'the time left the screen while its orders were still on it');
+
+      // and it lets go at the end of the run, not after it
+      const after = run.nextElementSibling || rows[rows.length - 1];
+      after.scrollIntoView({ block:'start' });
+      await settle(450);
+      must(lab.getBoundingClientRect().bottom - run.getBoundingClientRect().bottom <= 1,
+        'the time hangs on past the last order of its run');
+      } finally {
+        sp2Driver = hadRig; sp2Sort = hadSort; sp2Render(); await settle(400);
+        await home();
+      }
+    });
+
     step('M-068 · every select keeps room for its own arrow', () => {
       // The clip check CANNOT see this: a native select arrow is painted
       // inside the control's own padding box, so nothing overflows. It has to

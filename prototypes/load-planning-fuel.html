@@ -634,7 +634,16 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-vrow.c-mid::before{top:0;bottom:-10px;}
 .sp2-vrow.c-last::before{top:0;height:20px;}
 .sp2-vrow.clust .sp2-vtime{visibility:hidden;}
-.sp2-vrow.c-first .sp2-vtime{visibility:visible;}
+/* The run's one label is the sticky one above it, so no row carries its own
+   \u2014 not even the first. (Pavan, 2026-12-17) */
+.sp2-vclust{position:relative;}
+.sp2-vclust .sp2-vrow .sp2-vtime{visibility:hidden;}
+/* The label keeps its real height, so sticky releases it exactly at the end
+   of the run rather than letting it over-run into the next time. What follows
+   is pulled back up by the same amount, so nothing moves on the page. */
+.sp2-vclust > .sp2-vtime.vstick{position:sticky;top:0;z-index:3;display:block;
+  height:27px;padding-top:10px;visibility:visible;}
+.sp2-vclust > .vstick + *{margin-top:-27px;}
 
 /* ── No timeline — the orders, in the order the day runs them ── */
 
@@ -2121,6 +2130,7 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-dg-rail{position:absolute;left:62px;top:0;bottom:10px;width:1px;
   background:var(--fp-outline-1);}
 .sp2-dg-body .sp2-vrow:last-child{margin-bottom:0;}
+.sp2-dg-body .sp2-vclust:last-child .sp2-vrow:last-child{margin-bottom:0;}
 .sp2-seg-btn:disabled{opacity:.4;cursor:not-allowed;}
 .sp2-seg-btn:disabled:hover{background:transparent;color:var(--fp-ink-3);}
 /* ── the order card ────────────────────────────────────── */
@@ -5865,12 +5875,13 @@ function sp2RenderGrouped(orders) {
       // day" and the block answers "what is this driver carrying": the times
       // are down the rail either way, and the labels only pushed the cards
       // apart. So the cards sit 12px apart and nothing comes between them.
-      return '<div class="sp2-vrow ' + (sp2Planned(o) ? 'scheduled' : 'unassigned') +
-          sp2ClustCls(list, i) + '">' +
+      var cc = sp2ClustCls(list, i);
+      return sp2ClustOpen(cc, o) +
+        '<div class="sp2-vrow ' + (sp2Planned(o) ? 'scheduled' : 'unassigned') + cc + '">' +
           '<span class="sp2-vtime">' + sp2Hhmm(o.t) + '</span>' +
           '<span class="sp2-vnode"></span>' +
           '<div class="sp2-vcard">' + sp2CardHtml(o) + '</div>' +
-        '</div>';
+        '</div>' + sp2ClustShut(cc);
     }).join('');
     var shut = sp2DgIsShut(k);
     return '<div class="sp2-dg' + (k && k === sp2Driver ? ' on' : '') + (k ? '' : ' none') +
@@ -5972,6 +5983,21 @@ function sp2PoolWrap(rowsFor, at) {
 // and go onto different trucks \u2014 what they share is the hour they are due.
 // A ranked column does not draw it: there the rows are in match order, so two
 // stops at the same minute are not next to each other. (Pavan, 2026-12-10)
+// A TIME THAT LEAVES THE SCREEN STOPS ANSWERING (Pavan, 2026-12-17). When a
+// dozen orders share one minute, the label on the first of them scrolls away
+// and the rest of the run carries no time at all. So a run of one time is
+// wrapped, and its label sticks to the top of the column until that run ends.
+// The label is in the flow \u2014 sticky needs it to be \u2014 with its own height
+// cancelled, so it sits exactly where the first row's time was and pushes
+// nothing down.
+function sp2ClustOpen(cls, o) {
+  return cls && cls.indexOf('c-first') >= 0
+    ? '<div class="sp2-vclust"><span class="sp2-vtime vstick">' + sp2Hhmm(o.t) + '</span>'
+    : '';
+}
+function sp2ClustShut(cls) {
+  return cls && cls.indexOf('c-last') >= 0 ? '</div>' : '';
+}
 function sp2ClustCls(list, i) {
   var o = list[i];
   var prev = i > 0 && list[i - 1].t === o.t;
@@ -6006,16 +6032,17 @@ function sp2RenderVertical(orders) {
           gap = '<div class="sp2-vgap">' + (h ? h + 'h ' : '') + (m ? m + 'm' : '') + ' later</div>';
         }
       }
-      return gap + '<div class="sp2-vrow' + (ranked ? ' ranked' : '') + ' ' +
-        (sp2Planned(o) ? 'scheduled' : 'unassigned') +
-        (ranked ? '' : (cls !== undefined ? cls : sp2ClustCls(list, i))) + '">' +
+      var cc = ranked ? '' : (cls !== undefined ? cls : sp2ClustCls(list, i));
+      return gap + sp2ClustOpen(cc, o) +
+        '<div class="sp2-vrow' + (ranked ? ' ranked' : '') + ' ' +
+        (sp2Planned(o) ? 'scheduled' : 'unassigned') + cc + '">' +
         // NO POSITION NUMBER (Pavan, 2026-12-17). A list in match order is
         // already in its order; counting the rows was a second reading of the
         // same fact, and it crowded the time against the rail.
         '<span class="sp2-vtime">' + sp2Hhmm(o.t) + '</span>' +
         '<span class="sp2-vnode"></span>' +
         '<div class="sp2-vcard">' + sp2CardHtml(o) + '</div>' +
-      '</div>';
+      '</div>' + sp2ClustShut(cc);
     }).join('');
   };
 
