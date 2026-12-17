@@ -642,7 +642,7 @@
         whole + ' whole, ' + none + ' none, ' + part + ' part');
     });
 
-    await astep('a 100% match says which compartments it rides in', async () => {
+    await astep('a whole order says which compartments it rides in', async () => {
       // Pavan's case: five compartments, three full, two empty, and an order
       // that fills the two empties with two different products.
       await resetDay(); await home();
@@ -669,8 +669,14 @@
           f.match + '%, not 100%');
         must(f.comps === 2, 'it reads ' + f.comps + ' compartments, not 2');
         must(f.fresh === 2, 'it does not read as taking two EMPTY tanks over');
-        must(/fits 2 compartments/.test(sp2CompFit(f)),
+        must(/2 compartments/.test(sp2CompFit(f)),
           'the card does not say which compartments it fits: ' + sp2CompFit(f));
+        must(/free space/.test(sp2CompFit(f)),
+          'the card does not say what it does to the space left: ' + sp2CompFit(f));
+        must(!/match/.test(sp2CompFit(f)),
+          'the card still says match, which is 100% on every one of them');
+        must(/\d+% of the free space/.test(sp2CompFit(f)),
+          'the card does not put a number on the space it takes: ' + sp2CompFit(f));
 
         // free gallons are not placeable gallons
         cells.forEach(c => { c.l.p = 'UNL87'; c.l.q = Math.round(c.cap / 2); c.l.by = []; });
@@ -690,16 +696,44 @@
       }
     });
 
-    await astep('the match reading belongs to the sort that asks for it', async () => {
+    step('the bar says what the order does to the space left', () => {
+      // (Pavan, 2026-12-17) Splitting is archived, so this bar only shows for
+      // an order that goes on WHOLE: its own 100% is the same on every card
+      // and tells the planner nothing. What differs is how much of the free
+      // space it eats.
+      let seen = 0;
+      allRigs().forEach(k => {
+        SP2_ORDERS.filter(o => !o.driver).forEach(o => {
+          const f = sp2FitFor(k, o);
+          if (!f || f.fits !== f.total || !f.fits) return;
+          seen++;
+          const t = sp2CompFit(f);
+          must(!/match/.test(t), o.id + ' still reads a match: ' + t);
+          must(/free space/.test(t), o.id + ' does not read the space left: ' + t);
+          if (f.roomPct < 100)
+            must(t.indexOf(Math.max(1, f.roomPct) + '% of the free space') >= 0,
+              o.id + ' takes ' + f.roomPct + '% of the room and reads "' + t + '"');
+          must(!/\b0% of the free space/.test(t),
+            o.id + ' goes on and still reads as taking none of the space');
+        });
+      });
+      must(seen > 50, 'too few whole-fitting orders to judge: ' + seen);
+    });
+
+    await astep('the fit reading belongs to the sort that asks for it', async () => {
       await resetDay(); await home();
       sp2LaneClick(emptyRig() || sp2DriverKeys()[0]); await settle(600);
       // read the ORDERS COLUMN, not the whole page: a sheet or a panel left
       // open elsewhere carries its own readings
       const col = () => (document.getElementById('sp2Tl') || document.body).innerText;
       sp2SetSort('time'); sp2Render(); await settle(450);
-      must(!/% match/.test(col()), 'the match shows on a list sorted by time');
+      must(!/of the free space|last of the free space/.test(col()),
+        'the fit reading shows on a list sorted by time');
       sp2SetSort('fit'); sp2Render(); await settle(450);
-      must(/% match/.test(col()), 'the match is missing from the best-match sort');
+      must(/of the free space/.test(col()),
+        'the fit reading is missing from the best-match sort');
+      // the share of the ORDER is 100% on every one of these, so it is not said
+      must(!/% match/.test(col()), 'the bar still carries a match number');
       sp2SetSort('time'); sp2Render(); await settle(350);
     });
 

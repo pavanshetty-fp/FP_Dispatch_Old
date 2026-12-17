@@ -4580,6 +4580,7 @@ function sp2Suggest(k, max) {
     var bf = sp2FitFor(k, best.o);
     best.o.__match = bf ? bf.match : 0;
     best.o.__comps = bf ? bf.comps : 0;
+    best.o.__room  = bf ? Math.max(1, bf.roomPct) : 0;
   }
 
   var why = null;
@@ -5283,16 +5284,21 @@ function sp2FitBar(o) {
   return '<div class="sp2-fitbar perfect" title="' + why + '. ' +
       f.total.toLocaleString() + ' gal ordered against ' +
       f.room.toLocaleString() + ' gal free.">' +
-    '<span class="sp2-fitbar-t">' + f.match + '% match \u00b7 ' + sp2CompFit(f) +
-    '</span>' +
+    '<span class="sp2-fitbar-t">' + sp2CompFit(f) + '</span>' +
     '</div>';
 }
-// 100% on its own is the same word on every card that fits; what differs is
-// WHERE it goes \u2014 how many tanks it takes, and how many of those it takes
-// over empty. (Pavan, 2026-12-17)
+// NO MATCH NUMBER (Pavan, 2026-12-17). With splitting archived this bar only
+// ever shows for an order that goes on WHOLE, so the share of the order is
+// 100% every time and says nothing. The one thing left to know is what it
+// does to the truck: how much of the space still free it takes, and across
+// how many tanks.
 function sp2CompFit(f) {
   if (!f.comps) return 'no compartment free';
-  return 'fits ' + f.comps + ' compartment' + (f.comps === 1 ? '' : 's');
+  // a rounded 0% would read as taking nothing at all
+  var r = f.roomPct >= 100 ? null : Math.max(1, f.roomPct);
+  return (r === null ? 'Fills the last of the free space'
+                     : 'Fills ' + r + '% of the free space') +
+    ' \u00b7 ' + f.comps + ' compartment' + (f.comps === 1 ? '' : 's');
 }
 // The bar for an order the racked truck cannot take as it stands. It names
 // the trip, because "the next load" says nothing about a truck already down
@@ -10964,7 +10970,8 @@ function sp2LnCap(k, pct, q, cap) {
 // A card the sheet has shown once stays on it, added or not: you add, see the
 // rig fill, and can take it straight back off from the same card. The list
 // only ever grows while the sheet is open, so nothing moves under the hand.
-var sp2RecFor = null, sp2RecSeen = [], sp2RecMatch = {}, sp2RecComps = {};
+var sp2RecFor = null, sp2RecSeen = [], sp2RecMatch = {}, sp2RecComps = {},
+    sp2RecRoom = {};
 // ── the compartments, set by hand ──────────────────────────────────────
 // The table edits one compartment against another: fuel taken out waits to be
 // placed. This sheet is the other question \u2014 what IS on the truck \u2014 so a
@@ -11139,7 +11146,7 @@ function sp2RecOpen(e, k) {
   if (e) e.stopPropagation();
   sp2RecFor = k;
   sp2RecSeen = [];
-  sp2RecMatch = {}; sp2RecComps = {};
+  sp2RecMatch = {}; sp2RecComps = {}; sp2RecRoom = {};
   sp2Driver = k;
   sp2Render();
   sp2RecDraw();
@@ -11167,6 +11174,7 @@ function sp2RecDraw() {
     if (sp2RecSeen.indexOf(o.id) < 0) sp2RecSeen.push(o.id);
     sp2RecMatch[o.id] = o.__match;
     sp2RecComps[o.id] = o.__comps;
+    sp2RecRoom[o.id]  = o.__room;
   });
   var shown = sp2RecSeen.map(function (id) {
     return SP2_ORDERS.filter(function (x) { return x.id === id; })[0];
@@ -11182,7 +11190,7 @@ function sp2RecDraw() {
           '<span class="sp2-sg-id">' + o.id + '</span>' +
           '<span class="sp2-kind" title="' + o.type + '">' + o.type.charAt(0) + '</span>' +
           '<span class="sp2-rec-ship">' + o.ship + '</span>' +
-          '<span class="sp2-rec-match">' + (sp2RecMatch[o.id] || 0) + '% match' +
+          '<span class="sp2-rec-match">' + (sp2RecRoom[o.id] || 0) + '% of the space' +
             (sp2RecComps[o.id] ? ' \u00b7 ' + sp2RecComps[o.id] + ' comp' +
               (sp2RecComps[o.id] === 1 ? '' : 's') : '') + '</span>' +
         '</div>' +
