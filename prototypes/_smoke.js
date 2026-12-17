@@ -825,6 +825,50 @@
       }
     });
 
+    await astep('the screen can be seen in the page it sits in', async () => {
+      // (Pavan, 2026-12-17) The planner takes the slot the shift planner had
+      // on the dispatch page, and that has to be reachable from the screen.
+      await resetDay(); await home();
+      const bx = (e) => e.getBoundingClientRect();
+      const b = q('.sp2-vr-ctx');
+      must(b, 'no way to the dispatch page from the saved-views row');
+      const row = q('#sp2Vr'), flt = q('#sp2VrFltB');
+      const rb = bx(b), rr = bx(row), rf = bx(flt);
+      must(rb.left > rf.right, 'the dispatch icon is not past the filter switch');
+      must(rr.right - rb.right < 16, 'the dispatch icon is not at the corner');
+      must(Math.abs(rb.bottom - rf.bottom) <= 1,
+        'the dispatch icon sits ' + Math.round(rb.bottom - rf.bottom) +
+        'px off the switch beside it');
+      try {
+        sp2CtxOpen(); await settle(400);
+        const scrim = q('#sp2CtxScrim');
+        must(scrim.classList.contains('on'), 'the dispatch page did not open');
+        const fix = q('.sp2-ctx-fix'), run = q('#sp2CtxRun');
+        const img = run.querySelector('img');
+        must(img && img.naturalWidth > 0, 'the dispatch picture did not load');
+        must(bx(fix).height > 40, 'the page head is not held');
+        // The head stays put while the rest runs under it. On a tall window the
+        // whole picture fits and there is nothing to scroll, so pin the run
+        // area short enough to prove the behaviour either way.
+        const was = run.style.maxHeight;
+        run.style.maxHeight = '300px'; await settle(120);
+        must(run.scrollHeight > run.clientHeight, 'the rest of the page does not scroll');
+        run.scrollTop = 0; await settle(120);
+        const at0 = bx(fix).top;
+        run.scrollTop = run.scrollHeight; await settle(140);
+        must(run.scrollTop > 0, 'the rest of the page did not move');
+        must(Math.abs(bx(fix).top - at0) < 1,
+          'the page head moved when the rest scrolled');
+        run.style.maxHeight = was;
+        sp2CtxClose(); await settle(250);
+        must(!scrim.classList.contains('on'), 'the dispatch page did not close');
+      } finally {
+        const sc = q('#sp2CtxScrim');
+        if (sc) sc.classList.remove('on');
+        await resetDay(); await home();
+      }
+    });
+
     step('the match is how much of the order the COMPARTMENTS can take', () => {
       // (Pavan, 2026-12-17) One product cannot share a tank, so free gallons
       // are not placeable gallons. The match used to compare the order's size
