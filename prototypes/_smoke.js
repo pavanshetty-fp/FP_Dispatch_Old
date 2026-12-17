@@ -787,6 +787,44 @@
       await resetDay(); await home();
     });
 
+    await astep('the drawing keeps its own ink in both themes', async () => {
+      // (Pavan, 2026-12-17) The tank keeps the design's pale shell in the dark
+      // theme too, so ink that follows --fp-ink-1 turns white on a near-white
+      // tank: C1, C2, C3 all but vanished.
+      await resetDay(); await home();
+      Object.keys(sp2Worked).forEach(x => { sp2Worked[x] = false; });
+      const wasDark = document.documentElement.classList.contains('dark');
+      try {
+        sp2LaneClick(allRigs()[0]); await settle(2200);
+        const lum = (c) => { const f = x => { x /= 255;
+          return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+          return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+        const shell = [224, 224, 223];              // TK.shell, #E0E0DF
+        const seen = {};
+        for (const dark of [false, true]) {
+          document.documentElement.classList.toggle('dark', dark);
+          await settle(500);
+          const t = q('.sp2-sv-c');
+          must(t, 'the drawing has no compartment labels');
+          const cs = getComputedStyle(t);
+          const ink = cs.fill.match(/\d+/g).map(Number);
+          const a = Number(cs.opacity);
+          const eff = ink.map((c, i) => c * a + shell[i] * (1 - a));
+          const L1 = lum(eff) + 0.05, L2 = lum(shell) + 0.05;
+          const ratio = Math.max(L1, L2) / Math.min(L1, L2);
+          seen[dark ? 'dark' : 'light'] = Math.round(ratio * 100) / 100;
+          must(ratio >= 3,
+            'C1 reads at ' + ratio.toFixed(2) + ':1 against the tank in the ' +
+            (dark ? 'dark' : 'light') + ' theme');
+        }
+        must(Math.abs(seen.light - seen.dark) < 0.01,
+          'the drawing reads differently by theme: ' + JSON.stringify(seen));
+      } finally {
+        document.documentElement.classList.toggle('dark', wasDark);
+        await resetDay(); await home();
+      }
+    });
+
     step('the match is how much of the order the COMPARTMENTS can take', () => {
       // (Pavan, 2026-12-17) One product cannot share a tank, so free gallons
       // are not placeable gallons. The match used to compare the order's size

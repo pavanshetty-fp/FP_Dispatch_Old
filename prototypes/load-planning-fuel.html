@@ -1759,8 +1759,15 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-sv{display:block;flex:none;}
 /* Type inside the drawing is in DESIGN units and renders at TK.scale, so these
    are the rendered sizes divided by 0.68. All of it is the design's dark ink:
-   a status colour would have to sit on whatever fuel is behind it. */
-.sp2-sv text{font-family:inherit;text-anchor:middle;dominant-baseline:middle;fill:var(--fp-ink-1);}
+   a status colour would have to sit on whatever fuel is behind it.
+
+   THE DRAWING DOES NOT TURN WITH THE THEME (Pavan, 2026-12-17). Its tank keeps
+   the design's pale shell in the dark theme as well, so the ink on it cannot
+   follow --fp-ink-1 — that flips to white, and C1, C2, C3 were 55% of white on
+   a near-white tank. This is TK.dark, the drawing's own ink, the colour its
+   wheels are drawn in. (.sp2-sv-tag sits OUTSIDE the tank, on the page, so it
+   keeps following the theme.) */
+.sp2-sv text{font-family:inherit;text-anchor:middle;dominant-baseline:middle;fill:#242425;}
 .sp2-sv-c{font-size:13px;font-weight:600;letter-spacing:.04em;opacity:.55;}
 .sp2-sv-p{font-size:18px;font-weight:600;}
 .sp2-sv-p.empty{font-weight:400;opacity:.5;}
