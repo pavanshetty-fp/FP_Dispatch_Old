@@ -732,6 +732,42 @@
       }
     });
 
+    await astep('the truck leads, the driver signs', async () => {
+      // (Pavan, 2026-12-17) The truck is what is being planned, so it is the
+      // primary of the pair wherever both are named \u2014 the sticky strip that
+      // stands in for the card had it the other way round.
+      await resetDay(); await home();
+      Object.keys(sp2Worked).forEach(x => { sp2Worked[x] = false; });
+      const k = allRigs()[0];
+      sp2LaneClick(k); await settle(2200);
+      const d = SP2_DRIVERS[k];
+
+      const card = q('#sp2Fold .sp2-fold-card');
+      must(card, 'the sticky strip was never built');
+      const t = card.querySelector('.sp2-fold-t'), nm = card.querySelector('.sp2-fold-n');
+      must(t && nm, 'the strip does not name both the truck and the driver');
+      must(t.textContent.indexOf(d.truck) >= 0, 'the strip does not name the truck');
+      must(nm.textContent.indexOf(d.name) >= 0, 'the strip does not name the driver');
+      must((t.compareDocumentPosition(nm) & Node.DOCUMENT_POSITION_FOLLOWING) > 0,
+        'the driver still comes before the truck on the strip');
+      const px = e => parseFloat(getComputedStyle(e).fontSize);
+      const wt = e => Number(getComputedStyle(e).fontWeight);
+      must(px(t) > px(nm) || wt(t) > wt(nm),
+        'the truck does not read as the primary of the two');
+
+      // the list of rigs an order can be moved to is led by the truck
+      const o = SP2_ORDERS.filter(x => !x.driver)[0];
+      sp2OrdMoveMenu(o.id); await settle(500);
+      const row = q('#sp2TrlPop .sp2-pop-item:last-child');
+      must(row, 'the move menu has no rigs in it');
+      const lead = row.querySelector('.sp2-pop-item-id').textContent.trim();
+      must(sp2DriverKeys().some(x => SP2_DRIVERS[x].truck === lead),
+        'the move menu is led by "' + lead + '", which is not a truck');
+      const pop = q('#sp2TrlPop');
+      if (pop) pop.classList.remove('on');
+      await resetDay(); await home();
+    });
+
     step('the match is how much of the order the COMPARTMENTS can take', () => {
       // (Pavan, 2026-12-17) One product cannot share a tank, so free gallons
       // are not placeable gallons. The match used to compare the order's size

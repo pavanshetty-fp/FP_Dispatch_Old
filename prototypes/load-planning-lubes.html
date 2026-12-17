@@ -2986,7 +2986,7 @@ function fitBar(o) {
   if (!f.ok)
     return '<div class="sp2-fitbar none" title="' + esc(f.why) + '">No room on ' +
       esc(d.truck) + '</div>';
-  var why = 'Against ' + esc(d.name) + ' · ' + esc(d.truck) + ' — ' + n(f.adds) +
+  var why = 'Against ' + esc(d.truck) + ' · ' + esc(d.name) + ' — ' + n(f.adds) +
     ' lb of the ' + n(f.free) + ' lb still free, taking the truck to ' +
     n(f.lb) + ' lb of ' + n(f.cap) + ' and ' + f.pos + ' of ' + f.slots + ' positions' +
     (f.inShift ? '.' : '. Its window falls outside the shift.');
@@ -3147,7 +3147,7 @@ function ordCard(o) {
 
     // whose order it is, so the card does not send you to the other column
     (d ? '<span class="sp2-who" title="Planned on ' + esc(d.name) + '">' +
-          esc(d.name.split(' ')[0]) + ' \u00b7 ' + esc(d.truck) + '</span>' : '') +
+          esc(d.truck) + ' \u00b7 ' + esc(d.name.split(' ')[0]) + '</span>' : '') +
 
     // ── second level · what was asked for, correctable in place ──
     '<button class="sp2-lsum' + (open ? ' open' : '') + '" ' +
@@ -3229,7 +3229,7 @@ function lbDgHead(did, list) {
   var bt = LB_BANDS.filter(function (b) { return b[0] === bk; })[0][1];
   return '<div class="sp2-dg-hd pick' + (shut ? ' shut' : '') + '" ' +
       'onclick="lbDgPick(event,\'' + did + '\')" ' +
-      'title="' + esc(d.name) + ' · ' + esc(d.truck) + ' — ' + lbFillPct(d) +
+      'title="' + esc(d.truck) + ' · ' + esc(d.name) + ' — ' + lbFillPct(d) +
         '% of its payload">' +
       '<span class="sp2-av">' + initials(d.name) + '</span>' +
       '<span class="sp2-dg-id">' +
@@ -3969,7 +3969,7 @@ function lane(d) {
             return '<button class="sp2-vr-mi" onclick="lbSwapDriver(\'' + d.id + '\',\'' +
               x.id + '\')">' + esc(x.name) + '</button>'; }).join('') +
         '</span>' +
-        '<button class="sp2-ico-sm" title="Open ' + esc(d.name) + ', ' + esc(d.truck) + '" ' +
+        '<button class="sp2-ico-sm" title="Open ' + esc(d.truck) + ', ' + esc(d.name) + '" ' +
           'onclick="event.stopPropagation();lbCrewOpen(\'' + d.id + '\')">' +
           '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
           'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -4190,7 +4190,7 @@ function lbCrewOpen(did) {
   var d = DRIVERS.filter(function (x) { return x.id === did; })[0];
   var t = truckOf(d.truck), p = lanePlan(d);
   LB.open = did;
-  el('lbSheetTtl').textContent = d.name + ' \u00b7 ' + d.truck;
+  el('lbSheetTtl').textContent = d.truck + ' \u00b7 ' + d.name;
   el('sp2HosSheet').dataset.size = 'crew';
   el('sp2HosBody').innerHTML =
     '<div class="lb-lo" style="margin:0 0 4px;border:none;padding:0">' +
@@ -4334,7 +4334,7 @@ function lbOrdMenu(e, btn, id) {
     '<button class="sp2-pop-item" onclick="lbOrdMoveMenu(\'' + id + '\')">' +
       '<span class="sp2-pop-item-id">Move order to a different driver or unassign</span>' +
       '<span class="sp2-pop-item-sub">' +
-        (on ? 'On ' + esc(on.name) + ' \u00b7 ' + esc(on.truck) : 'Not planned on anyone yet') +
+        (on ? 'On ' + esc(on.truck) + ' \u00b7 ' + esc(on.name) : 'Not planned on anyone yet') +
       '</span></button>';
   pop.classList.add('on');
   lbPopPlace(pop, btn);
@@ -4360,8 +4360,8 @@ function lbOrdMoveMenu(id) {
   var rows = DRIVERS.filter(function (d) { return d.id !== mine; }).map(function (d) {
     var free = lbFreeLb(d);
     return '<button class="sp2-pop-item" onclick="lbOrdMoveTo(\'' + id + '\',\'' + d.id + '\')">' +
-        '<span class="sp2-pop-item-id">' + esc(d.name) + '</span>' +
-        '<span class="sp2-pop-item-sub">' + esc(d.truck) + ' \u00b7 ' + n(free) + ' lb free' +
+        '<span class="sp2-pop-item-id">' + esc(d.truck) + '</span>' +
+        '<span class="sp2-pop-item-sub">' + esc(d.name) + ' \u00b7 ' + n(free) + ' lb free' +
           (free >= lb ? '' : ' \u00b7 ' + n(lb) + ' lb will not fit') +
         '</span></button>';
   }).join('');
@@ -4413,7 +4413,7 @@ function lbStopPop(e, btn, id) {
     '<div class="sp2-stp-ship">' + esc(o.ship) + '</div>' +
     '<div class="sp2-stp-addr">' + esc(addrOf(o)) + '</div>' +
     '<div class="sp2-stp-win">' + hhmm(o.win[0]) + ' \u2013 ' + hhmm(o.win[1]) +
-      (d ? ' \u00b7 ' + esc(d.name) + ' \u00b7 ' + esc(d.truck) : '') + '</div>' +
+      (d ? ' \u00b7 ' + esc(d.truck) + ' \u00b7 ' + esc(d.name) : '') + '</div>' +
     '<div class="sp2-stp-h"><span>Product</span><span>Requested</span></div>' +
     rows +
     '<div class="sp2-stp-r tot"><span class="sp2-stp-p">Total</span>' +

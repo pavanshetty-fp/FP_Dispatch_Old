@@ -1533,9 +1533,10 @@ select.sp2-dt-c{padding-right:26px;
   background:var(--fp-surface-1b);border:1px solid var(--fp-selected-border);
   border-radius:var(--r-md) var(--r-md) 0 0;
   box-shadow:0 4px 8px -2px rgba(3,4,5,.14),0 2px 4px -2px rgba(3,4,5,.08);}
-.sp2-fold-n{font-size:13px;font-weight:600;color:var(--fp-ink-1);white-space:nowrap;
+/* the truck carries the weight here, the driver reads as the signature */
+.sp2-fold-t{font-size:13px;font-weight:600;color:var(--fp-ink-1);white-space:nowrap;}
+.sp2-fold-n{font-size:12px;color:var(--fp-ink-3);white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;}
-.sp2-fold-t{font-size:12px;color:var(--fp-ink-3);white-space:nowrap;}
 .sp2-fold-c{margin-left:auto;font-size:12px;color:var(--fp-ink-3);
   font-variant-numeric:tabular-nums;white-space:nowrap;}
 .sp2-fold-c b{font-size:13px;font-weight:600;color:var(--fp-ink-1);}
@@ -8629,7 +8630,7 @@ function sp2OrdMenu(e, btn, id) {
     '<button class="sp2-pop-item" onclick="sp2OrdMoveMenu(\'' + id + '\')">' +
       '<span class="sp2-pop-item-id">Move order to a different driver or unassign</span>' +
       '<span class="sp2-pop-item-sub">' +
-        (on ? 'On ' + on.name + ' \u00b7 ' + on.truck : 'Not scheduled on anyone yet') +
+        (on ? 'On ' + on.truck + ' \u00b7 ' + on.name : 'Not scheduled on anyone yet') +
       '</span></button>';
   sp2PopAt('sp2TrlPop', btn);
 }
@@ -8653,8 +8654,8 @@ function sp2OrdMoveMenu(id) {
     .map(function (k) {
       var d = SP2_DRIVERS[k], r = sp2RigRoom(k);
       return '<button class="sp2-pop-item" onclick="sp2OrdMoveTo(\'' + id + '\',\'' + k + '\')">' +
-          '<span class="sp2-pop-item-id">' + d.name + '</span>' +
-          '<span class="sp2-pop-item-sub">' + d.truck + ' \u00b7 ' +
+          '<span class="sp2-pop-item-id">' + d.truck + '</span>' +
+          '<span class="sp2-pop-item-sub">' + d.name + ' \u00b7 ' +
             r.free.toLocaleString() + ' gal free' +
             (r.free >= g ? '' : ' \u00b7 ' + g.toLocaleString() + ' gal will not fit') +
           '</span></button>';
@@ -9037,7 +9038,7 @@ function sp2CrewOpen(e, k) {
         '</dl></div>' +
       '</section>';
 
-  sp2SheetShow(d.name + ' · ' + d.truck + (trl ? ' + ' + d.trailer : ''), 'crew',
+  sp2SheetShow(d.truck + (trl ? ' + ' + d.trailer : '') + ' · ' + d.name, 'crew',
     '<div class="sp2-sh-grid">' +
       '<div class="sp2-sh-main"><div class="sp2-units">' +
         sp2HosBodyHtml(k) +
@@ -10562,7 +10563,7 @@ function sp2StopPop(e, btn, id) {
     '<div class="sp2-stp-addr">' + o.addr + '</div>' +
     '<div class="sp2-stp-win">' + sp2Clock(w.from) + ' \u2013 ' + sp2Clock(w.to) +
       (o.driver && SP2_DRIVERS[o.driver]
-        ? ' \u00b7 ' + SP2_DRIVERS[o.driver].name + ' \u00b7 ' + SP2_DRIVERS[o.driver].truck : '') +
+        ? ' \u00b7 ' + SP2_DRIVERS[o.driver].truck + ' \u00b7 ' + SP2_DRIVERS[o.driver].name : '') +
     '</div>' +
     '<div class="sp2-stp-h"><span>Product</span><span>Requested</span></div>' +
     rows +
@@ -11794,8 +11795,8 @@ function sp2LaneHtml(k) {
         // column reads down one edge. The pencil sits with what it edits, at
         // the driver's line. (Pavan, 2026-12-15)
         '<span class="sp2-ln-acts">' +
-          '<button class="sp2-ico-sm" title="Open ' + (d.name ? d.name + ', ' : '') + d.truck +
-              (trl ? ' and ' + d.trailer : '') + '" ' +
+          '<button class="sp2-ico-sm" title="Open ' + d.truck +
+              (trl ? ' and ' + d.trailer : '') + (d.name ? ', ' + d.name : '') + '" ' +
             'onclick="sp2CrewOpen(event,\'' + k + '\')">' +
             '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
             'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -11972,9 +11973,12 @@ function sp2FoldHtml() {
   return '<div class="sp2-fold" id="sp2Fold" onclick="sp2FoldTop()" ' +
       'title="Back to ' + d.truck + '">' +
       '<div class="sp2-fold-card">' +
+        // THE TRUCK IS WHAT IS BEING PLANNED (Pavan, 2026-12-17), so it leads
+        // the strip and the driver signs it \u2014 the open card below already
+        // reads that way round.
+        '<span class="sp2-fold-t">' + d.truck + (d.trailer ? ' + ' + d.trailer : '') + '</span>' +
         '<span class="sp2-av sp2-av-xs">' + sp2Face(d.name) + '</span>' +
         '<span class="sp2-fold-n">' + d.name + '</span>' +
-        '<span class="sp2-fold-t">' + d.truck + (d.trailer ? ' + ' + d.trailer : '') + '</span>' +
         '<span class="sp2-fold-c">' +
           '<b class="sp2-rig-plan">' + r.planPct + '% · ' +
             r.plan.toLocaleString() + ' gal</b> scheduled · ' +
