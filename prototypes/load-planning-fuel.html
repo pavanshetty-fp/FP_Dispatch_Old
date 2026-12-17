@@ -1902,6 +1902,9 @@ select.sp2-dt-c{padding-right:26px;
   color:var(--status-success);}
 .sp2-fitbar.split{background:color-mix(in oklab,var(--status-info) 13%,var(--fp-surface-1b));
   color:var(--status-info);}
+/* the rig is already due somewhere else at this minute */
+.sp2-fitbar.clash{background:color-mix(in oklab,var(--status-caution) 14%,var(--fp-surface-1b));
+  color:var(--status-caution);}
 /* Said once over the list, not on every card: the banner unit, 8px each side. */
 .sp2-bn{display:flex;align-items:center;gap:8px;margin:8px 8px 0;padding:9px 12px;
   border:1px solid color-mix(in oklab,var(--status-caution) 38%,var(--fp-surface-1b));
@@ -2218,6 +2221,11 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-ln-shift{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fp-ink-3);
   font-variant-numeric:tabular-nums;margin-top:0;cursor:help;}
 .sp2-ln-shift svg{flex-shrink:0;}
+/* the truck's second time out today, said on the lane that is it */
+.sp2-ln-2nd{flex-shrink:0;height:18px;padding:0 7px;border-radius:9999px;
+  background:color-mix(in oklab,var(--status-info) 12%,transparent);
+  color:var(--status-info);font-size:11px;font-weight:500;
+  display:inline-flex;align-items:center;}
 .sp2-ln-left{display:inline-block;margin-top:4px;margin-left:19px;font-size:12px;font-weight:500;
   color:var(--fp-ink-1);font-variant-numeric:tabular-nums;cursor:help;
   text-decoration:underline;text-decoration-style:dotted;
@@ -3020,6 +3028,11 @@ var SP2_NOW = 6 * 60 + 30;   // 06:30
 var SP2_SHIFTS = {
   e5:{ name:'Early', from:300, to:780 }, e6:{ name:'Early', from:360, to:840 },
   l7:{ name:'Late',  from:420, to:900 }, l8:{ name:'Late',  from:480, to:960 },
+  // A TRUCK CAN GO OUT TWICE (Pavan, 2026-12-17). The early shift is back in
+  // the yard at two; half an hour to rack it again and it rolls out under
+  // somebody else until late evening. This is the shift that second trip
+  // runs on, and it starts after every early shift has ended.
+  a2:{ name:'Afternoon', from:870, to:1350 },
 };
 
 // A truck is a spec plus a number. Compartment counts and capacities are fixed
@@ -3271,19 +3284,30 @@ function sp2RigIco(d, cls) {
       SP2_RIG_ICO[sp2RigKind(d)] + '</svg>';
 }
 
+// Driver index — the index whose truck they take out again. The pairs are
+// chosen so the second driver is on duty and the truck they inherit belongs
+// to an EARLY shift, which is back before the afternoon one starts.
+var SP2_2ND = { 13:1, 15:5, 17:9, 19:0 };
 var SP2_DRIVERS = {};
 (function buildFleet() {
   SP2_ROSTER.forEach(function (row, i) {
     var state = row[0], name = row[1];
-    var spec  = SP2_SPECS[i % SP2_SPECS.length];
-    var truck = spec.pre + '-' + (4 + i * 3);
+    // A few of the roster take a truck that is ALREADY on the board, on the
+    // afternoon shift: the same vehicle, its second trip of the day, its own
+    // lane. The compartments are the truck's, so they come from the first
+    // driver's spec — a second trip is the same steel.
+    var from  = SP2_2ND[i];
+    var own   = from === undefined ? i : from;
+    var shk   = from === undefined ? SP2_SHIFTK[i % 4] : 'a2';
+    var spec  = SP2_SPECS[own % SP2_SPECS.length];
+    var truck = spec.pre + '-' + (4 + own * 3);
     SP2_TRUCKS[truck] = { type:spec.type, meter:spec.meter,
                           comps:spec.caps.map(function (c) { return { cap:c }; }) };
 
     // A truck that is already rolling is rarely empty; one that is off duty is.
     // So is one whose shift has not begun — it is standing in the yard waiting
     // to be loaded, which is exactly what makes it worth picking first.
-    var inYard = state !== 'off-duty' && SP2_SHIFTS[SP2_SHIFTK[i % 4]].from > SP2_NOW;
+    var inYard = state !== 'off-duty' && SP2_SHIFTS[shk].from > SP2_NOW;
     // A few leave the yard loaded out, with no room left for anything else.
     var loaded = state !== 'off-duty' && !inYard && i % 7 === 3;
     // What is in the tanks is drawn from what this class of rig is built to
@@ -3308,7 +3332,7 @@ var SP2_DRIVERS = {};
     // against that driver's own ruleset, and we read the clocks as they come —
     // surface, don't compute. These stand in for that pull and are shaped like
     // Samsara's HOS Clocks API: MINUTES REMAINING on each of the four limits.
-    var sh = SP2_SHIFTS[SP2_SHIFTK[i % 4]];
+    var sh = SP2_SHIFTS[shk];
     var onDuty = state === 'off-duty' ? 0
                : Math.max(0, Math.min(sh.to, SP2_NOW) - sh.from);
     var drove  = Math.round(onDuty * 0.62 / 5) * 5;   // the rest is loading and waiting
@@ -3335,7 +3359,11 @@ var SP2_DRIVERS = {};
     };
 
     SP2_DRIVERS['d' + i] = {
-      name:name, state:state, truck:truck, shift:SP2_SHIFTK[i % 4],
+      name:name, state:state, truck:truck,
+      shift:shk,
+      // which lane this rig takes the truck over from, where it is a second
+      // trip: the card says so, and nothing else has to guess
+      after: from === undefined ? null : 'd' + from,
       hub:SP2_HUBS[i % SP2_HUBS.length],
       synced: state === 'off-duty' ? 90 + i * 7 : state === 'driving' ? 1 + (i % 9) : 4 + (i % 26),
       // on leave is off duty with a reason: nothing that asks whether this rig
@@ -4292,6 +4320,19 @@ function sp2BestRoom(cells) {
   return best;
 }
 
+// A recommendation is a stop near the hub, not anywhere the truck could
+// legally reach: past this the drive is the day, and the run stops being a
+// round. (Pavan, 2026-12-17)
+var SP2_REC_MI = 40;
+// Chains first, then the shorter drive, then the fuller truck. The miles are
+// compared in whole miles so that a tenth of a mile cannot outrank a
+// materially fuller load.
+function sp2RecBetter(a, b) {
+  if (a.chains !== b.chains) return a.chains;
+  var am = Math.round(a.mi), bm = Math.round(b.mi);
+  if (am !== bm) return am < bm;
+  return a.after > b.after;
+}
 function sp2Suggest(k, max) {
   var d = SP2_DRIVERS[k];
   if (!d || d.state === 'off-duty') return { picks:[], why:'This driver is off duty.' };
@@ -4311,12 +4352,25 @@ function sp2Suggest(k, max) {
   var smallest = pool.reduce(function (m, o) {
     var g = sp2Gal(o); return g && (!m || g < m) ? g : m;
   }, 0);
-  var blockedByTime = 0, tooBig = 0;
+  var blockedByTime = 0, tooBig = 0, clashed = 0, farOff = 0;
   var picks = [];
   for (var round = 0; round < (max || 3); round++) {
     var best = null;
+    var prev = picks.length ? picks[picks.length - 1] : null;
     pool.forEach(function (o) {
       if (picks.indexOf(o) >= 0) return;
+      // WHAT A RECOMMENDATION IS FOR (Pavan, 2026-12-17): a stop this truck
+      // can actually make next. Three things in that order of weight —
+      //   1. it can be run after what is already picked: its window opens
+      //      after the last one closes, and nothing on the rig (or in this
+      //      list) wants the same minute somewhere else;
+      //   2. it is near the hub this rig works out of;
+      //   3. it fills the truck.
+      // Filling the truck used to be the only question, which is how a
+      // suggestion came back three hundred miles away at the same hour as a
+      // stop the rig was already committed to.
+      if (sp2StopClash(k, o)) { clashed++; return; }
+      if (picks.some(function (x) { return sp2SameSlot(x, o); })) { clashed++; return; }
       var total = sp2Gal(o);
       if (!total) return;
       // nothing may be suggested that the rig has no room left to be
@@ -4329,8 +4383,19 @@ function sp2Suggest(k, max) {
       // no splitting: the whole order goes on, or it is not a suggestion
       if (sp2PackSim(trial, o) < total) { if (!round) tooBig++; return; }
       if (sp2CanRun(k, o)) { if (!round) blockedByTime++; return; }
+      var trip = sp2Trip(o, k);
+      var mi = trip ? trip.mi : 1e6;
+      if (mi > SP2_REC_MI) { farOff++; return; }
+      // Runs AFTER the last pick rather than on top of it. Not "its window
+      // opens after the other one shuts" — windows here are two to four
+      // hours wide and overlap all morning, and that test would reject every
+      // pair in a real day. It is the weaker, true one: the list moves
+      // forward through the day, and nothing in it wants a minute another
+      // pick already has somewhere else. (Pavan, 2026-12-17)
+      var chains = !prev || sp2Win(o).from >= sp2Win(prev).from;
       var after = trial.reduce(function (a, c) { return a + c.q; }, 0);
-      if (!best || after > best.after) best = { o:o, after:after, cells:trial };
+      var cand = { o:o, after:after, cells:trial, mi:mi, chains:chains };
+      if (!best || sp2RecBetter(cand, best)) best = cand;
     });
     if (!best) break;
     cells = best.cells;
@@ -4344,7 +4409,12 @@ function sp2Suggest(k, max) {
 
   var why = null;
   if (!picks.length) {
-    if (blockedByTime && !tooBig)
+    if (clashed && !tooBig && !blockedByTime)
+      why = clashed + ' order' + (clashed === 1 ? '' : 's') + ' would fit, but every one of ' +
+            'them wants a minute ' + d.truck + ' is already due somewhere else.';
+    else if (farOff && !tooBig && !blockedByTime)
+      why = 'Nothing unassigned is within <b>' + SP2_REC_MI + ' miles</b> of ' + d.hub + '.';
+    else if (blockedByTime && !tooBig)
       why = 'What fits cannot be run inside this driver\u2019s shift and hours.';
     else
       why = 'At most <b>' + best0.gal.toLocaleString() + ' gal</b> can go on in one order here' +
@@ -4354,7 +4424,10 @@ function sp2Suggest(k, max) {
   }
   // best match first: the greedy pick order already is that, but the list is
   // read top down and the hierarchy has to be the one the reader sees
-  picks.sort(function (a, b) { return b.__match - a.__match; });
+  // The order they were PICKED in is the order they can be run in, which is
+  // the whole point of chaining them (Pavan, 2026-12-17). Re-sorting by match
+  // threw that away, so they stay as chosen.
+  picks.forEach(function (o, i) { o.__step = i + 1; });
   return { picks:picks, room:room, cap:cap, best:best0, why:why };
 }
 
@@ -4925,6 +4998,36 @@ function sp2WinClash(o, k) {
   if (w.to   >  sh.to)   return sp2Dur(w.to - sh.to) + ' past ' + first + '\u2019s shift';
   return null;
 }
+// A TRUCK IS IN ONE PLACE AT A TIME (Pavan, 2026-12-17). Two orders wanting
+// the same minute are one stop only when they are the same ship-to: one
+// visit, several orders off the same truck. Two different ship-tos at 06:00
+// is a day nobody can drive, so the planner will not help build one.
+function sp2SameSlot(a, b) { return a.t === b.t && a.ship !== b.ship; }
+// What on this rig already holds the minute this order wants, if anything.
+function sp2StopClash(k, o) {
+  var hit = null;
+  SP2_ORDERS.forEach(function (x) {
+    if (hit || x.driver !== k || x.id === o.id) return;
+    if (sp2SameSlot(x, o)) hit = x;
+  });
+  return hit;
+}
+// The slot just filled is spent — the truck is busy then — so the next thing
+// worth looking at is the next time of day. The column goes there rather than
+// leaving the reader sitting on a row they can no longer use.
+function sp2ToNextSlot(t) {
+  var want = null;
+  [].slice.call(document.querySelectorAll('#sp2Tl .sp2-vrow')).some(function (r) {
+    var el = r.querySelector('.sp2-vtime');
+    if (!el) return false;
+    var p = (el.textContent || '').split(':');
+    var m = Number(p[0]) * 60 + Number(p[1]);
+    if (!isNaN(m) && m > t) { want = r; return true; }
+    return false;
+  });
+  if (want) want.scrollIntoView({ behavior:'smooth', block:'center' });
+  return Boolean(want);
+}
 function sp2Dur(m) {
   var h = Math.floor(m / 60), x = m % 60;
   return h && x ? h + 'h ' + x + 'm' : h ? h + 'h' : x + 'm';
@@ -4961,6 +5064,18 @@ function sp2FitBar(o) {
   var f = sp2FitFor(sp2Driver, o);
   if (!f) return '';
   var d = SP2_DRIVERS[sp2Driver];
+  // A CARD MUST NOT PROMISE WHAT THE DROP WILL REFUSE (Pavan, 2026-12-17).
+  // The rig is already due somewhere else at this minute, and no load, first
+  // or third, changes that \u2014 it is the same truck. So the reading is the
+  // clock, not the gallons.
+  var cl = sp2StopClash(sp2Driver, o);
+  if (cl)
+    return '<div class="sp2-fitbar none clash" title="' + d.truck + ' is due at ' +
+        cl.ship + ' at ' + sp2Hhmm(cl.t) + ' \u00b7 ' + cl.id +
+        '. One truck cannot be at two ship-tos at once.">' +
+        '<span class="sp2-fitbar-t">' + d.truck + ' is due elsewhere at ' +
+          sp2Hhmm(o.t) + '</span>' +
+      '</div>';
   var why = 'Against ' + d.truck + (d.name ? ' \u00b7 ' + d.name : '') +
             ' \u2014 ' + f.fits.toLocaleString() +
             ' of ' + f.total.toLocaleString() + ' gal would load, taking the truck to ' +
@@ -7307,6 +7422,15 @@ function sp2ShiftBlock(k) {
           'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
           '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>' +
         '<span>' + sp2ShiftLabel(d.shift) + '</span>' +
+        // The same truck, out again (Pavan, 2026-12-17). Without this the two
+        // lanes read as two trucks with one name, which is the one thing they
+        // are not.
+        (d.after && SP2_DRIVERS[d.after]
+          ? '<span class="sp2-ln-2nd" title="' + d.truck + ' is back from ' +
+              SP2_DRIVERS[d.after].name + ' at ' +
+              sp2Hhmm(SP2_SHIFTS[SP2_DRIVERS[d.after].shift].to) +
+              ', racked again, and goes out under ' + d.name + '">2nd trip</span>'
+          : '') +
       '</div>' +
       '<div class="sp2-ln-left ' + cls + '">' + read + '</div>' +
       '<div class="sp2-hv-card" onclick="event.stopPropagation()">' +
@@ -9625,12 +9749,22 @@ function sp2Drop(e, unit, idx, k) {
   var room = cap - SP2_ORDERS.filter(function (o) { return o.driver === k; })
                              .reduce(function (a, o) { return a + sp2Gal(o); }, 0);
   var loaded = [], gal = 0, shortOf = [], held = [], over = [], last = null;
+  var clashes = [], lastT = null;
   ids.forEach(function (id, n) {
     var o = SP2_ORDERS.filter(function (x) { return x.id === id; })[0];
     if (!o) return;
     // An order already scheduled on someone else is theirs until it is taken off
     // their lane. Moving it across behind their back is how double-booking starts.
     if (o.driver && o.driver !== k) return held.push(o.id);
+    // ONE TRUCK, ONE PLACE (Pavan, 2026-12-17). Before anything is worked out
+    // about gallons, the clock is asked: this rig is already due somewhere
+    // else at that minute, and a second load does not help — it is the same
+    // truck either way. Orders already on this rig are not re-tested; they
+    // are the day as it stands.
+    if (o.driver !== k) {
+      var clash = sp2StopClash(k, o);
+      if (clash) return clashes.push({ o:o, at:clash });
+    }
     // Already this rig's, and already in its tanks: there is nothing to do.
     // Already this rig's and NOT in its tanks is the ordinary state of a day
     // that has been assigned but not scheduled — and the whole point of dragging
@@ -9643,7 +9777,7 @@ function sp2Drop(e, unit, idx, k) {
     var r = sp2PackInto(k, o.prods, n === 0 ? unit : 'auto', n === 0 ? idx : -1, o.id);
     o.driver = k; last = o.id;
     if (!mine) room -= sp2Gal(o);
-    loaded.push(o.id); gal += r.put;
+    loaded.push(o.id); gal += r.put; lastT = o.t;
     r.short.forEach(function (x) { if (shortOf.indexOf(x) < 0) shortOf.push(x); });
     delete sp2Picked[o.id];
   });
@@ -9660,11 +9794,25 @@ function sp2Drop(e, unit, idx, k) {
       over.length > 1 ? over.length - 1 : 0);
   }
 
+  // Said before anything else, because it is why an order did not go on at
+  // all, and a gallons toast on top of it would bury it.
+  if (clashes.length) {
+    var c0 = clashes[0];
+    sp2Toast(c0.o.id + ' wants ' + sp2Hhmm(c0.o.t) + ', and ' + d.truck + ' is due at ' +
+      c0.at.ship + ' then \u00b7 ' + c0.at.id +
+      (clashes.length > 1 ? ' \u00b7 ' + (clashes.length - 1) + ' more clash' : ''));
+    if (!loaded.length) { sp2ToNextSlot(c0.o.t); return; }
+  }
+
   if (!loaded.length)
     return sp2Toast(held.length
       ? held.join(', ') + ' is scheduled on another driver — take it off that lane first'
       : 'Nothing to load');
 
+  // The minute just taken is gone, so the column moves on to the next one.
+  if (lastT !== null) setTimeout(function () { sp2ToNextSlot(lastT); }, 80);
+
+  if (clashes.length) return;
   var what = loaded.length === 1 ? loaded[0] : loaded.length + ' orders';
   // Nothing went in. The order is on the rig — that is how a dispatcher plans
   // past capacity and then finds a trailer — but the tanks did not move, and a

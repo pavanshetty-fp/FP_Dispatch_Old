@@ -768,6 +768,84 @@
       });
     });
 
+    await astep('a truck is never in two places at one minute', async () => {
+      // ONE TRUCK, ONE PLACE (Pavan, 2026-12-17). Two ship-tos at 06:00 is a
+      // day nobody can drive. The same ship-to twice at 06:00 is one visit,
+      // and must still go on.
+      await resetDay(); await home();
+      const k = emptyRig(); must(k, 'no empty rig to test with');
+      sp2LaneClick(k); await settle(500);
+      const at = SP2_ORDERS.filter(o => !o.driver && sp2OrderFits(k, o));
+      const a = at[0]; must(a, 'nothing this rig can carry');
+      const b = at.filter(o => o.t === a.t && o.ship !== a.ship)[0] ||
+                at.filter(o => o.ship !== a.ship)[0];
+      must(b, 'no second order to clash with');
+      // This step rewrites an order's time and ship-to to make the case it is
+      // about, and the day snapshot does not cover either, so it puts them
+      // back itself whatever happens.
+      const kept = { t:b.t, ship:b.ship, addr:b.addr };
+      try {
+        b.t = a.t;                                 // make them want the same minute
+        dragOnto([a.id], k); await settle(400);
+        must(a.driver === k, 'the first order did not go on');
+        dragOnto([b.id], k); await settle(400);
+        must(b.driver !== k,
+          b.id + ' went on at ' + sp2Hhmm(b.t) + ' while the rig is due at ' + a.ship);
+        must(sp2StopClash(k, b), 'the clash is not reported');
+        // the same stop, same minute, is one visit
+        b.ship = a.ship; b.addr = a.addr;
+        must(!sp2StopClash(k, b), 'two orders for one ship-to read as a clash');
+        dragOnto([b.id], k); await settle(400);
+        must(b.driver === k, 'a second order for the same stop was refused');
+      } finally {
+        b.t = kept.t; b.ship = kept.ship; b.addr = kept.addr;
+      }
+    });
+
+    await astep('a recommendation is near the hub and reads forward', async () => {
+      await resetDay();
+      // (Pavan, 2026-12-17) A suggestion is a stop this truck can make next:
+      // close to the hub it works out of, after the one before it, and never
+      // a minute another pick already holds somewhere else.
+      let tested = 0;
+      allRigs().forEach(k => {
+        const sg = sp2Suggest(k, 5);
+        if (!sg.picks || sg.picks.length < 2) return;
+        tested++;
+        sg.picks.forEach((o, i) => {
+          const trip = sp2Trip(o, k);
+          must(trip && trip.mi <= SP2_REC_MI,
+            SP2_DRIVERS[k].truck + ' is offered ' + o.id + ' at ' +
+              (trip ? trip.mi.toFixed(0) : '?') + ' mi from ' + SP2_DRIVERS[k].hub);
+          if (!i) return;
+          must(o.t >= sg.picks[i - 1].t,
+            SP2_DRIVERS[k].truck + "'s suggestions run backwards through the day");
+          must(!sg.picks.some((x, j) => j !== i && sp2SameSlot(x, o)),
+            SP2_DRIVERS[k].truck + ' is offered two stops at ' + sp2Hhmm(o.t));
+        });
+      });
+      must(tested > 0, 'no rig was offered enough to test the order of it');
+    });
+
+
+    step('a truck can go out twice in a day', () => {
+      // (Pavan, 2026-12-17) The morning driver brings it back, it is racked
+      // again, somebody else takes it out. Two lanes, one truck, shifts that
+      // cannot overlap.
+      const second = allRigs().filter(k => SP2_DRIVERS[k].after);
+      must(second.length, 'no truck goes out a second time');
+      second.forEach(k => {
+        const d = SP2_DRIVERS[k], f = SP2_DRIVERS[d.after];
+        must(f, d.name + ' takes over from a lane that is not there');
+        must(f.truck === d.truck, 'a second trip is on a different truck');
+        must(f.name !== d.name, 'a second trip has the same driver');
+        must(SP2_SHIFTS[f.shift].to <= SP2_SHIFTS[d.shift].from,
+          d.truck + ' is out on two shifts at once');
+        must(sp2Cells(k).length === sp2Cells(d.after).length,
+          d.truck + ' has a different number of compartments on its second trip');
+      });
+    });
+
     step('M-068 · every select keeps room for its own arrow', () => {
       // The clip check CANNOT see this: a native select arrow is painted
       // inside the control's own padding box, so nothing overflows. It has to
