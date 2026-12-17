@@ -525,7 +525,10 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    Same orders, same cards; time runs down a rail instead of across the top,
    so the column needs width for one card, not for hours. */
 .sp2-vt{padding:12px 16px 20px;position:relative;}
-.sp2-vt-rail{position:absolute;left:62px;top:0;bottom:0;width:1px;background:var(--fp-outline-1);}
+/* The rail threads the stop dots, so it stands where they do — 62px from the
+   ROW's edge, not from the list's. Same correction as the fuel planner.
+   (Pavan, 2026-12-17) */
+.sp2-vt-rail{position:absolute;left:78px;top:0;bottom:0;width:1px;background:var(--fp-outline-1);}
 .sp2-vrow{position:relative;display:flex;gap:14px;margin-bottom:10px;}
 .sp2-vtime{width:48px;flex-shrink:0;text-align:right;padding-top:10px;font-size:12px;color:var(--fp-ink-3);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums;}
 .sp2-vnode{position:absolute;left:58px;top:15px;width:9px;height:9px;border-radius:50%;background:var(--fp-surface-1b);border:2px solid var(--status-neutral);z-index:1;}

@@ -513,22 +513,40 @@
       sp2LaneClick(k); await settle(600);
       // fill it to the brim, then offer it one more
       const takeable = () => SP2_ORDERS.filter(o => !o.driver && sp2OrderFits(k, o));
-      let guard = 0;
-      while (sp2RigRoom(k).free > 0 && guard++ < 40) {
+      // ROOM IS PER LOAD (2026-12-17), so "free is 0" is no longer the end of
+      // filling: an order bigger than what is left simply starts the next
+      // trip. Fill until the next order will not ride THIS load.
+      let guard = 0, more = null;
+      while (guard++ < 40) {
         const o = takeable()[0]; if (!o) break;
+        if (sp2LoadNoFor(k, o) > 1) { more = o; break; }
         sp2NewLoad(k, o, 0);
       }
       await settle(700);
-      must(sp2RigRoom(k).free <= 0, SP2_DRIVERS[k].truck + ' would not fill up');
+      must(more, SP2_DRIVERS[k].truck + ' never met an order it could not ride, out of ' +
+        SP2_ORDERS.filter(o => !o.driver).length + ' unassigned');
       const was = sp2Loads(k).n;
-      const more = takeable()[0];
-      must(more, 'a full ' + SP2_DRIVERS[k].truck + ' is offered nothing from a pool of ' +
-        SP2_ORDERS.filter(o => !o.driver).length + ' unassigned orders');
       sp2NewLoad(k, more, 0); await settle(700);
       must(sp2Loads(k).n > was,
         'a full rig took another order without opening a second load');
       must(/load \d/i.test(document.body.innerText),
         'the screen never says which load an order rides');
+    });
+
+    step('a rig down for two trips is not an overloaded rig', () => {
+      // Room is counted against the LOAD being built, not against the whole
+      // day (Pavan, 2026-12-17): counting the day told the column a truck was
+      // full while half its tanks still had air in them.
+      allRigs().forEach(k => {
+        const rr = sp2RigRoom(k), l = sp2Loads(k);
+        if (l.n < 2) return;
+        must(rr.over === 0,
+          SP2_DRIVERS[k].truck + ' is down for ' + l.n + ' loads and reads as overloaded');
+        must(rr.plan > rr.loadPlan,
+          SP2_DRIVERS[k].truck + ' counts its whole day as one load');
+        must(rr.free === Math.max(0, rr.cap - rr.loadPlan - rr.top),
+          SP2_DRIVERS[k].truck + ' counts room against the day, not the load');
+      });
     });
 
     step('the route marks where the run goes back for the next load', () => {

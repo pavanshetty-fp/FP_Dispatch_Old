@@ -599,7 +599,11 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    Same orders, same cards; time runs down a rail instead of across the top,
    so the column needs width for one card, not for hours. */
 .sp2-vt{padding:12px 16px 20px;position:relative;}
-.sp2-vt-rail{position:absolute;left:62px;top:0;bottom:0;width:1px;background:var(--fp-outline-1);}
+/* The rail threads the stop dots, so it stands where they do. It was laid at
+   62px from the list's own edge while the dots are 62px from the ROW's edge,
+   16px further in — so the line ran a notch left of every dot and straight
+   into the time beside it. (Pavan, 2026-12-17) */
+.sp2-vt-rail{position:absolute;left:78px;top:0;bottom:0;width:1px;background:var(--fp-outline-1);}
 .sp2-vrow{position:relative;display:flex;gap:14px;margin-bottom:10px;}
 .sp2-vtime{width:48px;flex-shrink:0;text-align:right;padding-top:10px;font-size:12px;color:var(--fp-ink-3);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums;}
 .sp2-vnode{position:absolute;left:58px;top:15px;width:9px;height:9px;border-radius:50%;background:var(--fp-surface-1b);border:2px solid var(--status-neutral);z-index:1;}
@@ -1528,7 +1532,8 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-ln.off-duty .sp2-ln-day{background:var(--fp-card-2);}
 
 /* Who is driving is a card of its own, standing beside the truck's. */
-.sp2-ln-drv{flex:0 0 264px;min-width:0;background:var(--fp-surface-1b);
+.sp2-ln-drv{flex:0 0 264px;min-width:0;display:flex;flex-direction:column;
+  background:var(--fp-surface-1b);
   border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);padding:10px 12px;
   box-shadow:0 1px 2px 0 rgba(3,4,5,.06);transition:box-shadow .12s,border-color .12s;}
 .sp2-ln-drv-top{display:flex;align-items:center;gap:8px;}
@@ -2183,9 +2188,14 @@ select.sp2-dt-c{padding-right:26px;
   box-shadow:inset 0 0 0 1px var(--fp-outline-1);}
 /* The driver's line is the foot of the card, and the pencil that changes who
    it is sits at its right end. (Pavan, 2026-12-15) */
-.sp2-ln-foot{display:flex;align-items:center;gap:6px;margin-top:10px;padding-top:7px;
+/* THE SIGNATURE HOLDS THE FOOT (Pavan, 2026-12-17). However tall the card
+   beside it grows, the driver's line sits on the bottom edge of this card and
+   stays there while the card scrolls past: a signature is read last, and on
+   every lane it is read in the same place. */
+.sp2-ln-foot{display:flex;align-items:center;gap:6px;margin-top:auto;
+  padding-top:7px;position:sticky;bottom:0;background:var(--fp-surface-1b);
   border-top:1px solid var(--fp-stroke-hairline);}
-.sp2-ln-foot.none{border-top:none;padding-top:0;margin-top:8px;}
+.sp2-ln-foot.none{border-top:none;padding-top:0;}
 .sp2-ln-foot .sp2-ln-edit{flex-shrink:0;margin-left:auto;}
 .sp2-ln-sign{display:flex;align-items:center;gap:6px;min-width:0;flex:1;
   padding:0 4px;border:none;border-radius:0;background:transparent;
@@ -2808,7 +2818,7 @@ select.sp2-dt-c{padding-right:26px;
           <button class="sp2-nav-btn" onclick="sp2Shift(-1)" title="Previous day">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
-          <input class="sp2-date-inp" id="sp2Date" value="Wed 19 Nov 2026" onchange="sp2Render()">
+          <input class="sp2-date-inp" id="sp2Date" value="Thu 17 Dec 2026" onchange="sp2Render()">
           <button class="sp2-nav-btn" onclick="sp2Shift(1)" title="Next day">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
@@ -2880,7 +2890,7 @@ select.sp2-dt-c{padding-right:26px;
       <div class="sp2-col-hdr">
         <div class="sp2-col-top">
           <span class="sp2-col-id">
-            <span class="sp2-col-title">Truck &amp; driver</span>
+            <span class="sp2-col-title">Build a truck</span>
             <span class="sp2-count" id="sp2DrvCount">0</span>
           </span>
           <div class="sp2-tools-r">
@@ -3486,6 +3496,15 @@ var SP2_CUT = [
   ['LT',1.000], ['HV',0.720], ['PB',0.880], ['HV',0.990], ['BT',0.750],
 ];
 
+// A REAL MORNING STACKS (Pavan, 2026-12-17). Ship-tos do not ask for their
+// fuel at tidy intervals: most of the day's windows open as the shift does,
+// and a dispatcher's first job is choosing between orders that all want the
+// same hour. Five in eight of the day's orders take one of these three slots,
+// so the column shows that pile-up instead of one order every forty minutes.
+var SP2_RUSH = [6 * 60, 6 * 60 + 15, 6 * 60 + 30];
+function sp2RushAt(i, spread) {
+  return (i % 8) < 5 ? SP2_RUSH[i % 3] : spread;
+}
 var SP2_ORDERS = (function buildOrders() {
   var out = [], n = 36, u = 0;
   // A scheduled order never shows a fit chip, so only the unassigned list has to
@@ -3507,7 +3526,7 @@ var SP2_ORDERS = (function buildOrders() {
     out.push({
       id:'D-' + (5157060 + i),
       ship:st[0], addr:st[1],
-      t:305 + ((i * 47) % 740),                 // 05:05 through 21:25
+      t:sp2RushAt(i, 305 + ((i * 47) % 740)),   // the rush, or 05:05 through 21:25
       type:SP2_TYPES[i % SP2_TYPES.length],
       driver: scheduled ? SP2_ON_ROAD[(i * 7) % SP2_ON_ROAD.length] : '',
       prods:linesFor(cutFor(scheduled, i), i, null),
@@ -3526,7 +3545,7 @@ var SP2_ORDERS = (function buildOrders() {
     if (bp.length > 1 && j % 7 === 3) bp[1].p = blends[(j + 2) % blends.length];
     out.push({
       id:'D-' + (5157100 + j), ship:sj[0], addr:sj[1],
-      t:300 + ((j * 61) % 760),
+      t:sp2RushAt(j + 2, 300 + ((j * 61) % 760)),
       type:SP2_TYPES[(j + 2) % SP2_TYPES.length],
       driver: pl ? SP2_ON_ROAD[(j * 3) % SP2_ON_ROAD.length] : '',
       prods:bp,
@@ -3865,6 +3884,19 @@ var SP2_ORDERS = (function buildOrders() {
   cut(17 * 60, 1, 3, 5157140, ['UNL87', 'CLR DSL', 'DYED DSL', 'Kerosene', 'UNL93'],
       [1500, 2000, 1200, 800, 2500]);
   cut(10 * 60, 2, 4, 5157150, ['CLR DSL', 'UNL87', 'Htg oil #2'], [1800, 1100, 900]);
+})();
+
+// Every seeder above has had its say, and the runs have re-timed the stops
+// they own. What is left over — the orders nobody has taken, which is the
+// list a dispatcher actually chooses from — is pulled into the morning rush
+// here, so five in eight of them want the same three slots. Scheduled orders
+// are left exactly where their run put them: their times are the run.
+// (Pavan, 2026-12-17)
+(function rushHour() {
+  var open = SP2_ORDERS.filter(function (o) { return !o.driver; });
+  open.forEach(function (o, i) {
+    if ((i % 8) < 5) o.t = SP2_RUSH[i % 3];
+  });
 })();
 
 // ══════════════════════════════════════════════════════════
@@ -4681,6 +4713,20 @@ function sp2TakeAll(e, k) {
 // The two numbers the orders column turns on: what the tanks are holding and
 // what is still free. Whether an order matches, what a split would put on and
 // where the sort puts it are all read against the second one.
+// The gallons riding the load being built: the rig's stops up to the point
+// where the day sends it back to the rack. Everything after that is another
+// trip, and has nothing to say about the room in the tanks now.
+function sp2Load1Gal(k) {
+  var l = sp2Loads(k);
+  if (!l.breaks.length) return l.gal;
+  var cut = l.breaks[0].id, sum = 0;
+  var rs = SP2_ORDERS.filter(function (o) { return o.driver === k; }).sort(sp2RtCmp(k));
+  for (var i = 0; i < rs.length; i++) {
+    if (rs[i].id === cut) break;
+    sum += sp2Gal(rs[i]);
+  }
+  return sum;
+}
 function sp2RigRoom(k) {
   var cells = sp2Cells(k);
   var cap = cells.reduce(function (a, c) { return a + c.cap; }, 0);
@@ -4696,12 +4742,21 @@ function sp2RigRoom(k) {
   // loaded; on one scheduled past its capacity they are not, and reading the
   // tanks told the orders column there were 750 gal going spare on a truck the
   // planner would refuse to add anything to at all.
-  return { cap:cap, used:load, plan:plan, top:top,
-           free: Math.max(0, cap - plan - top),
-           over: Math.max(0, plan + top - cap), unloaded: plan - (load - top),
+  // ROOM IS PER LOAD, NOT PER DAY (Pavan, 2026-12-17). A rig carrying more
+  // gallons than it holds is not overloaded — it is making two trips, which
+  // is how this planner works now. Counting the whole day against one
+  // capacity told the column a truck was full while half its tanks still had
+  // air in them, and then refused to offer it anything more. So free is the
+  // room left on the load being BUILT: the first trip's share of the day.
+  // `plan` still counts every gallon on the rig, for the readings that are
+  // about the day rather than about this load.
+  var l1 = sp2Load1Gal(k);
+  return { cap:cap, used:load, plan:plan, top:top, loadPlan:l1,
+           free: Math.max(0, cap - l1 - top),
+           over: Math.max(0, l1 + top - cap), unloaded: plan - (load - top),
            usedPct: cap ? Math.round(load / cap * 100) : 0,
-           planPct: cap ? Math.round((plan + top) / cap * 100) : 0,
-           freePct: cap ? Math.round(Math.max(0, cap - plan - top) / cap * 100) : 0 };
+           planPct: cap ? Math.round((l1 + top) / cap * 100) : 0,
+           freePct: cap ? Math.round(Math.max(0, cap - l1 - top) / cap * 100) : 0 };
 }
 // A compartment says whose gallons it holds; the ones nobody ordered are
 // written down under this name, so they read in the table like any other
@@ -4897,8 +4952,9 @@ function sp2FitBar(o) {
   // The match score is the answer to ONE question — which of these orders
   // suits this rig best — and that question is asked by sorting on it. On a
   // list in time order it is a number on every card that nobody asked for.
-  // (Pavan, 2026-12-16)
-  if (sp2Sort !== 'fit') return '';
+  // (Pavan, 2026-12-16) Which LOAD an order rides is not that number: it is
+  // what happens if you drop it, so it is said whatever the list is sorted by,
+  // and only the match waits for the sort that asks for it. (2026-12-17)
   // A match score on an order the rig cannot legally carry is a number
   // arguing with the line it sits under. (Pavan, 2026-12-15)
   if (!sp2OrderFits(sp2Driver, o)) return '';
@@ -4922,6 +4978,7 @@ function sp2FitBar(o) {
   // they are.
   if (f.splits)
     return sp2FitLoadBar(o, why + ', so it rides a later load out of the rack whole.');
+  if (sp2Sort !== 'fit') return '';
   return '<div class="sp2-fitbar perfect" title="' + why + '. ' +
       f.total.toLocaleString() + ' gal ordered against ' +
       f.room.toLocaleString() + ' gal free.">' +
@@ -7547,7 +7604,7 @@ function sp2SrcBal(term, sup, prod) {
 function sp2SrcAvail(b) { return b.allocation - b.lifted - b.scheduled; }
 // The day the board is planning. SP2_DAY is the printed string in the day
 // bar, so the contract dates reckon from the date behind it.
-var SP2_SRC_DAY = new Date(2026, 10, 19);
+var SP2_SRC_DAY = new Date(2026, 11, 17);
 function sp2SrcEff(term, sup) {
   var d = new Date(SP2_SRC_DAY.getTime());
   d.setDate(d.getDate() - Math.floor(sp2SrcR('ef|' + term + sup) * 5));
@@ -7994,7 +8051,7 @@ var SP2_TANKS = ['Bulk tank 1','Bulk tank 2','Day tank','Shop tank','Yard tank',
                  'Skid tank','Reserve tank','Generator tank'];
 var SP2_HAULIERS = ['Keystone Haulage','Bay Line Carriers','Delta Freight'];
 var SP2_TAGSETS = [['Priority'],['Night run'],[],['Keep sealed','Priority'],['Contract']];
-var SP2_DAY = '19 Nov 2026';
+var SP2_DAY = '17 Dec 2026';
 
 function sp2OrdById(id) {
   return SP2_ORDERS.filter(function (x) { return x.id === id; })[0];
@@ -10151,7 +10208,11 @@ function sp2ShowCard(id) {
 var sp2RtSeq = {};          // driver → their stops, in the order set by hand
 var sp2RtDrag = null;
 function sp2RtCmp(k) {
-  var seq = sp2RtSeq[k];
+  // The day is SIZED before this file has finished declaring itself: the
+  // seeders ask what room a rig has, and room now asks what the run's order
+  // is. Nobody has rearranged a route at that point, so an undeclared
+  // sp2RtSeq means the same thing an empty one does. (2026-12-17)
+  var seq = sp2RtSeq && sp2RtSeq[k];
   if (!seq) return function (a, b) { return a.t - b.t; };
   return function (a, b) {
     // an order added after the run was arranged falls in by its window
@@ -11654,12 +11715,14 @@ function sp2OpenMotion(k, h0, done) {
 // button says Utilization while it holds, and picking Time puts the day's own
 // order back. A time axis cannot be re-ordered, so the horizontal timeline is
 // left alone.
+// TIME STAYS THE DEFAULT (Pavan, 2026-12-17). Choosing a rig used to flip the
+// column into Best match on its own. The day's order is what a dispatcher
+// reads by, and a ranking is something they ask the sort menu for — so this
+// only re-scores a list that is ALREADY ranked.
 function sp2RankForRig() {
   if (!SP2_DRIVERS[sp2Driver] || sp2View === 'h') return;
-  sp2Shuffle(function () {
-    if (sp2Sort === 'fit') return sp2RenderTimeline();  // already ranked: re-score
-    sp2SetSort('fit');
-  });
+  if (sp2Sort !== 'fit') return;
+  sp2Shuffle(function () { sp2RenderTimeline(); });
 }
 
 // The column does not blink into its new order: every card is measured where
@@ -11946,7 +12009,7 @@ var SP2_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','N
 function sp2Fmt(d) {
   return SP2_DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + SP2_MONTHS[d.getMonth()] + ' ' + d.getFullYear();
 }
-var sp2Cursor = new Date(2026, 10, 19);
+var sp2Cursor = new Date(2026, 11, 17);
 function sp2ShiftDay(n) {
   sp2Cursor.setDate(sp2Cursor.getDate() + n);
   document.getElementById('sp2Date').value = sp2Fmt(sp2Cursor);
@@ -11966,7 +12029,7 @@ function sp2ThemeFlip() {
       'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>';
 }
-function sp2Today() { sp2Cursor = new Date(2026, 10, 19); document.getElementById('sp2Date').value = sp2Fmt(sp2Cursor); sp2Render(); }
+function sp2Today() { sp2Cursor = new Date(2026, 11, 17); document.getElementById('sp2Date').value = sp2Fmt(sp2Cursor); sp2Render(); }
 
 // The planner opens with a driver selected. Their lane was the eleventh of
 // twenty, 650px below the fold, so the selection — and anything that lane is
