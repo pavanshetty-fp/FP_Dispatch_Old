@@ -581,8 +581,12 @@
       // one that only part fits reads the same as one that does not fit at all
       const part = SP2_ORDERS.filter(o => !o.driver && sp2OrderFits(k, o) &&
         gal(o) > sp2RigRoom(k).free)[0];
-      if (part) must(/Next load on/.test(sp2FitBar(part)),
-        'an order too big for the room left does not read as a next-load order');
+      // IT NAMES THE TRIP (Pavan, 2026-12-17): not "the next load", but which
+      // one, and whether this order starts it or joins it.
+      if (part) must(/(Starts|Rides) load \d+ on /.test(sp2FitBar(part)),
+        'an order too big for the room left does not say which load it rides');
+      if (part) must(sp2LoadNoFor(k, part) > 1,
+        'an order that cannot ride what is racked was still put on load 1');
       sp2SetSort('time'); sp2Render(); await settle(350);
     });
 
@@ -717,6 +721,33 @@
       must(moved === 1, moved + ' compartments changed when one came off top off');
       must(after[at] < before[at], 'the top-off gallons did not come back out');
       must(sw(at).getAttribute('aria-checked') === 'false', 'the switch still reads as on');
+    });
+
+    step('a head is never crossed by the timeline rail', () => {
+      // A hairline drawn through words (Pavan, 2026-12-17). The rail runs the
+      // height of the body these heads sit in, so the head has to stand above
+      // it and carry a surface of its own, or the line goes through the text.
+      qa('#sp2Tl .sp2-sub-h').forEach(h => {
+        if (!h.offsetParent) return;
+        const cs = getComputedStyle(h);
+        must(cs.backgroundColor !== 'rgba(0, 0, 0, 0)',
+          'a list head has nothing behind it, so the rail shows through: ' +
+            h.textContent.trim().slice(0, 30));
+        must(Number(cs.zIndex) >= 2,
+          'a list head sits under the rail rather than over it');
+      });
+      must(!qa('.sp2-rank').length, 'the timeline still counts its rows');
+    });
+
+    step('the time keeps clear of the timeline rail', () => {
+      const rail = qa('#sp2Tl .sp2-dg-rail, #sp2Tl .sp2-vt-rail').filter(r => r.offsetParent)[0];
+      if (!rail) return;
+      const x = rail.getBoundingClientRect().left;
+      qa('#sp2Tl .sp2-vtime').slice(0, 12).forEach(t => {
+        if (!t.offsetParent) return;
+        const gap = x - t.getBoundingClientRect().right;
+        must(gap >= 8, 'only ' + Math.round(gap) + 'px between the time and the rail');
+      });
     });
 
     step('M-068 · every select keeps room for its own arrow', () => {

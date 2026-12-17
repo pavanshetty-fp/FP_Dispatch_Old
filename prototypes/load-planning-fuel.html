@@ -1972,7 +1972,7 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-card-top .sp2-open{margin-left:0;}
 /* ranked by fit: no rail, no gaps — those are about time */
 .sp2-vt.ranked .sp2-vrow{gap:10px;}
-.sp2-vrow.ranked .sp2-vtime{width:auto;padding-top:11px;opacity:.75;}
+.sp2-vrow.ranked .sp2-vtime{width:48px;padding-top:11px;padding-right:12px;opacity:.75;}
 .sp2-vrow.ranked .sp2-vnode{display:none;}
 .sp2-vrow.ranked .sp2-vcard{margin-left:0;}
 /* ── a driver's block in the vertical timeline ───────────
@@ -2069,6 +2069,13 @@ select.sp2-dt-c{padding-right:26px;
   padding:0;min-height:28px;border:none;background:none;font-family:inherit;
   text-align:left;color:var(--fp-ink-3);cursor:pointer;}
 .sp2-sub-h.flat{cursor:default;}
+/* A RULE IS NEVER DRAWN THROUGH WORDS (Pavan, 2026-12-17). The timeline rail
+   runs the height of the body it is in, and these heads sit in that body, so
+   the hairline crossed "Incompatible products" and every other head. The head
+   now carries the column's own surface and stands above the rail, which stops
+   at the head and picks up again under it. */
+.sp2-sub-h{position:relative;z-index:2;background:var(--fp-surface-1b);}
+.sp2-dg-body .sp2-sub-h,.sp2-vt .sp2-sub-h{padding-top:4px;padding-bottom:4px;}
 .sp2-sub-t{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;
   white-space:nowrap;}
 .sp2-sub-n{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
@@ -2093,7 +2100,6 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-dg-rail{position:absolute;left:62px;top:0;bottom:10px;width:1px;
   background:var(--fp-outline-1);}
 .sp2-dg-body .sp2-vrow:last-child{margin-bottom:0;}
-.sp2-rank{flex-shrink:0;width:20px;padding-top:10px;text-align:right;font-size:12px;font-weight:600;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 .sp2-seg-btn:disabled{opacity:.4;cursor:not-allowed;}
 .sp2-seg-btn:disabled:hover{background:transparent;color:var(--fp-ink-3);}
 /* ── the order card ────────────────────────────────────── */
@@ -4465,14 +4471,44 @@ function sp2SplitAsk(e, k, id) {
 // on \u2014 a split that lands the truck on full, never over.
 // The rig is full and another order is being put on it: it rides the next
 // load out of the rack, and the run says so at the stop it breaks.
+// WHICH LOAD THIS ORDER WOULD RIDE (Pavan, 2026-12-17). A truck that is full
+// does not refuse the next order, it goes back to the rack for it \u2014 so the
+// card has to say WHICH trip, not just "the next one". Two things can force
+// another trip: more gallons than the rig carries, and compartments already
+// racked with no room for this order. Either way the answer is a load after
+// the ones already planned. Nothing is moved to work it out: the order is put
+// in its place in the day's order, counted, and put back.
+function sp2LoadNoFor(k, o) {
+  var cap = sp2RigCap(k);
+  var had = o.driver;
+  o.driver = k;                        // stand it in the day's order…
+  var rs = SP2_ORDERS.filter(function (x) { return x.driver === k; }).sort(sp2RtCmp(k));
+  o.driver = had;                      // …and take it straight back out
+  var run = 0, n = 1, at = 1;
+  for (var i = 0; i < rs.length; i++) {
+    var g = sp2Gal(rs[i]);
+    if (cap && run && run + g > cap) { n++; run = 0; }
+    run += g;
+    if (rs[i].id === o.id) at = n;
+  }
+  // What is racked now is load 1's fuel. An order that lands on load 1 by
+  // gallons but has nowhere to go in those compartments cannot ride that
+  // trip — the truck comes back to the rack for it. Later loads are racked
+  // fresh, so what is in the tanks today says nothing about them.
+  var f = sp2FitFor(k, o);
+  if (at === 1 && f && (!f.fits || f.splits)) at = 2;
+  return at;
+}
 function sp2NewLoad(k, o, alsoN) {
   var d = SP2_DRIVERS[k];
+  // said before the drop, so the toast and the card it came from agree
+  var ln = sp2LoadNoFor(k, o);
   o.driver = k;
   sp2Worked[k] = true;
   sp2Driver = k;
   sp2SelOrder = o.id;
   sp2Render();
-  sp2Toast('Creating a new load · ' + o.id + ' rides load ' + sp2Loads(k).n + ' on ' +
+  sp2Toast('Creating a new load · ' + o.id + ' rides load ' + ln + ' on ' +
     d.truck + (alsoN ? ' · ' + alsoN + ' more waiting' : ''));
 }
 // SPLITTING IS NOT A THING LOAD PLANNING DOES (Pavan, 2026-12-16) — fuel or
@@ -4878,21 +4914,29 @@ function sp2FitBar(o) {
   // Nothing fits in what is racked, which is not the same as nowhere to go:
   // the order rides the next load out. (Pavan, 2026-12-15)
   if (!f.fits)
-    return '<div class="sp2-fitbar none" title="' + why + '.">Next load on ' +
-      d.truck + '</div>';
+    return sp2FitLoadBar(o, why + ', so it rides a later load out of the rack.');
   // PART OF AN ORDER IS NOT A DELIVERY (Pavan, 2026-12-16). With splitting
   // archived, an order that only partly fits is in the same place as one that
   // does not fit at all: it rides the next load out of the rack, whole. So it
   // reads that way, and the match number is kept for the orders that go on as
   // they are.
   if (f.splits)
-    return '<div class="sp2-fitbar none" title="' + why +
-      ', so it rides the next load out of the rack whole.">Next load on ' +
-      d.truck + '</div>';
+    return sp2FitLoadBar(o, why + ', so it rides a later load out of the rack whole.');
   return '<div class="sp2-fitbar perfect" title="' + why + '. ' +
       f.total.toLocaleString() + ' gal ordered against ' +
       f.room.toLocaleString() + ' gal free.">' +
     '<span class="sp2-fitbar-t">' + f.match + '% match</span>' +
+    '</div>';
+}
+// The bar for an order the racked truck cannot take as it stands. It names
+// the trip, because "the next load" says nothing about a truck already down
+// for two: starting a third is different work from joining the second.
+function sp2FitLoadBar(o, why) {
+  var k = sp2Driver, d = SP2_DRIVERS[k];
+  var ln = sp2LoadNoFor(k, o), now = sp2Loads(k).n;
+  return '<div class="sp2-fitbar none" title="' + why + '">' +
+    '<span class="sp2-fitbar-t">' + (ln > now ? 'Starts' : 'Rides') +
+      ' load ' + ln + ' on ' + d.truck + '</span>' +
     '</div>';
 }
 // What splitting it would actually put on, in gallons and compartments. Not a
@@ -5641,7 +5685,9 @@ function sp2RenderVertical(orders) {
       return gap + '<div class="sp2-vrow' + (ranked ? ' ranked' : '') + ' ' +
         (sp2Planned(o) ? 'scheduled' : 'unassigned') +
         (ranked ? '' : (cls !== undefined ? cls : sp2ClustCls(list, i))) + '">' +
-        (ranked ? '<span class="sp2-rank">' + (numbered + i + 1) + '</span>' : '') +
+        // NO POSITION NUMBER (Pavan, 2026-12-17). A list in match order is
+        // already in its order; counting the rows was a second reading of the
+        // same fact, and it crowded the time against the rail.
         '<span class="sp2-vtime">' + sp2Hhmm(o.t) + '</span>' +
         '<span class="sp2-vnode"></span>' +
         '<div class="sp2-vcard">' + sp2CardHtml(o) + '</div>' +
