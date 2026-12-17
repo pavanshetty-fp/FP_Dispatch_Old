@@ -4575,8 +4575,11 @@ function sp2Suggest(k, max) {
     best.o.__after = Math.round(best.after / cap * 100);
     // its own match against the room this section is about \u2014 not a running
     // total down the list, which read as the best option coming last
-    best.o.__match = room ? Math.round(Math.min(sp2Gal(best.o), room) /
-                                       Math.max(sp2Gal(best.o), room) * 100) : 0;
+    // the same match the card shows, off the same pack \u2014 not a second
+    // formula that can disagree with it (Pavan, 2026-12-17)
+    var bf = sp2FitFor(k, best.o);
+    best.o.__match = bf ? bf.match : 0;
+    best.o.__comps = bf ? bf.comps : 0;
   }
 
   var why = null;
@@ -5051,28 +5054,39 @@ function sp2FitFor(k, o) {
   // the split work to, so the card can never promise what they would refuse
   var room = sp2RigRoom(k).free;
   var fits = 0, total = sp2Gal(o);
+  // WHICH COMPARTMENTS IT WOULD RIDE IN (Pavan, 2026-12-17). The pack already
+  // knows \u2014 it walks the cells \u2014 so the count comes off the same walk rather
+  // than being worked out again somewhere else and drifting from it.
+  var used = {}, fresh = 0;
   o.prods.forEach(function (pr) {
     var left = pr.q;
     [1, 2].forEach(function (pass) {
-      cells.forEach(function (c) {
+      cells.forEach(function (c, ci) {
         if (!left || fits >= room) return;
         var same = c.p === pr.p, empty = !c.p || c.q === 0;
         if (pass === 1 ? !(same && c.q > 0) : !empty) return;
         if (pass === 2) c.p = pr.p;
         var take = Math.min(c.cap - c.q, left, room - fits);
         if (!take) return;
+        if (!used[ci]) { used[ci] = 1; if (pass === 2) fresh++; }
         c.q += take; left -= take; fits += take;
       });
     });
   });
   var after = cells.reduce(function (s, c) { return s + c.q; }, 0);
   return { fits:fits, total:total, over:total - fits, cap:cap, room:room,
-           // THE match, wherever one is said: how closely the gallons asked
-           // for and the gallons free meet \u2014 the smaller over the larger, so
-           // 100% is an exact meeting either way round. Under it the order
-           // leaves room; over the room it needs a split.
-           match: (total && room) ? Math.round(Math.min(total, room) /
-                                               Math.max(total, room) * 100) : 0,
+           // how many compartments the order would ride in, and how many of
+           // those it takes over empty
+           comps: Object.keys(used).length, fresh:fresh,
+           // THE MATCH IS HOW MUCH OF THE ORDER GOES ON (Pavan, 2026-12-17).
+           // It used to be how closely the gallons ordered and the gallons
+           // free happened to be the same SIZE, which answered a question
+           // nobody asks: a 550 gal order that fitted a rig perfectly read 5%
+           // because the rig had 10,500 gal free, and an 1,800 gal order that
+           // no compartment could take read 100% because 1,800 gal were free
+           // somewhere. The compartments decide \u2014 one product cannot share a
+           // tank \u2014 so the pack above is the answer and this just reads it.
+           match: total ? Math.round(fits / total * 100) : 0,
            pct: total ? Math.round(fits / total * 100) : 0,
            // how much of the space left this order takes up \u2014 the number the
            // fit sort ranks by, because a part-filled rig wants whatever brings
@@ -5269,8 +5283,16 @@ function sp2FitBar(o) {
   return '<div class="sp2-fitbar perfect" title="' + why + '. ' +
       f.total.toLocaleString() + ' gal ordered against ' +
       f.room.toLocaleString() + ' gal free.">' +
-    '<span class="sp2-fitbar-t">' + f.match + '% match</span>' +
+    '<span class="sp2-fitbar-t">' + f.match + '% match \u00b7 ' + sp2CompFit(f) +
+    '</span>' +
     '</div>';
+}
+// 100% on its own is the same word on every card that fits; what differs is
+// WHERE it goes \u2014 how many tanks it takes, and how many of those it takes
+// over empty. (Pavan, 2026-12-17)
+function sp2CompFit(f) {
+  if (!f.comps) return 'no compartment free';
+  return 'fits ' + f.comps + ' compartment' + (f.comps === 1 ? '' : 's');
 }
 // The bar for an order the racked truck cannot take as it stands. It names
 // the trip, because "the next load" says nothing about a truck already down
@@ -10942,7 +10964,7 @@ function sp2LnCap(k, pct, q, cap) {
 // A card the sheet has shown once stays on it, added or not: you add, see the
 // rig fill, and can take it straight back off from the same card. The list
 // only ever grows while the sheet is open, so nothing moves under the hand.
-var sp2RecFor = null, sp2RecSeen = [], sp2RecMatch = {};
+var sp2RecFor = null, sp2RecSeen = [], sp2RecMatch = {}, sp2RecComps = {};
 // ── the compartments, set by hand ──────────────────────────────────────
 // The table edits one compartment against another: fuel taken out waits to be
 // placed. This sheet is the other question \u2014 what IS on the truck \u2014 so a
@@ -11117,7 +11139,7 @@ function sp2RecOpen(e, k) {
   if (e) e.stopPropagation();
   sp2RecFor = k;
   sp2RecSeen = [];
-  sp2RecMatch = {};
+  sp2RecMatch = {}; sp2RecComps = {};
   sp2Driver = k;
   sp2Render();
   sp2RecDraw();
@@ -11144,6 +11166,7 @@ function sp2RecDraw() {
   sg.picks.forEach(function (o) {
     if (sp2RecSeen.indexOf(o.id) < 0) sp2RecSeen.push(o.id);
     sp2RecMatch[o.id] = o.__match;
+    sp2RecComps[o.id] = o.__comps;
   });
   var shown = sp2RecSeen.map(function (id) {
     return SP2_ORDERS.filter(function (x) { return x.id === id; })[0];
@@ -11159,7 +11182,9 @@ function sp2RecDraw() {
           '<span class="sp2-sg-id">' + o.id + '</span>' +
           '<span class="sp2-kind" title="' + o.type + '">' + o.type.charAt(0) + '</span>' +
           '<span class="sp2-rec-ship">' + o.ship + '</span>' +
-          '<span class="sp2-rec-match">' + (sp2RecMatch[o.id] || 0) + '% match</span>' +
+          '<span class="sp2-rec-match">' + (sp2RecMatch[o.id] || 0) + '% match' +
+            (sp2RecComps[o.id] ? ' \u00b7 ' + sp2RecComps[o.id] + ' comp' +
+              (sp2RecComps[o.id] === 1 ? '' : 's') : '') + '</span>' +
         '</div>' +
         '<div class="sp2-rec-addr">' + o.addr + '</div>' +
         '<div class="sp2-rec-facts">' +

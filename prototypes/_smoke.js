@@ -608,6 +608,88 @@
       sp2SetSort('time'); sp2Render(); await settle(350);
     });
 
+    step('the match is how much of the order the COMPARTMENTS can take', () => {
+      // (Pavan, 2026-12-17) One product cannot share a tank, so free gallons
+      // are not placeable gallons. The match used to compare the order's size
+      // with the rig's free gallons, which said 5% for an order that fitted
+      // perfectly and 100% for one no compartment could hold.
+      let whole = 0, none = 0, part = 0;
+      allRigs().forEach(k => {
+        SP2_ORDERS.filter(o => !o.driver).forEach(o => {
+          const f = sp2FitFor(k, o);
+          if (!f) return;
+          if (f.fits === f.total) {
+            whole++;
+            must(f.match === 100,
+              SP2_DRIVERS[k].truck + ' takes all ' + f.total + ' gal of ' + o.id +
+              ' and still reads ' + f.match + '%');
+            must(f.comps >= 1, o.id + ' goes on whole into no compartment at all');
+          } else if (!f.fits) {
+            none++;
+            must(f.match === 0,
+              SP2_DRIVERS[k].truck + ' can take none of ' + o.id + ' and reads ' + f.match + '%');
+            must(f.comps === 0, o.id + ' takes compartments it cannot go in');
+          } else {
+            part++;
+            must(f.match === Math.round(f.fits / f.total * 100),
+              o.id + ' is part-filled and the match does not say which part');
+            must(f.match > 0 && f.match < 100, o.id + ' is part-filled and reads ' + f.match + '%');
+          }
+        });
+      });
+      must(whole && none && part,
+        'the day has no example of one of the three cases: ' +
+        whole + ' whole, ' + none + ' none, ' + part + ' part');
+    });
+
+    await astep('a 100% match says which compartments it rides in', async () => {
+      // Pavan's case: five compartments, three full, two empty, and an order
+      // that fills the two empties with two different products.
+      await resetDay(); await home();
+      const k = allRigs().filter(x => sp2Cells(x).length >= 5)[0];
+      must(k, 'no rig with five compartments');
+      const cells = sp2Cells(k);
+      const was = cells.map(c => ({ p:c.l.p, q:c.l.q, by:c.l.by }));
+      const held = SP2_ORDERS.filter(o => o.driver === k).map(o => o.id);
+      const probe = { id:'D-SMOKE-FIT', ship:'Smoke Depot',
+        addr:'1 Test Rd, Denver CO 80202', t:600, type:'Delivery', driver:null, prods:[] };
+      try {
+        cells.forEach((c, i) => {
+          if (i < cells.length - 2) { c.l.p = 'UNL87'; c.l.q = c.cap; c.l.by = []; }
+          else { c.l.p = ''; c.l.q = 0; c.l.by = []; }
+        });
+        SP2_ORDERS.forEach(o => { if (o.driver === k) o.driver = null; });
+        const a = cells[cells.length - 2], b = cells[cells.length - 1];
+        probe.prods = [{ p:'DYED DSL', q:a.cap }, { p:'RACE100', q:b.cap }];
+        SP2_ORDERS.push(probe);
+        sp2Driver = k; sp2Render(); await settle(500);
+
+        const f = sp2FitFor(k, probe);
+        must(f.match === 100, 'an order that exactly fills the two empty tanks reads ' +
+          f.match + '%, not 100%');
+        must(f.comps === 2, 'it reads ' + f.comps + ' compartments, not 2');
+        must(f.fresh === 2, 'it does not read as taking two EMPTY tanks over');
+        must(/fits 2 compartments/.test(sp2CompFit(f)),
+          'the card does not say which compartments it fits: ' + sp2CompFit(f));
+
+        // free gallons are not placeable gallons
+        cells.forEach(c => { c.l.p = 'UNL87'; c.l.q = Math.round(c.cap / 2); c.l.by = []; });
+        const other = { id:'D-SMOKE-X', ship:'Smoke Depot', addr:probe.addr, t:600,
+          type:'Delivery', driver:null, prods:[{ p:'DYED DSL', q:1000 }] };
+        const g = sp2FitFor(k, other);
+        must(sp2RigRoom(k).free > 1000, 'the rig has no free gallons to be fooled by');
+        must(g.match === 0 && g.comps === 0,
+          'a product with no tank to go in reads ' + g.match + '% on ' +
+          sp2RigRoom(k).free + ' free gallons');
+      } finally {
+        const i = SP2_ORDERS.indexOf(probe);
+        if (i >= 0) SP2_ORDERS.splice(i, 1);
+        cells.forEach((c, j) => { c.l.p = was[j].p; c.l.q = was[j].q; c.l.by = was[j].by; });
+        SP2_ORDERS.forEach(o => { if (held.indexOf(o.id) >= 0) o.driver = k; });
+        await resetDay();
+      }
+    });
+
     await astep('the match reading belongs to the sort that asks for it', async () => {
       await resetDay(); await home();
       sp2LaneClick(emptyRig() || sp2DriverKeys()[0]); await settle(600);
