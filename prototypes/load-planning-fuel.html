@@ -1533,8 +1533,13 @@ select.sp2-dt-c{padding-right:26px;
   background:var(--fp-surface-1b);border:1px solid var(--fp-selected-border);
   border-radius:var(--r-md) var(--r-md) 0 0;
   box-shadow:0 4px 8px -2px rgba(3,4,5,.14),0 2px 4px -2px rgba(3,4,5,.08);}
-/* the truck carries the weight here, the driver reads as the signature */
-.sp2-fold-t{font-size:13px;font-weight:600;color:var(--fp-ink-1);white-space:nowrap;}
+/* THE TRUCK CARRIES THE WEIGHT HERE (Pavan, 2026-12-17), two steps above the
+   driver who signs it — at 13px against 12 the pair read as one line of
+   equals. The two are groups, not four loose items, so they stand apart. */
+.sp2-fold-t{font-size:16px;font-weight:600;color:var(--fp-ink-1);white-space:nowrap;}
+.sp2-fold-drv{display:inline-flex;align-items:center;gap:7px;min-width:0;
+  margin-left:12px;}
+.sp2-fold-card .sp2-fold-drv .sp2-av-xs{width:18px;height:18px;font-size:8px;}
 .sp2-fold-n{font-size:12px;color:var(--fp-ink-3);white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;}
 .sp2-fold-c{margin-left:auto;font-size:12px;color:var(--fp-ink-3);
@@ -11977,8 +11982,10 @@ function sp2FoldHtml() {
         // the strip and the driver signs it \u2014 the open card below already
         // reads that way round.
         '<span class="sp2-fold-t">' + d.truck + (d.trailer ? ' + ' + d.trailer : '') + '</span>' +
-        '<span class="sp2-av sp2-av-xs">' + sp2Face(d.name) + '</span>' +
-        '<span class="sp2-fold-n">' + d.name + '</span>' +
+        '<span class="sp2-fold-drv">' +
+          '<span class="sp2-av sp2-av-xs">' + sp2Face(d.name) + '</span>' +
+          '<span class="sp2-fold-n">' + d.name + '</span>' +
+        '</span>' +
         '<span class="sp2-fold-c">' +
           '<b class="sp2-rig-plan">' + r.planPct + '% · ' +
             r.plan.toLocaleString() + ' gal</b> scheduled · ' +

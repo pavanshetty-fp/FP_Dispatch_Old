@@ -742,7 +742,8 @@
       sp2LaneClick(k); await settle(2200);
       const d = SP2_DRIVERS[k];
 
-      const card = q('#sp2Fold .sp2-fold-card');
+      const f = q('#sp2Fold');
+      const card = f && f.querySelector('.sp2-fold-card');
       must(card, 'the sticky strip was never built');
       const t = card.querySelector('.sp2-fold-t'), nm = card.querySelector('.sp2-fold-n');
       must(t && nm, 'the strip does not name both the truck and the driver');
@@ -752,8 +753,26 @@
         'the driver still comes before the truck on the strip');
       const px = e => parseFloat(getComputedStyle(e).fontSize);
       const wt = e => Number(getComputedStyle(e).fontWeight);
-      must(px(t) > px(nm) || wt(t) > wt(nm),
-        'the truck does not read as the primary of the two');
+      must(px(t) >= px(nm) + 3 && wt(t) > wt(nm),
+        'the truck does not read as the primary of the two: ' +
+        px(t) + 'px/' + wt(t) + ' against ' + px(nm) + 'px/' + wt(nm));
+
+      // the photo is the smallest thing on the strip, and the two stand apart
+      // as groups rather than as four loose items (Pavan, 2026-12-17)
+      f.classList.add('on'); f.style.marginBottom = '0px';
+      f.getBoundingClientRect();
+      const grp = card.querySelector('.sp2-fold-drv');
+      const av = card.querySelector('.sp2-av-xs');
+      must(grp && av, 'the driver is not held together as one group');
+      const box = e => e.getBoundingClientRect();
+      must(Math.round(box(av).width) <= 18,
+        'the driver photo is ' + Math.round(box(av).width) + 'px, not smaller');
+      const apart = box(grp).left - box(t).right;
+      const inside = box(card.querySelector('.sp2-fold-n')).left - box(av).right;
+      must(apart > inside * 2,
+        'the truck and the driver do not read as two groups: ' +
+        Math.round(apart) + 'px between them, ' + Math.round(inside) + 'px inside');
+      f.classList.remove('on'); f.style.marginBottom = '';
 
       // the list of rigs an order can be moved to is led by the truck
       const o = SP2_ORDERS.filter(x => !x.driver)[0];
