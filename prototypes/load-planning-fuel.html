@@ -1997,6 +1997,11 @@ select.sp2-dt-c{padding-right:26px;
   background:color-mix(in oklab,var(--status-info) 7%,var(--fp-surface-1b));
   color:var(--fp-ink-1);}
 .sp2-bn.foot .sp2-btn{margin-left:auto;}
+/* Nothing matched is news, not a warning: the same info blue the foot banner
+   carries, at the top of the column. */
+.sp2-bn.info{border-color:color-mix(in oklab,var(--status-info) 30%,var(--fp-surface-1b));
+  background:color-mix(in oklab,var(--status-info) 7%,var(--fp-surface-1b));
+  color:var(--fp-ink-1);}
 .sp2-bn-t{font-size:12px;color:var(--fp-ink-2,var(--fp-ink-1));}
 .sp2-bn-bands{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;
   margin-left:auto;}
@@ -4367,6 +4372,30 @@ function sp2RelPass(list) {
     return on.some(function (r) { return r.t(k, o); });
   });
 }
+// WHAT WAS ASKED FOR CANNOT COME BACK AS "INCOMPATIBLE" (Pavan, 2026-12-17).
+// Naming products in the head's filter is a REQUEST for those products. An
+// order carrying them that the chosen truck cannot take is not a second-class
+// answer to that request — it is not an answer at all, so it must not come
+// back under a head saying so. With no product named the column still shows
+// the day whole, the incompatible ones under their own line, because then
+// nothing was asked and the dispatcher is reading the day rather than
+// searching it.
+function sp2ProdAsked() {
+  return ((sp2Facet.oprod || []).length + (sp2Facet.oblend || []).length) > 0;
+}
+function sp2ProdPass(list) {
+  if (!sp2ProdAsked() || !SP2_DRIVERS[sp2Driver]) return list;
+  return list.filter(function (o) {
+    // an order already on this rig IS the load — the same rule the relevance
+    // filter keeps: narrowing never takes the work away from under it
+    return o.driver === sp2Driver || sp2OrderFits(sp2Driver, o);
+  });
+}
+// Asked for a combination the day cannot answer. Said once, over the column,
+// rather than as an empty line inside it.
+function sp2ProdNone() {
+  return sp2ProdAsked() && !sp2Visible().length;
+}
 function sp2RelToggle(e) {
   if (e) e.stopPropagation();
   var p = document.getElementById('sp2RelPop');
@@ -4451,7 +4480,7 @@ function sp2VisibleRaw() {
 }
 
 function sp2Visible() {
-  var list = sp2RelPass(sp2VisibleRaw());
+  var list = sp2ProdPass(sp2RelPass(sp2VisibleRaw()));
 
   // While a rig card is opening the column holds the order it is already in.
   // Without it the list is redrawn in the new order under the motion and there
@@ -6118,7 +6147,8 @@ function sp2ClustCls(list, i) {
 function sp2RenderVertical(orders) {
   sp2PoolDrawn = false;
   if (!orders.length)
-    return '<div class="sp2-empty">Nothing here — try another status or shift.</div>' +
+    return (sp2ProdNone() ? ''
+      : '<div class="sp2-empty">Nothing here — try another status or shift.</div>') +
       sp2PoolWrap(function (list) {
         return list.map(function (o) {
           return '<div class="sp2-vrow unassigned">' +
@@ -6341,6 +6371,20 @@ function sp2BnDraw() {
       '</span>';
     return;
   }
+  // The combination was asked for and the day holds nothing like it. That is a
+  // fact about the ASK, so it is said over the column, not inside the list as
+  // a second empty sentence. (Pavan, 2026-12-17)
+  if (sp2ProdNone()) {
+    el.hidden = false;
+    el.className = 'sp2-bn info';
+    el.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" ' +
+        'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+        'stroke-linejoin="round"><circle cx="12" cy="12" r="9"/>' +
+        '<line x1="12" y1="11" x2="12" y2="16.5"/>' +
+        '<line x1="12" y1="7.5" x2="12.01" y2="7.5"/></svg>' +
+      '<span class="sp2-bn-t">No orders match the requested combination.</span>';
+    return;
+  }
   el.className = 'sp2-bn';
   var d = SP2_DRIVERS[sp2Driver];
   var open = sp2Visible().filter(function (o) { return !sp2Planned(o); });
@@ -6392,7 +6436,9 @@ function sp2RenderTimeline() {
 
   if (!orders.length) {
     tl.innerHTML = '<div class="sp2-ruler">' + ruler + '</div>' +
-      '<div class="sp2-empty">No orders in this window — widen the shift range or clear the filter.</div>';
+      (sp2ProdNone() ? ''
+        : '<div class="sp2-empty">No orders in this window — widen the shift ' +
+          'range or clear the filter.</div>');
     sp2Counts();
     sp2BnDraw();
     return;

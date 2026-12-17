@@ -1299,6 +1299,54 @@
       must(!btn.classList.contains('on'), 'the trigger still reads as narrowing');
     });
 
+    await astep('a product you asked for never comes back as incompatible', async () => {
+      // (Pavan, 2026-12-17) Naming a product in the head's filter is a REQUEST
+      // for it. An order carrying it that the truck cannot take is not a
+      // second-class answer — it is no answer, so it must not return under a
+      // head saying so. And when the ask leaves nothing, the column says that
+      // once, over itself, not as an empty line inside the list.
+      await resetDay(); await home();
+
+      // With NOTHING asked the day still reads whole, incompatible under its
+      // own line — that is the dispatcher reading the day, not searching it.
+      const k = Object.keys(SP2_DRIVERS).find(
+        k => SP2_ORDERS.some(o => !o.driver && !sp2OrderFits(k, o)));
+      must(k, 'no rig in the day has an order it cannot carry');
+      sp2Driver = k; sp2Facet.oprod = []; sp2Facet.oblend = [];
+      sp2Render(); await settle(350);
+      must(q('.sp2-incmp'),
+        'with no product asked the incompatible line is gone from the column');
+
+      // Ask for one the rig CAN take: the line goes, and what it held goes
+      // with it — the list is shorter than the one before the rule ran.
+      const takes = SP2_PRODS.filter(p => sp2RigTakes(k, p));
+      must(takes.length, SP2_DRIVERS[k].truck + ' can take no product at all');
+      sp2Facet.oprod = [takes[0]]; sp2Render(); await settle(350);
+      must(!q('.sp2-incmp'),
+        'a product was asked for and the incompatible line came back anyway');
+      must(sp2Visible().every(o => o.driver === k || sp2OrderFits(k, o)),
+        'an order the truck cannot take is still in the list');
+
+      // Ask for one it CANNOT take at all: nothing is left, so the banner
+      // says so — and it is the ONLY thing that says so.
+      const cant = SP2_PRODS.filter(p => !sp2RigTakes(k, p));
+      must(cant.length, SP2_DRIVERS[k].truck + ' can take every product');
+      sp2Facet.oprod = [cant[0]]; sp2Render(); await settle(350);
+      const bn = q('#sp2Bn');
+      must(bn && !bn.hidden, 'nothing matched and the column said nothing');
+      must(/no orders match the requested combination/i.test(bn.textContent),
+        'the banner does not say the combination went unmatched');
+      must(bn.className.indexOf('info') >= 0,
+        'nothing matched reads as a warning, not as news');
+      must(!qa('.sp2-empty').length,
+        'the banner and an empty line both say the list is empty');
+      must(q('#sp2OrdCount').textContent.trim() === '0',
+        'the count still counts orders the column is not showing');
+
+      sp2Facet.oprod = []; sp2Render(); await settle(350);
+      must(q('#sp2Bn').hidden, 'the banner stayed up after the ask was cleared');
+    });
+
     await astep('the day can be narrowed to a time range, or to one time', async () => {
       // (Pavan, 2026-12-17) The four bands answer "show me the afternoon".
       // This answers "show me 06:15", which the morning rush makes you ask.
