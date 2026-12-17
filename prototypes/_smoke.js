@@ -852,22 +852,12 @@
           'the dispatch page is ' + Math.round(full.width) + 'x' +
           Math.round(full.height) + ', not the whole window');
         must(q('.sp2-ctx-x'), 'no way to close the dispatch page');
-        // The slot is the screen ITSELF, not a picture of it, so it is sharp
-        // at any size and never drifts from what the planner actually does.
-        const fr = q('#sp2CtxSlot iframe');
-        must(fr, 'the slot does not run the screen');
-        for (let i = 0; i < 40 && !(fr.contentDocument &&
-             fr.contentDocument.getElementById('sp2Tl')); i++) await settle(200);
-        const inn = fr.contentDocument;
-        must(inn && inn.getElementById('sp2Tl'), 'the screen in the slot did not load');
-        must(inn.documentElement.className === document.documentElement.className,
-          'the screen in the slot is in another theme');
-        must(!inn.querySelector('.sp2-vr-ctx'),
-          'the screen in the slot offers the page it is already on');
-        const sl = bx(q('#sp2CtxSlot'));
-        must(Math.abs(sl.left - 58 / 1512 * innerWidth) < 2 &&
-             Math.abs((innerWidth - sl.right) - 30 / 1512 * innerWidth) < 2,
-          'the slot does not sit on the card\'s own edges');
+        // The picture is shot at twice the browser's 800px cap and shown at
+        // about 1512, so it comes DOWN to size rather than being stretched.
+        must(img.naturalWidth >= 1600,
+          'the picture is only ' + img.naturalWidth + ' across: it will stretch');
+        must(bx(img).width <= img.naturalWidth + 1,
+          'the picture is being stretched past its own pixels');
         // The head stays put while the rest runs under it. On a tall window the
         // whole picture fits and there is nothing to scroll, so pin the run
         // area short enough to prove the behaviour either way.
