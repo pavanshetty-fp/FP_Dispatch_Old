@@ -1539,6 +1539,9 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-fold-c{margin-left:auto;font-size:12px;color:var(--fp-ink-3);
   font-variant-numeric:tabular-nums;white-space:nowrap;}
 .sp2-fold-c b{font-size:13px;font-weight:600;color:var(--fp-ink-1);}
+/* the collapsed card is the same card, so it reads the same pair the same way */
+.sp2-fold-c .sp2-rig-plan{color:var(--status-success);}
+.sp2-fold-c .sp2-rig-free{color:var(--status-caution);}
 /* the banner sits against the card, no air between them */
 .sp2-fold-bn{display:flex;align-items:center;gap:10px;padding:7px 12px;
   background:color-mix(in oklab,var(--status-info) 9%,var(--fp-surface-1b));
@@ -2973,7 +2976,7 @@ select.sp2-dt-c{padding-right:26px;
       <div class="sp2-col-hdr">
         <div class="sp2-col-top">
           <span class="sp2-col-id">
-            <span class="sp2-col-title">Build a truck</span>
+            <span class="sp2-col-title">Truck planning</span>
             <span class="sp2-count" id="sp2DrvCount">0</span>
           </span>
           <div class="sp2-tools-r">
@@ -11971,8 +11974,11 @@ function sp2FoldHtml() {
         '<span class="sp2-av sp2-av-xs">' + sp2Face(d.name) + '</span>' +
         '<span class="sp2-fold-n">' + d.name + '</span>' +
         '<span class="sp2-fold-t">' + d.truck + (d.trailer ? ' + ' + d.trailer : '') + '</span>' +
-        '<span class="sp2-fold-c"><b>' + r.plan.toLocaleString() + ' gal</b> scheduled · ' +
-          r.free.toLocaleString() + ' gal free</span>' +
+        '<span class="sp2-fold-c">' +
+          '<b class="sp2-rig-plan">' + r.planPct + '% · ' +
+            r.plan.toLocaleString() + ' gal</b> scheduled · ' +
+          '<b class="sp2-rig-free">' + r.freePct + '% · ' +
+            r.free.toLocaleString() + ' gal</b> free</span>' +
       '</div>' +
       // the banner sits against the card, and says how full the tanks are —
       // what is IN them, not what is promised to the rig

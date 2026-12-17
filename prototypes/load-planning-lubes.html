@@ -2289,9 +2289,16 @@ select.sp2-dt-c{padding-right:26px;
 /* ── unit.summary-bar — the day at the foot ─────────────────
    The planner's own totals, where the eye lands last. One line, pressable;
    the panel it opens is the same facts broken out, never new ones. */
-.sp2-day{flex-shrink:0;background:var(--fp-surface-1b);
+.sp2-day{position:relative;flex-shrink:0;background:var(--fp-surface-1b);
   border-top:1px solid var(--fp-stroke-hairline);
   box-shadow:0 -4px 10px -6px rgba(3,4,5,.22);z-index:8;}
+.sp2-day.on{z-index:40;}
+/* It rises OVER the board rather than taking height from it, and opens as far
+   as its content goes, stopping LB_DAY_TOP short of the top. (Pavan,
+   2026-12-17, on the fuel planner; this is the same bar.) */
+.sp2-day.on .sp2-day-more{position:absolute;left:0;right:0;bottom:100%;
+  box-shadow:0 -10px 28px -12px rgba(3,4,5,.3);
+  border-top:1px solid var(--fp-stroke-hairline);}
 .sp2-day-bar{display:flex;align-items:center;gap:0 16px;width:100%;height:44px;
   padding:0 16px;border:none;background:none;font-family:inherit;text-align:left;
   cursor:pointer;}
@@ -2320,7 +2327,8 @@ select.sp2-dt-c{padding-right:26px;
 /* the breakdown: the same numbers, grouped, with what the bar had no room for */
 .sp2-day-more{display:grid;grid-template-columns:repeat(auto-fit,minmax(236px,1fr));gap:12px;
   padding:14px 16px;border-bottom:1px solid var(--fp-stroke-hairline);
-  background:var(--fp-surface-1a);max-height:46vh;overflow:auto;}
+  background:var(--fp-surface-1a);align-content:start;
+  max-height:calc(100vh - 104px);overflow:auto;}
 .sp2-day-more[hidden]{display:none;}
 .sp2-day-g{background:var(--fp-surface-1b);border:1px solid var(--fp-outline-1);
   border-radius:var(--r-md);padding:10px 12px;}
@@ -2948,12 +2956,29 @@ function fitFor(d, o) {
   if (!d || PLAN[o.id]) return null;
   var t = truckOf(d.truck), p = lbPlan(t, laneIds(d).concat([o.id]));
   if (!p.ok) return { ok: false, pct: 0, why: p.why };
-  var lbU  = Math.min(1, p.lb / t.payload);
-  var posU = Math.min(1, usedPos(p) / (t.zones * 2));
+  // WHAT IT DOES TO THE TRUCK, NOT A SCORE (Pavan, 2026-12-17, settled on the
+  // fuel planner and the same question here). The old pct blended payload
+  // used, positions used and a shift penalty into one number that meant
+  // nothing on its own. Splitting is archived, so an order either goes on
+  // whole or it does not; what is left to know is how much of the room still
+  // free it takes, and across how many positions.
+  var now  = lbPlan(t, laneIds(d));
+  var free = Math.max(0, t.payload - now.lb);
+  var adds = Math.max(0, p.lb - now.lb);
+  var pos  = Math.max(0, usedPos(p) - usedPos(now));
   var inShift = o.win[0] >= d.shift[0] - 0.01 && o.win[1] <= d.shift[1] + 0.01;
   return { ok: true, inShift: inShift, lb: p.lb, cap: t.payload,
            pos: usedPos(p), slots: t.zones * 2,
-           pct: Math.round((lbU * 0.55 + posU * 0.45) * (inShift ? 1 : 0.6) * 100) };
+           adds: adds, free: free, takes: pos,
+           roomPct: free ? Math.min(100, Math.round(adds / free * 100)) : 100 };
+}
+// the same reading the fuel planner gives, in this one's own units
+function lbRoomFit(f) {
+  if (!f.takes) return 'no position free';
+  var r = f.roomPct >= 100 ? null : Math.max(1, f.roomPct);
+  return (r === null ? 'Fills the last of the free payload'
+                     : 'Fills ' + r + '% of the free payload') +
+    ' · ' + f.takes + ' position' + (f.takes === 1 ? '' : 's');
 }
 function fitBar(o) {
   var d = openDrv(), f = fitFor(d, o);
@@ -2961,14 +2986,15 @@ function fitBar(o) {
   if (!f.ok)
     return '<div class="sp2-fitbar none" title="' + esc(f.why) + '">No room on ' +
       esc(d.truck) + '</div>';
-  var why = 'Against ' + esc(d.name) + ' · ' + esc(d.truck) + ' — it would take the truck to ' +
-    n(f.lb) + ' lb of ' + n(f.cap) + ', and ' + f.pos + ' of ' + f.slots + ' positions' +
+  var why = 'Against ' + esc(d.name) + ' · ' + esc(d.truck) + ' — ' + n(f.adds) +
+    ' lb of the ' + n(f.free) + ' lb still free, taking the truck to ' +
+    n(f.lb) + ' lb of ' + n(f.cap) + ' and ' + f.pos + ' of ' + f.slots + ' positions' +
     (f.inShift ? '.' : '. Its window falls outside the shift.');
   // NOT 'split' — splitting an order is not a thing load planning does, on
   // either planner (Pavan, 2026-12-16). This bar means the window falls
   // outside the shift, and now it is named that.
   return '<div class="sp2-fitbar ' + (f.inShift ? 'perfect' : 'outside') + '" title="' + why + '">' +
-    '<span class="sp2-fitbar-t">' + f.pct + '% match' +
+    '<span class="sp2-fitbar-t">' + lbRoomFit(f) +
     (f.inShift ? '' : ' — outside the shift') + '</span></div>';
 }
 
@@ -3257,7 +3283,7 @@ function lbPoolFor(did) {
   return ORDERS.filter(function (o) { return !PLAN[o.id]; })
     .map(function (o) {
       var f = fitFor(d, o);
-      return { o: o, ok: !!(f && f.ok), pct: f && f.ok ? f.pct : -1 };
+      return { o: o, ok: !!(f && f.ok), pct: f && f.ok ? f.roomPct : -1 };
     })
     .sort(function (a, b) { return (b.ok - a.ok) || (b.pct - a.pct); })
     .map(function (x) { return x.o; });
@@ -3862,7 +3888,8 @@ function suggestHtml(d, t, p) {
             (f.slots === 1 ? '' : 's') + ' taken' +
             (f.inShift ? '' : '. The window falls outside ' + esc(d.name) + '\u2019s shift') + '">' +
           '<span class="sp2-sg-to-c">' + f.pos + ' of ' + f.slots + ' taken</span>' +
-          '<span class="sp2-sg-to-p">' + f.pct + '% match</span>' +
+          '<span class="sp2-sg-to-p">' + Math.max(1, f.roomPct) +
+            '% of the payload</span>' +
         '</span>' +
         '<button class="sp2-sg-add" title="Put ' + esc(o.id) + ' on ' + esc(d.truck) + '" ' +
           'onclick="event.stopPropagation();lbRecTake(\'' + d.id + '\',\'' + o.id + '\')">Add</button>' +
@@ -4202,7 +4229,9 @@ function lbOffers(d, max) {
     var f = fitFor(d, o);
     if (f && f.ok) out.push({ o: o, f: f });
   });
-  out.sort(function (a, b) { return (b.f.inShift - a.f.inShift) || (b.f.pct - a.f.pct); });
+  out.sort(function (a, b) {
+    return (b.f.inShift - a.f.inShift) || (b.f.roomPct - a.f.roomPct);
+  });
   return out.slice(0, max || 3);
 }
 function lbRecsCount() {
@@ -4217,7 +4246,8 @@ function recRow(d, x) {
       '<span class="sp2-kind" title="' + (o.cube ? 'Movement' : 'Delivery') + '">' +
         (o.cube ? 'M' : 'D') + '</span>' +
       '<span class="sp2-rec-ship">' + esc(o.ship) + '</span>' +
-      '<span class="sp2-rec-match">' + f.pct + '% match</span>' +
+      '<span class="sp2-rec-match">' + Math.max(1, f.roomPct) + '% of the payload' +
+        (f.takes ? ' · ' + f.takes + ' pos' : '') + '</span>' +
     '</div>' +
     '<div class="sp2-rec-addr">' + esc(addrOf(o)) + '</div>' +
     '<div class="sp2-rec-facts">' + hhmm(o.win[0]) + ' \u2013 ' + hhmm(o.win[1]) +
@@ -4886,7 +4916,7 @@ function renderDay() {
   var more = el('lbDayMore');
   more.hidden = !LB.day;
   el('sp2Day').classList.toggle('on', LB.day);
-  if (!LB.day) return;
+  if (!LB.day) { lbDaySize(); return; }
   more.innerHTML =
     '<div class="sp2-day-g"><div class="sp2-day-g-t">The day</div>' +
       '<div class="sp2-day-r">Delivery orders<b>' + ORDERS.length + '</b></div>' +
@@ -4910,6 +4940,8 @@ function renderDay() {
           esc(LOS[d.id].id) + ' · ' + esc(d.truck) + '<b>' +
           (LOS[d.id].stale ? 'Out of date' : 'Ready') + '</b></div>';
       }).join('') : '<div class="sp2-day-r">None created yet<b>0</b></div>') + '</div>';
+  // the height is set after the content, because it is measured against it
+  lbDaySize();
 }
 
 function lbRender() {
@@ -4948,6 +4980,17 @@ function lbSearchClear() { el('lbSearch').value = ''; lbSearchIn(); }
 function lbLaneOpen(id) { LB.open = LB.open === id ? null : id; lbRender(); }
 function lbLanesAll() { LB.open = LB.open ? null : DRIVERS[0].id; lbRender(); }
 function lbDayToggle() { LB.day = !LB.day; renderDay(); }
+// The cap is measured, not written in CSS: the bar it sits on wraps to two
+// lines on a narrow window, so calc() cannot know its height.
+var LB_DAY_TOP = 60;
+function lbDaySize() {
+  var more = el('lbDayMore'), bar = el('lbDayBar');
+  if (!more || !bar) return;
+  if (!LB.day) { more.style.maxHeight = ''; return; }
+  more.style.maxHeight =
+    Math.max(160, window.innerHeight - bar.offsetHeight - LB_DAY_TOP) + 'px';
+}
+window.addEventListener('resize', function () { if (LB.day) lbDaySize(); });
 function lbShift(n) {
   var d = el('lbDate'), days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   var m = d.value.match(/^(\w+) (\d+)/);
