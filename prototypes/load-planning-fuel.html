@@ -334,10 +334,19 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    the lift under it are both 8.25% — 66 of the picture's 800 pixels — and a
    percentage resolves against the WIDTH, so the cut stays on the same edge
    whatever the window is. */
-.sp2-ctx-fix{position:relative;height:0;padding-top:8.25%;overflow:hidden;}
-.sp2-ctx-fix img{position:absolute;top:0;left:0;width:100%;}
+.sp2-ctx-fix{display:block;width:100%;}
 .sp2-ctx-run{height:calc(100vh - 8.25vw);overflow-y:auto;}
-.sp2-ctx-run img{display:block;width:100%;margin-top:-8.25%;}
+.sp2-ctx-mid{display:block;width:100%;}
+/* THE SLOT IS THE SCREEN ITSELF (Pavan, 2026-12-17), not a picture of it.
+   The page around it has to be pixels — it is someone else's app — and a
+   browser capture caps at 800 wide, so stretched to a real window it goes
+   soft. The planner is ours and can simply run, so it does: sharp at any
+   size, and it stays in step with the screen behind it. Inset to the card's
+   own edges, 58 and 30 of the page's 1512. */
+.sp2-ctx-slot{margin:0 1.984% 0 3.836%;height:900px;overflow:hidden;
+  background:#2d3436;}
+.sp2-ctx-slot iframe{display:block;width:100%;height:100%;border:0;}
+.sp2-ctx-foot{height:26px;background:#0f131a;}
 /* Over the page's own chrome, so it carries its own ground. */
 .sp2-ctx-x{position:fixed;top:14px;right:18px;z-index:2;display:inline-flex;
   align-items:center;justify-content:center;width:32px;height:32px;border:none;
@@ -3079,8 +3088,12 @@ select.sp2-dt-c{padding-right:26px;
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
          stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/>
       <line x1="18" y1="6" x2="6" y2="18"/></svg></button>
-  <div class="sp2-ctx-fix"><img src="load-planning-in-dispatch.jpg" alt=""></div>
-  <div class="sp2-ctx-run" id="sp2CtxRun"><img src="load-planning-in-dispatch.jpg" alt=""></div>
+  <img class="sp2-ctx-fix" src="dispatch-top.jpg" alt="">
+  <div class="sp2-ctx-run" id="sp2CtxRun">
+    <img class="sp2-ctx-mid" src="dispatch-mid.jpg" alt="">
+    <div class="sp2-ctx-slot" id="sp2CtxSlot"></div>
+    <div class="sp2-ctx-foot"></div>
+  </div>
 </div>
 
 <div class="sp2-dlg-scrim" id="sp2DlgScrim" onclick="sp2DlgClose()">
@@ -7383,6 +7396,10 @@ function sp2ViewDirty() {
   var v = sp2Views.filter(function (x) { return x.id === sp2ViewOn; })[0];
   return sp2ViewKey(sp2ViewState()) !== sp2ViewKey(v ? v.state : sp2ViewDefault());
 }
+// Set once, at the top: this copy is the one inside the dispatch page, so it
+// leaves out the way back to a page it is already on.
+var sp2Framed = /[?&]framed=1/.test(location.search);
+
 function sp2VrDraw() {
   var el = document.getElementById('sp2Vr');
   if (!el) return;
@@ -7444,7 +7461,7 @@ function sp2VrDraw() {
   // had on the dispatch page. This opens that page, so the screen can be
   // read where it will actually sit. Last on the row, past the switch,
   // because it is about the screen rather than about what is on it.
-  html += '<button class="sp2-vr-ico sp2-vr-ctx" title="Show in dispatch" ' +
+  if (!sp2Framed) html += '<button class="sp2-vr-ico sp2-vr-ctx" title="Show in dispatch" ' +
       'onclick="sp2CtxOpen()">' +
       '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
       'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -8481,11 +8498,32 @@ document.addEventListener('keydown', function (e) {
 // ── The page this screen sits in ────────────────────────
 function sp2CtxOpen() {
   document.getElementById('sp2CtxScrim').classList.add('on');
+  // The screen runs in the slot, loaded the first time it is asked for so it
+  // costs nothing until then. `framed` tells the copy inside not to offer
+  // this page again — it is already on it.
+  var slot = document.getElementById('sp2CtxSlot');
+  if (slot && !slot.firstChild) {
+    var f = document.createElement('iframe');
+    f.setAttribute('title', 'Load planning, in dispatch');
+    f.src = location.pathname + '?framed=1';
+    f.onload = function () { sp2CtxTheme(); };
+    slot.appendChild(f);
+  }
+  sp2CtxTheme();
   // open ON the slot: the planner is the point, not the page above it
   var run = document.getElementById('sp2CtxRun');
   if (run) run.scrollTop = Math.max(0, run.scrollHeight - run.clientHeight);
 }
 function sp2CtxClose() { document.getElementById('sp2CtxScrim').classList.remove('on'); }
+// The copy in the slot is the same screen, so it is in the same theme — one
+// fact, one form. The page around it is a picture and stays as it was shot.
+function sp2CtxTheme() {
+  var f = document.querySelector('#sp2CtxSlot iframe');
+  var doc = f && f.contentDocument;
+  if (doc && doc.documentElement) doc.documentElement.className = document.documentElement.className;
+}
+new MutationObserver(sp2CtxTheme).observe(document.documentElement,
+  { attributes: true, attributeFilter: ['class'] });
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && document.getElementById('sp2CtxScrim').classList.contains('on')) sp2CtxClose();
 });
