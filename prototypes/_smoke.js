@@ -870,14 +870,9 @@
         'the filter offers ' + rows.length + ' kinds, not ' + SP2_REL.length);
       rows.forEach((b, i) => must(/\d/.test(b.textContent),
         SP2_REL[i].w + ' is offered without a count'));
-      // a kind this truck cannot have says why instead of offering nothing
-      SP2_REL.forEach((r, i) => {
-        if (r.off && r.off(k)) must(rows[i].disabled, r.w + ' is offered on a truck without one');
-      });
-
       const whole = sp2Visible().length;
       const own = sp2Visible().filter(o => o.driver === k).length;
-      sp2RelPick('load2'); await settle(400);
+      sp2RelPick('multi'); await settle(400);
       must(sp2RelOn().length === 1, 'picking a kind did not turn it on');
       must(btn.classList.contains('on') && q('#sp2RelN').textContent === '1',
         'the trigger does not carry what it is narrowing by');
@@ -885,15 +880,31 @@
       must(cut.length <= whole, 'narrowing made the list longer');
       must(cut.filter(o => o.driver === k).length === own,
         'narrowing took the rig\u2019s own orders away from under it');
-      cut.filter(o => !o.driver).forEach(o => must(sp2LoadNoFor(k, o) === 2,
-        o.id + ' is shown under "starts a second load" and does not'));
+      cut.filter(o => !o.driver).forEach(o => must(sp2LoadNoFor(k, o) > 1,
+        o.id + ' is shown under "multiple loads" and rides the first one'));
 
       // two kinds is either, not both
-      sp2RelPick('clash'); await settle(400);
+      sp2RelPick('match'); await settle(400);
       must(sp2RelOn().length === 2, 'a second kind replaced the first');
-      sp2Visible().filter(o => !o.driver).forEach(o =>
-        must(sp2LoadNoFor(k, o) === 2 || sp2StopClash(k, o),
-          o.id + ' passes neither kind that is on'));
+      sp2Visible().filter(o => !o.driver).forEach(o => {
+        const f = sp2FitFor(k, o);
+        must(sp2LoadNoFor(k, o) > 1 || (f && f.fits && !f.splits),
+          o.id + ' passes neither kind that is on');
+      });
+
+      // one filter glyph on the screen, not two
+      const glyph = el => el.innerHTML.replace(/\s+/g, ' ').trim();
+      must(glyph(q('#sp2RelBtn svg')) === glyph(q('#sp2FpBtn svg')),
+        'the column filter and the head\u2019s Filters draw different icons');
+      must(!btn.textContent.trim().replace(/\d+/g, ''),
+        'the column filter carries words as well as its icon');
+
+      // sort sits beside it, in the column, not up in the head
+      const sb = q('#sp2SortBtn');
+      must(sb && sb.closest('.sp2-col-orders'), 'the sort trigger is not in the orders column');
+      must(sb.closest('.sp2-tools-r') === btn.closest('.sp2-tools-r'),
+        'the sort and the filter are not in the same tool row');
+      must(!sb.textContent.trim(), 'the sort trigger carries words as well as its icon');
 
       sp2RelClear(); await settle(400);
       must(sp2Visible().length === whole, 'clearing did not give the whole list back');

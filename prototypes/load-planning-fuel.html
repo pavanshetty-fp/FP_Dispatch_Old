@@ -2812,24 +2812,6 @@ select.sp2-dt-c{padding-right:26px;
           <div class="sp2-fp" id="sp2Fp" onclick="event.stopPropagation()"></div>
         </div>
 
-        <div class="sp2-fltwrap">
-          <button class="sp2-tool-btn" id="sp2SortBtn" onclick="sp2SortToggle(event)" title="Sort orders">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg><span class="sp2-bubble" id="sp2SortN"></span>
-          </button>
-          <div class="sp2-fltpop" id="sp2SortPop" onclick="event.stopPropagation()">
-            <div class="sp2-fltpop-h">Sort orders by</div>
-            <button class="sp2-fltrow on" data-o="time" onclick="sp2SetSort('time')"
-              title="In the order the day runs them"><span class="sp2-tick">✓</span>Time</button>
-            <button class="sp2-fltrow" data-o="fit" onclick="sp2SetSort('fit')"
-              title="How closely each order meets the room the chosen rig has left, best first">
-              <span class="sp2-tick">✓</span>Best match
-              <span class="sp2-fltrow-n" id="sp2SortFitVs"></span></button>
-            <button class="sp2-fltrow" data-o="driver" onclick="sp2SetSort('driver')"
-              title="Every driver’s orders together"><span class="sp2-tick">✓</span>Driver</button>
-          </div>
-        </div>
       </div>
 
       <div class="sp2-tools-r">
@@ -2878,12 +2860,37 @@ select.sp2-dt-c{padding-right:26px;
             <div class="sp2-fltwrap">
               <button class="sp2-ico-tool" id="sp2RelBtn" onclick="sp2RelToggle(event)"
                 title="Show only what matters to the truck being built">
+                <!-- the head's Filters glyph: one screen, one way of saying
+                     "this narrows the list" (Pavan, 2026-12-17) -->
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                  <line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/>
+                  <line x1="10" y1="18" x2="14" y2="18"/></svg>
                 <span class="sp2-bubble" id="sp2RelN"></span>
               </button>
               <div class="sp2-fltpop r" id="sp2RelPop" onclick="event.stopPropagation()"></div>
+            </div>
+            <!-- Sort belongs beside the narrowing, not up in the head: both
+                 are about THIS list, and the head is about the day.
+                 (Pavan, 2026-12-17) -->
+            <div class="sp2-fltwrap">
+              <button class="sp2-ico-tool" id="sp2SortBtn" onclick="sp2SortToggle(event)"
+                title="Sorted by time">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>
+              </button>
+              <div class="sp2-fltpop r" id="sp2SortPop" onclick="event.stopPropagation()">
+                <div class="sp2-fltpop-h">Sort orders by</div>
+                <button class="sp2-fltrow on" data-o="time" onclick="sp2SetSort('time')"
+                  title="In the order the day runs them"><span class="sp2-tick">✓</span>Time</button>
+                <button class="sp2-fltrow" data-o="fit" onclick="sp2SetSort('fit')"
+                  title="How closely each order meets the room the chosen rig has left, best first">
+                  <span class="sp2-tick">✓</span>Best match
+                  <span class="sp2-fltrow-n" id="sp2SortFitVs"></span></button>
+                <button class="sp2-fltrow" data-o="driver" onclick="sp2SetSort('driver')"
+                  title="Every driver’s orders together"><span class="sp2-tick">✓</span>Driver</button>
+              </div>
             </div>
             <span class="sp2-tools-rule" aria-hidden="true"></span>
             <div class="sp2-vsw" role="group" aria-label="Timeline">
@@ -4224,37 +4231,16 @@ function sp2FreeOrder() { sp2HeldIds = null; }
 // that already answers it; nothing new is worked out here.
 var sp2Rel = {};                       // the tests that are on, by key
 
-// The lane that takes this truck out again later in the day, if any.
-function sp2NextTrip(k) {
-  var out = null;
-  Object.keys(SP2_DRIVERS).forEach(function (x) {
-    if (SP2_DRIVERS[x].after === k) out = x;
-  });
-  return out;
-}
 var SP2_REL = [
-  { k:'match', w:'Matches this load',
+  { k:'match', w:'Matches selected truck',
     tip:'Goes on the load being built now, whole, into what is racked',
     t:function (k, o) { var f = sp2FitFor(k, o); return Boolean(f && f.fits && !f.splits); } },
-  { k:'part', w:'Partly matches this load',
+  { k:'part', w:'Partly matches selected truck',
     tip:'Some of it suits what is racked; it rides a later load whole',
     t:function (k, o) { var f = sp2FitFor(k, o); return Boolean(f && f.splits); } },
-  { k:'load2', w:'Starts a second load',
-    tip:'The truck goes back to the rack once more for this one',
-    t:function (k, o) { return sp2LoadNoFor(k, o) === 2; } },
-  { k:'loadN', w:'Takes a third load or more',
-    tip:'More than two runs to the rack before this one is delivered',
-    t:function (k, o) { return sp2LoadNoFor(k, o) > 2; } },
-  { k:'trip2', w:'Belongs to the second trip',
-    tip:'Outside this shift, but inside the one that takes the truck out again',
-    off:function (k) { return sp2NextTrip(k) ? '' : 'This truck goes out once today'; },
-    t:function (k, o) {
-      var k2 = sp2NextTrip(k);
-      return Boolean(k2) && Boolean(sp2WinClash(o, k)) && !sp2WinClash(o, k2);
-    } },
-  { k:'clash', w:'Clashes on time',
-    tip:'The truck is already due at another ship-to that minute',
-    t:function (k, o) { return Boolean(sp2StopClash(k, o)); } },
+  { k:'multi', w:'Multiple loads',
+    tip:'The truck goes back to the rack again before this one is delivered',
+    t:function (k, o) { return sp2LoadNoFor(k, o) > 1; } },
 ];
 
 function sp2RelOn() {
@@ -4306,10 +4292,9 @@ function sp2RelDraw() {
   var pool = sp2VisibleRaw().filter(function (o) { return !o.driver; });
   var html = '<div class="sp2-fltpop-h">Relevant to ' + d.truck + '</div>';
   SP2_REL.forEach(function (r) {
-    var why = r.off ? r.off(k) : '';
-    var n = why ? 0 : pool.filter(function (o) { return r.t(k, o); }).length;
+    var n = pool.filter(function (o) { return r.t(k, o); }).length;
     html += '<button class="sp2-fltrow' + (sp2Rel[r.k] ? ' on' : '') + '"' +
-      (why ? ' disabled title="' + why + '"' : ' title="' + r.tip + '"') +
+      ' title="' + r.tip + '"' +
       ' onclick="sp2RelPick(\'' + r.k + '\')"' +
       ' role="checkbox" aria-checked="' + (sp2Rel[r.k] ? 'true' : 'false') + '">' +
       '<span class="sp2-tick">✓</span>' + r.w +
@@ -6381,8 +6366,11 @@ function sp2SortLbl() {
   var b = document.getElementById('sp2SortBtn');
   if (!b) return;
   b.classList.toggle('on', sp2Sort !== 'time');
-  document.getElementById('sp2SortN').textContent =
-    sp2Sort === 'fit' ? 'Best match' : sp2Sort === 'driver' ? 'Driver' : '';
+  // AN ICON IN A TOOL ROW CARRIES ITS STATE IN ITS TOOLTIP (Pavan, 2026-12-17).
+  // The sort holds one value, so a count badge would say nothing; the tick in
+  // the menu is the reading, and the trigger names it on hover.
+  b.title = 'Sorted by ' +
+    (sp2Sort === 'fit' ? 'best match' : sp2Sort === 'driver' ? 'driver' : 'time');
 }
 function sp2SetSort(o) {
   sp2Sort = o;
@@ -6420,9 +6408,11 @@ function sp2PopUnder(popId, btnId) {
 // head. Opening either shuts the other, and a click anywhere shuts both.
 function sp2SortToggle(e) {
   if (e) e.stopPropagation();
+  var p = document.getElementById('sp2SortPop');
+  var show = !p.classList.contains('on');
+  sp2FltClose();
   if (typeof sp2FpClose === 'function') sp2FpClose();
-  document.getElementById('sp2SortPop').classList.toggle('on');
-  sp2PopUnder('sp2SortPop', 'sp2SortBtn');
+  p.classList.toggle('on', show);
 }
 function sp2FltClose() {
   var p = document.getElementById('sp2SortPop');
