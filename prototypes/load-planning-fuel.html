@@ -258,6 +258,17 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-fltrow-n{margin-left:auto;font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 .sp2-fltrow .sp2-tick{width:14px;color:var(--fp-selected-strong);visibility:hidden;}
 .sp2-fltrow.on .sp2-tick{visibility:visible;}
+/* In a column head the tools are right-aligned, so the pop hangs off the
+   right edge rather than running off the column. */
+.sp2-fltpop.r{left:auto;right:0;min-width:268px;}
+.sp2-fltwrap .sp2-ico-tool{position:relative;}
+.sp2-ico-tool.on{background:var(--fp-selected);border-color:var(--fp-selected-border);
+  color:var(--fp-selected-strong);}
+.sp2-ico-tool.on .sp2-bubble{display:inline-flex;}
+.sp2-ico-tool .sp2-bubble{position:absolute;top:-5px;right:-5px;min-width:15px;height:15px;
+  font-size:10px;padding:0 3px;}
+/* the foot of the pop: the way back to the whole list */
+.sp2-fltpop-foot{margin-top:4px;padding-top:4px;border-top:1px solid var(--fp-stroke-hairline);}
 
 
 .sp2-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 7px;border-radius:9999px;background:var(--muted);font-size:12px;font-weight:500;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
@@ -2862,8 +2873,19 @@ select.sp2-dt-c{padding-right:26px;
           </span>
 
 
-          <!-- how this column DRAWS itself — nothing that narrows it -->
+          <!-- what this column SHOWS, then how it draws itself -->
           <div class="sp2-tools-r">
+            <div class="sp2-fltwrap">
+              <button class="sp2-ico-tool" id="sp2RelBtn" onclick="sp2RelToggle(event)"
+                title="Show only what matters to the truck being built">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                <span class="sp2-bubble" id="sp2RelN"></span>
+              </button>
+              <div class="sp2-fltpop r" id="sp2RelPop" onclick="event.stopPropagation()"></div>
+            </div>
+            <span class="sp2-tools-rule" aria-hidden="true"></span>
             <div class="sp2-vsw" role="group" aria-label="Timeline">
               <button class="sp2-ico-tool" data-v="h" onclick="sp2SetView('h')" title="Horizontal timeline">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="14" y1="8" x2="14" y2="16"/></svg>
@@ -4192,7 +4214,131 @@ var sp2HeldIds = null;
 function sp2HoldOrder() { sp2HeldIds = null; sp2HeldIds = sp2Visible().map(function (o) { return o.id; }); }
 function sp2FreeOrder() { sp2HeldIds = null; }
 
-function sp2Visible() {
+// ══════════════════════════════
+//  RELEVANT TO THE TRUCK BEING BUILT (Pavan, 2026-12-17)
+// ══════════════════════════════
+// The head's Filters narrow the day by facts an order carries on its own —
+// product, type, customer. This one narrows by what the order would DO to the
+// truck in the next column, which is a different question and belongs to that
+// column, so it has its own trigger there. Every test is read off the planner
+// that already answers it; nothing new is worked out here.
+var sp2Rel = {};                       // the tests that are on, by key
+
+// The lane that takes this truck out again later in the day, if any.
+function sp2NextTrip(k) {
+  var out = null;
+  Object.keys(SP2_DRIVERS).forEach(function (x) {
+    if (SP2_DRIVERS[x].after === k) out = x;
+  });
+  return out;
+}
+var SP2_REL = [
+  { k:'match', w:'Matches this load',
+    tip:'Goes on the load being built now, whole, into what is racked',
+    t:function (k, o) { var f = sp2FitFor(k, o); return Boolean(f && f.fits && !f.splits); } },
+  { k:'part', w:'Partly matches this load',
+    tip:'Some of it suits what is racked; it rides a later load whole',
+    t:function (k, o) { var f = sp2FitFor(k, o); return Boolean(f && f.splits); } },
+  { k:'load2', w:'Starts a second load',
+    tip:'The truck goes back to the rack once more for this one',
+    t:function (k, o) { return sp2LoadNoFor(k, o) === 2; } },
+  { k:'loadN', w:'Takes a third load or more',
+    tip:'More than two runs to the rack before this one is delivered',
+    t:function (k, o) { return sp2LoadNoFor(k, o) > 2; } },
+  { k:'trip2', w:'Belongs to the second trip',
+    tip:'Outside this shift, but inside the one that takes the truck out again',
+    off:function (k) { return sp2NextTrip(k) ? '' : 'This truck goes out once today'; },
+    t:function (k, o) {
+      var k2 = sp2NextTrip(k);
+      return Boolean(k2) && Boolean(sp2WinClash(o, k)) && !sp2WinClash(o, k2);
+    } },
+  { k:'clash', w:'Clashes on time',
+    tip:'The truck is already due at another ship-to that minute',
+    t:function (k, o) { return Boolean(sp2StopClash(k, o)); } },
+];
+
+function sp2RelOn() {
+  return sp2Driver && SP2_DRIVERS[sp2Driver]
+    ? SP2_REL.filter(function (r) { return sp2Rel[r.k]; }) : [];
+}
+// An order already on this rig IS the load: narrowing what is offered must
+// never take the work away from under it.
+function sp2RelPass(list) {
+  var on = sp2RelOn();
+  if (!on.length) return list;
+  var k = sp2Driver;
+  return list.filter(function (o) {
+    if (o.driver === k) return true;
+    if (o.driver) return false;
+    return on.some(function (r) { return r.t(k, o); });
+  });
+}
+function sp2RelToggle(e) {
+  if (e) e.stopPropagation();
+  var p = document.getElementById('sp2RelPop');
+  if (!p) return;
+  // read it BEFORE shutting the others, or the shut takes the state the
+  // button is toggling and it never closes
+  var show = !p.classList.contains('on');
+  sp2FltClose();
+  if (show) sp2RelDraw();
+  p.classList.toggle('on', show);
+}
+function sp2RelPick(key) {
+  if (sp2Rel[key]) delete sp2Rel[key]; else sp2Rel[key] = 1;
+  sp2Render(); sp2RelDraw();
+}
+function sp2RelClear() {
+  sp2Rel = {};
+  sp2Render(); sp2RelDraw();
+}
+function sp2RelDraw() {
+  var p = document.getElementById('sp2RelPop');
+  if (!p) return;
+  var k = sp2Driver, d = SP2_DRIVERS[k];
+  if (!d) {
+    p.innerHTML = '<div class="sp2-fltpop-h">Pick a truck first — every one of these ' +
+      'asks what an order would do to it.</div>';
+    return;
+  }
+  // The number beside each test is counted on the day as the other filters
+  // leave it, so the rows add up to what you would actually see.
+  var pool = sp2VisibleRaw().filter(function (o) { return !o.driver; });
+  var html = '<div class="sp2-fltpop-h">Relevant to ' + d.truck + '</div>';
+  SP2_REL.forEach(function (r) {
+    var why = r.off ? r.off(k) : '';
+    var n = why ? 0 : pool.filter(function (o) { return r.t(k, o); }).length;
+    html += '<button class="sp2-fltrow' + (sp2Rel[r.k] ? ' on' : '') + '"' +
+      (why ? ' disabled title="' + why + '"' : ' title="' + r.tip + '"') +
+      ' onclick="sp2RelPick(\'' + r.k + '\')"' +
+      ' role="checkbox" aria-checked="' + (sp2Rel[r.k] ? 'true' : 'false') + '">' +
+      '<span class="sp2-tick">✓</span>' + r.w +
+      '<span class="sp2-fltrow-n">' + n + '</span></button>';
+  });
+  if (sp2RelOn().length)
+    html += '<div class="sp2-fltpop-foot">' +
+      '<button class="sp2-fltrow" onclick="sp2RelClear()" title="Show the whole day again">' +
+        '<span class="sp2-tick"></span>Clear</button></div>';
+  p.innerHTML = html;
+}
+// The trigger carries what it is doing, the way the head's Filters trigger
+// does — so a narrowed list is never a mystery.
+function sp2RelSync() {
+  var b = document.getElementById('sp2RelBtn'), n = document.getElementById('sp2RelN');
+  if (!b || !n) return;
+  var on = sp2RelOn().length;
+  b.classList.toggle('on', on > 0);
+  n.textContent = on || '';
+  b.title = !SP2_DRIVERS[sp2Driver]
+    ? 'Pick a truck to narrow the list by what an order would do to it'
+    : on ? on + ' of ' + SP2_REL.length + ' kinds shown for ' + SP2_DRIVERS[sp2Driver].truck
+         : 'Show only what matters to ' + SP2_DRIVERS[sp2Driver].truck;
+}
+
+// What the day comes to before the truck is asked about: the window, the
+// head's facets, the search and any band. Everything that counts orders reads
+// this, so the counts in the relevance pop agree with the list.
+function sp2VisibleRaw() {
   var w = sp2Window();
   var list = SP2_ORDERS.filter(function(o) {
     if (o.t < w.from || o.t > w.to) return false;
@@ -4208,6 +4354,11 @@ function sp2Visible() {
     list = list.filter(function (o) {
       return o.driver && SP2_DRIVERS[o.driver] && sp2BandOf(o.driver) === sp2Band;
     });
+  return list;
+}
+
+function sp2Visible() {
+  var list = sp2RelPass(sp2VisibleRaw());
 
   // While a rig card is opening the column holds the order it is already in.
   // Without it the list is redrawn in the new order under the motion and there
@@ -6276,6 +6427,8 @@ function sp2SortToggle(e) {
 function sp2FltClose() {
   var p = document.getElementById('sp2SortPop');
   if (p) p.classList.remove('on');
+  var r = document.getElementById('sp2RelPop');
+  if (r) r.classList.remove('on');
   if (typeof sp2FpClose === 'function') { sp2FpClose(); sp2VrCloseMenus(); }
   if (typeof sp2RigCloseMenus === 'function') sp2RigCloseMenus();
 }
@@ -11987,6 +12140,7 @@ function sp2Render(){
   sp2DrawMap = null;            // and so did what the tanks cover
   sp2RecsCache = null;          // and so did what the board recommends
   sp2RenderTimeline(); sp2RenderUnit(); sp2Sub(); sp2SortBar(); sp2DayRender();
+  sp2RelSync();
 }
 
 // ══════════════════════════════════════════════════════════

@@ -846,6 +846,60 @@
       });
     });
 
+    await astep('the orders column filters by what matters to the truck', async () => {
+      // (Pavan, 2026-12-17) Its own trigger in the orders column: the head's
+      // Filters ask what an order IS, this one asks what it would DO to the
+      // truck being built. Every kind is multi-select, counted, and an order
+      // already on the rig is never narrowed away from under it.
+      await resetDay(); await home();
+      const btn = q('#sp2RelBtn'), pop = q('#sp2RelPop');
+      must(btn && pop, 'the orders column has no relevance filter');
+      must(btn.closest('.sp2-col-orders'), 'the filter is not in the orders column');
+
+      sp2Rel = {}; sp2Driver = null; sp2Render(); await settle(300);
+      sp2RelDraw();
+      must(/pick a truck/i.test(pop.textContent), 'with no truck chosen it does not say so');
+      must(!btn.classList.contains('on'), 'the trigger reads as narrowing with no truck');
+
+      const k = allRigs().filter(x => sp2Held(x, 'all') > 0)[0];
+      must(k, 'no rig with work on it');
+      sp2LaneClick(k); await settle(500);
+      sp2RelDraw();
+      const rows = qa('#sp2RelPop .sp2-fltrow');
+      must(rows.length === SP2_REL.length,
+        'the filter offers ' + rows.length + ' kinds, not ' + SP2_REL.length);
+      rows.forEach((b, i) => must(/\d/.test(b.textContent),
+        SP2_REL[i].w + ' is offered without a count'));
+      // a kind this truck cannot have says why instead of offering nothing
+      SP2_REL.forEach((r, i) => {
+        if (r.off && r.off(k)) must(rows[i].disabled, r.w + ' is offered on a truck without one');
+      });
+
+      const whole = sp2Visible().length;
+      const own = sp2Visible().filter(o => o.driver === k).length;
+      sp2RelPick('load2'); await settle(400);
+      must(sp2RelOn().length === 1, 'picking a kind did not turn it on');
+      must(btn.classList.contains('on') && q('#sp2RelN').textContent === '1',
+        'the trigger does not carry what it is narrowing by');
+      const cut = sp2Visible();
+      must(cut.length <= whole, 'narrowing made the list longer');
+      must(cut.filter(o => o.driver === k).length === own,
+        'narrowing took the rig\u2019s own orders away from under it');
+      cut.filter(o => !o.driver).forEach(o => must(sp2LoadNoFor(k, o) === 2,
+        o.id + ' is shown under "starts a second load" and does not'));
+
+      // two kinds is either, not both
+      sp2RelPick('clash'); await settle(400);
+      must(sp2RelOn().length === 2, 'a second kind replaced the first');
+      sp2Visible().filter(o => !o.driver).forEach(o =>
+        must(sp2LoadNoFor(k, o) === 2 || sp2StopClash(k, o),
+          o.id + ' passes neither kind that is on'));
+
+      sp2RelClear(); await settle(400);
+      must(sp2Visible().length === whole, 'clearing did not give the whole list back');
+      must(!btn.classList.contains('on'), 'the trigger still reads as narrowing');
+    });
+
     step('M-068 · every select keeps room for its own arrow', () => {
       // The clip check CANNOT see this: a native select arrow is painted
       // inside the control's own padding box, so nothing overflows. It has to
