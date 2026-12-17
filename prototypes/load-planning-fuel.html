@@ -2372,9 +2372,19 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-rig-foot b{font-weight:600;color:var(--fp-ink-1);}
 .sp2-rig-foot span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
 .sp2-rig-foot i{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
-.sp2-rig-plan i{background:var(--fp-ink-1);}
 .sp2-rig-used i{background:var(--brand);}
-.sp2-rig-free i{background:var(--fp-emphasis);box-shadow:inset 0 0 0 1px var(--fp-outline-2);}
+/* SCHEDULED AND FREE CARRY THE BAR (Pavan, 2026-12-17). They sat at the foot's
+   own 12px in the foot's own grey, level with the tools beside them. They are
+   the pair the planner builds to, so they take a step up in size and the two
+   status colours the DS already has: what is spoken for, and what is still
+   going begging. The share leads each one, because that is the reading taken
+   at a glance; the quantity answers it. */
+.sp2-rig-read{font-size:14px;}
+.sp2-rig-read i{width:9px;height:9px;}
+.sp2-rig-foot .sp2-rig-plan,.sp2-rig-foot .sp2-rig-plan b{color:var(--status-success);}
+.sp2-rig-plan i{background:var(--status-success);}
+.sp2-rig-foot .sp2-rig-free,.sp2-rig-foot .sp2-rig-free b{color:var(--status-caution);}
+.sp2-rig-free i{background:var(--status-caution);}
 /* gallons past one load are the next load, so they read in the rig's own ink */
 .sp2-rig-next{color:var(--fp-ink-2);}
 .sp2-rig-next b{color:var(--fp-ink-1);}
@@ -10787,7 +10797,8 @@ function sp2RigRoomFoot(k) {
   var scheduled = '<span class="sp2-rig-plan" title="' + r.plan.toLocaleString() +
       ' gal of orders are on this rig, against ' + r.cap.toLocaleString() + ' gal of tank' +
       (r.unloaded ? '. ' + r.unloaded.toLocaleString() + ' gal of it is in no compartment' : '') +
-      '"><i></i><b>' + r.plan.toLocaleString() + ' gal</b> scheduled · ' + r.planPct + '%</span>' +
+      '"><i></i><b>' + r.planPct + '%</b> · <b>' +
+        r.plan.toLocaleString() + ' gal</b> scheduled</span>' +
     (r.top
       ? '<span class="sp2-rig-top" title="' + r.top.toLocaleString() +
           ' gal more than the orders ask for, added at the dispatcher\'s word">' +
@@ -10814,7 +10825,8 @@ function sp2RigRoomFoot(k) {
           sp2Loads(k).n + '</span>'
     : '<span class="sp2-rig-free" title="' + r.free.toLocaleString() +
         ' gal may still be scheduled onto this rig">' +
-        '<i></i><b>' + r.free.toLocaleString() + ' gal</b> free · ' + r.freePct + '%</span>';
+        '<i></i><b>' + r.freePct + '%</b> · <b>' +
+          r.free.toLocaleString() + ' gal</b> free</span>';
   // Two readings, not three: loaded said the same thing as scheduled on every rig
   // whose orders fit, and the compartment table is where the tanks are read.
   // the readings lead the line; what is in hand and the marks close it

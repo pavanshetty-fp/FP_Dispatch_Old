@@ -211,6 +211,62 @@
     noSplit('a fit bar is wearing the split state', document.querySelectorAll('.sp2-fitbar.split').length);
     if (!out.steps.some(x => /never splits an order/.test(x)))
       out.steps.push('ok   load planning never splits an order');
+
+    // SCHEDULED AND FREE LEAD THE TRUCK'S BAR (Pavan, 2026-12-17), in both
+    // planners: the share first, then the quantity, a step up in size from
+    // the rest of the foot, in the two status colours.
+    await astep('the truck bar leads with what is spoken for and what is free', async () => {
+      // this block runs before the per-planner helpers are declared
+      const must = (c, why) => { if (!c) throw new Error(why); };
+      // Open a truck whichever planner this is, by clicking the lane the way a
+      // reader does: the planners name their own functions, and the lanes are
+      // not always drawn the moment the page settles.
+      const openOne = () => {
+        if (document.querySelector('.sp2-rig-read')) return true;
+        const lane = [].slice.call(document.querySelectorAll('[onclick]'))
+          .filter(e => /^(sp2LaneClick|lbLaneOpen)\(/.test(e.getAttribute('onclick') || ''))[0];
+        if (lane) { lane.click(); return true; }
+        return false;
+      };
+      let read = null;
+      for (let i = 0; i < 8 && !read; i++) {
+        openOne();
+        await settle(400);
+        read = document.querySelector('.sp2-rig-read');
+      }
+      must(read, 'no truck bar on the open truck');
+      const plan = read.querySelector('.sp2-rig-plan');
+      const free = read.querySelector('.sp2-rig-free');
+      must(plan, 'the bar does not say what is scheduled');
+
+      // the share comes first, then the quantity, then the word
+      const shape = /^\s*\d+%\s*\u00b7\s*[\d,]+\s*(gal|lb)\s*(scheduled|planned)\s*$/;
+      must(shape.test(plan.textContent),
+        'the scheduled reading is not "38% \u00b7 5,900 gal scheduled": "' +
+        plan.textContent.trim() + '"');
+      if (free)
+        must(/^\s*\d+%\s*\u00b7\s*[\d,]+\s*(gal|lb)\s*free\s*$/.test(free.textContent),
+          'the free reading is not "62% \u00b7 9,600 gal free": "' + free.textContent.trim() + '"');
+
+      // it reads bigger than the rest of the foot
+      const px = e => parseFloat(getComputedStyle(e).fontSize);
+      const tail = document.querySelector('.sp2-rig-tail');
+      must(px(read) >= 14, 'the readings are still at ' + px(read) + 'px');
+      if (tail) must(px(read) > px(tail),
+        'the readings do not stand out from the rest of the bar');
+
+      // and in the two status colours, swatch with text
+      const ink = e => getComputedStyle(e).color;
+      const dot = e => getComputedStyle(e.querySelector('i')).backgroundColor;
+      const grey = ink(document.querySelector('.sp2-rig-foot'));
+      must(ink(plan) !== grey, 'what is scheduled reads in the foot\'s own grey');
+      must(dot(plan) === ink(plan), 'the scheduled swatch and its text disagree');
+      if (free) {
+        must(ink(free) !== grey, 'what is free reads in the foot\'s own grey');
+        must(ink(free) !== ink(plan), 'scheduled and free read in the same colour');
+        must(dot(free) === ink(free), 'the free swatch and its text disagree');
+      }
+    });
   }
 
   if (out.page.startsWith('load-planning-fuel')) {

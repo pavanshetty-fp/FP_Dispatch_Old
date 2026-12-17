@@ -1936,9 +1936,19 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-rig-foot b{font-weight:600;color:var(--fp-ink-1);}
 .sp2-rig-foot span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
 .sp2-rig-foot i{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
-.sp2-rig-plan i{background:var(--fp-ink-1);}
 .sp2-rig-used i{background:var(--brand);}
-.sp2-rig-free i{background:var(--fp-emphasis);box-shadow:inset 0 0 0 1px var(--fp-outline-2);}
+/* SCHEDULED AND FREE CARRY THE BAR (Pavan, 2026-12-17). They sat at the foot's
+   own 12px in the foot's own grey, level with the tools beside them. They are
+   the pair the planner builds to, so they take a step up in size and the two
+   status colours the DS already has: what is spoken for, and what is still
+   going begging. The share leads each one, because that is the reading taken
+   at a glance; the quantity answers it. */
+.sp2-rig-read{font-size:14px;}
+.sp2-rig-read i{width:9px;height:9px;}
+.sp2-rig-foot .sp2-rig-plan,.sp2-rig-foot .sp2-rig-plan b{color:var(--status-success);}
+.sp2-rig-plan i{background:var(--status-success);}
+.sp2-rig-foot .sp2-rig-free,.sp2-rig-foot .sp2-rig-free b{color:var(--status-caution);}
+.sp2-rig-free i{background:var(--status-caution);}
 .sp2-rig-over{color:var(--status-failed);}
 .sp2-rig-over b{color:inherit;}
 .sp2-rig-over i{background:var(--status-failed);}
@@ -3746,8 +3756,8 @@ function rigFoot(d, t, p) {
   return '<div class="sp2-rig-foot">' +
     '<span class="sp2-rig-read">' +
       '<span class="sp2-rig-plan" title="' + n(p.lb) + ' lb of orders are on this truck, ' +
-        'against ' + n(t.payload) + ' lb of payload"><i></i><b>' + n(p.lb) +
-        ' lb</b> planned · ' + pct + '%</span>' +
+        'against ' + n(t.payload) + ' lb of payload"><i></i><b>' + pct + '%</b> · <b>' +
+        n(p.lb) + ' lb</b> planned</span>' +
       (full
         ? '<span class="sp2-rig-max" id="lbMax-' + d.id + '" title="' + n(t.payload) +
             ' lb of payload, all of it spoken for"><i></i>' +
@@ -3756,8 +3766,8 @@ function rigFoot(d, t, p) {
         ? '<span class="sp2-rig-over" title="' + n(over) + ' lb more is planned than ' +
             esc(t.id) + ' may carry"><i></i><b>' + n(over) + ' lb</b> over payload</span>'
         : '<span class="sp2-rig-free" title="' + n(free) + ' lb may still be planned onto ' +
-            'this truck"><i></i><b>' + n(free) + ' lb</b> free · ' +
-            Math.max(0, 100 - pct) + '%</span>') +
+            'this truck"><i></i><b>' + Math.max(0, 100 - pct) + '%</b> · <b>' +
+            n(free) + ' lb</b> free</span>') +
     '</span>' +
     '<span class="sp2-rig-tail">' + rigTools(d, p) + '</span>' +
   '</div>';
