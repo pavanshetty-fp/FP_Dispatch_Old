@@ -695,8 +695,8 @@
       const sheet = document.getElementById('sp2HosSheet');
       sheet.querySelectorAll('.sp2-ce-row').forEach(r => {
         const b = r.querySelector('.sp2-ce-top button');
-        must(b.classList.contains('sp2-cbx'),
-          'the top off column is not wearing the table checkbox');
+        must(b.classList.contains('sp2-sw') && b.getAttribute('role') === 'switch',
+          'the top off column is not wearing the switch');
         const on = b.getAttribute('aria-checked') === 'true';
         const qty = Number((r.querySelector('.sp2-ce-q').value || '0').replace(/,/g, ''));
         const cap = Number((r.querySelector('.sp2-ce-cap').textContent.match(/[\d,]+/) || ['0'])[0].replace(/,/g, ''));
@@ -909,6 +909,50 @@
       sp2RelClear(); await settle(400);
       must(sp2Visible().length === whole, 'clearing did not give the whole list back');
       must(!btn.classList.contains('on'), 'the trigger still reads as narrowing');
+    });
+
+    await astep('the day can be narrowed to a time range, or to one time', async () => {
+      // (Pavan, 2026-12-17) The four bands answer "show me the afternoon".
+      // This answers "show me 06:15", which the morning rush makes you ask.
+      await resetDay(); await home();
+      const f = SP2_FACETS.filter(x => x.k === 'otime')[0];
+      must(f && f.kind === 'range' && f.c === 'orders',
+        'the orders column has no time range filter');
+
+      // resetDay puts the LOADS back, not the filters, so this step clears
+      // its own or every step after it reads a 06:15 day.
+      let one = [];
+      try {
+      sp2FpToggle(null); await settle(350);
+      sp2FpTabs('orders'); sp2FpPick('Delivery window'); await settle(300);
+      sp2FpRange('otime', 'lo', 360); sp2FpRange('otime', 'hi', 540);
+      must(q('#sp2Fp .sp2-rng-read').textContent.trim() === '06:00 \u2013 09:00',
+        'a time range reads as numbers, not as a clock');
+      sp2FpApply(); await settle(500);
+      const band = sp2Visible();
+      must(band.length, 'nothing is left between 06:00 and 09:00');
+      band.forEach(o => must(o.t >= 360 && o.t <= 540,
+        o.id + ' at ' + sp2Hhmm(o.t) + ' survived a 06:00\u201309:00 filter'));
+
+      // both ends on one quarter is a single time, and says so
+      sp2FpToggle(null); await settle(300);
+      sp2FpRange('otime', 'hi', 375); sp2FpRange('otime', 'lo', 375);
+      must(q('#sp2Fp .sp2-rng-read').textContent.trim() === 'At 06:15',
+        'one time still reads as a range');
+      sp2FpApply(); await settle(500);
+      one = sp2Visible();
+      must(one.length, 'nothing is left at 06:15');
+      one.forEach(o => must(o.t === 375, o.id + ' is not at 06:15'));
+      const chip = qa('#sp2ShelfO .sp2-chipf').map(c => c.textContent.trim());
+      must(chip.some(c => /Time:\s*At 06:15/.test(c)),
+        'the applied time does not read on a chip: ' + chip.join(' | '));
+
+      } finally {
+        delete sp2Facet.otime;
+        if (sp2FpStage) delete sp2FpStage.otime;
+        sp2FpClose(); sp2Render(); await settle(400);
+      }
+      must(sp2Visible().length > one.length, 'the day did not come back');
     });
 
     step('M-068 · every select keeps room for its own arrow', () => {

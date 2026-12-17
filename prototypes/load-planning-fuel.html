@@ -38,6 +38,7 @@
   --fp-outline-2:#adaeb4;
   --fp-stroke-hairline:#c8c9cd;
   --fp-stroke-field:#91949b;
+  --fp-switch-track:#c4c4c9;
 
   --brand:#fa6400;
   --primary:#090c0f;
@@ -112,6 +113,7 @@
   --fp-outline-2:#5f6874;
   --fp-stroke-hairline:#3d444d;
   --fp-stroke-field:#656c76;
+  --fp-switch-track:rgba(71,79,91,.8);
 
   --primary:#f1f3f5;
   --primary-foreground:#0f1216;
@@ -2472,9 +2474,23 @@ select.sp2-dt-c{padding-right:26px;
    in a table or form (Top off, row select ...)", "Don't use a switch or
    toggle for a table boolean", "❌ A switch in a table cell". It is the
    same control 3PL's products table wears for Top off. (2026-12-16) */
+/* atom.switch — DS sm: 14×24 track, 12px thumb; on bg-primary, off
+   bg-fp-switch-track, thumb bg-background. The DS steers a table boolean to a
+   checkbox; Pavan asked for a switch in this one cell, twice, so it is a
+   switch. (2026-12-17) */
+.sp2-sw{position:relative;width:24px;height:14px;flex-shrink:0;padding:0;border:none;
+  border-radius:9999px;background:var(--fp-switch-track);cursor:pointer;
+  transition:background .14s ease;}
+.sp2-sw::after{content:'';position:absolute;top:1px;left:1px;width:12px;height:12px;
+  border-radius:50%;background:#ffffff;transition:transform .14s ease;}
+.sp2-sw.on{background:var(--primary);}
+.sp2-sw.on::after{transform:translateX(10px);}
+.sp2-sw:focus-visible{outline:2px solid var(--ring);outline-offset:2px;}
+.sp2-sw[disabled]{opacity:.45;cursor:default;}
+.dark .sp2-sw::after{background:var(--fp-ink-1);}
+.dark .sp2-sw.on::after{background:var(--primary-foreground);}
 .sp2-ce-top{display:flex;align-items:center;}
-.sp2-ce-top .sp2-cbx[disabled]{opacity:.45;cursor:default;}
-.sp2-ce-top .sp2-cbx[disabled]:hover{border-color:var(--fp-stroke-field);}
+.sp2-ce-top .sp2-sw[disabled]{opacity:.45;cursor:default;}
 .sp2-ce-bar{height:6px;border-radius:9999px;background:var(--fp-emphasis);overflow:hidden;}
 .sp2-ce-bar i{display:block;height:100%;}
 .sp2-ce-foot{margin-top:14px;padding:12px;border:1px solid var(--fp-outline-1);
@@ -6594,6 +6610,14 @@ var SP2_FACETS = [
       return SP2_WIN_BANDS.filter(function (b) { return w.from < b.to && w.to > b.from; })
                           .map(function (b) { return b.k; });
     } },
+  // WHEN, TO THE QUARTER HOUR (Pavan, 2026-12-17). The bands above answer
+  // "show me the afternoon"; this answers "show me 06:00", which is the
+  // question the morning rush makes you ask. Both ends on one quarter is a
+  // SINGLE time \u2014 which is why it is a range, not another list of buckets.
+  { c:'orders', g:'Delivery window', k:'otime', label:'Time', kind:'range',
+    step:15, lo:0, hi:24 * 60 - 15, unit:'',
+    fmt:function (m) { return sp2Hhmm(m); }, one:'At ',
+    val:function (o) { return o.t; } },
 
   // A ship-to is named "Customer \u2014 Site", so the customer is already in it
   // and there is no second list to keep in step.
@@ -6696,6 +6720,10 @@ function sp2OrderMatch(o, set) {
   return sp2ColFacets('orders').every(function (f) {
     var v = set[f.k];
     if (!v || !v.length) return true;
+    if (f.kind === 'range') {
+      var r = sp2Range(v[0]), x = f.val(o);
+      return x >= r.lo && x <= r.hi;
+    }
     var got = f.ord(o);
     return got.some(function (x) { return v.indexOf(x) >= 0; });
   });
@@ -6774,6 +6802,15 @@ function sp2FacetOpts(f) {
 // a list — and then a tick matches if ANY of them is in it.
 // A range is held as one value, "lo-hi", so everything that reads a facet —
 // the chips, the views, the suggested name — keeps working unchanged.
+// A range says itself the way its facet measures: gallons count, minutes are
+// a clock. Both ends on one value is not a range at all, so it does not read
+// like one.
+function sp2RngRead(f, r, sep) {
+  var fm = f.fmt || function (n) { return n.toLocaleString(); };
+  var u = f.unit ? ' ' + f.unit : '';
+  return r.lo === r.hi ? (f.one || '') + fm(r.lo) + u
+                       : fm(r.lo) + (sep || ' \u2013 ') + fm(r.hi) + u;
+}
 function sp2Range(v) {
   var m = String(v || '').split('-');
   return { lo:+m[0] || 0, hi:+m[1] || 0 };
@@ -6893,9 +6930,9 @@ function sp2FpClear() {
 function sp2FpRngHtml(f) {
   var cur = (sp2FpStage[f.k] || [])[0];
   var r = cur ? sp2Range(cur) : { lo:f.lo, hi:f.hi };
+  var fm = f.fmt || function (n) { return n.toLocaleString(); };
   return '<div class="sp2-rng">' +
-      '<div class="sp2-rng-read">' + r.lo.toLocaleString() + ' \u2013 ' +
-        r.hi.toLocaleString() + ' ' + f.unit + '</div>' +
+      '<div class="sp2-rng-read">' + sp2RngRead(f, r) + '</div>' +
       '<div class="sp2-rng-track">' +
         '<span class="sp2-rng-fill" style="left:' + (r.lo / f.hi * 100) + '%;' +
           'right:' + (100 - r.hi / f.hi * 100) + '%;"></span>' +
@@ -6906,13 +6943,13 @@ function sp2FpRngHtml(f) {
           '" step="' + f.step + '" value="' + r.hi + '" aria-label="Most ' + f.label + '" ' +
           'oninput="sp2FpRange(\'' + f.k + '\',\'hi\',this.value)">' +
       '</div>' +
-      '<div class="sp2-rng-ends"><span>' + f.lo.toLocaleString() + '</span>' +
-        '<span>' + f.hi.toLocaleString() + ' ' + f.unit + '</span></div>' +
+      '<div class="sp2-rng-ends"><span>' + fm(f.lo) + '</span>' +
+        '<span>' + fm(f.hi) + (f.unit ? ' ' + f.unit : '') + '</span></div>' +
     '</div>';
 }
 function sp2FpOptHtml(f, v) {
   var on = sp2FpStage[f.k] || [];
-  var n = f.ord ? sp2OrderCountFor(f, v) : null;
+  var n = f.ord && f.kind !== 'range' ? sp2OrderCountFor(f, v) : null;
   return '<button class="sp2-fp-o' + (on.indexOf(v) >= 0 ? ' on' : '') + '" ' +
     'onclick="sp2FpTick(\'' + f.k + '\',\'' + v.replace(/'/g, "\\'") + '\')">' +
     '<span class="sp2-fp-box"></span>' +
@@ -7131,10 +7168,7 @@ function sp2ShelfFor(col, el) {
       return;
     }
     if (v.length === 1) {
-      var read = f.kind === 'range'
-        ? (function (r) { return r.lo.toLocaleString() + '\u2013' + r.hi.toLocaleString() +
-            ' ' + f.unit; })(sp2Range(v[0]))
-        : v[0];
+      var read = f.kind === 'range' ? sp2RngRead(f, sp2Range(v[0]), '\u2013') : v[0];
       chips.push('<span class="sp2-chipf"><span class="sp2-chipf-l">' + f.label + ':</span> ' +
         read + '<button class="sp2-chipf-x" aria-label="Remove ' + f.label + '" ' +
         'onclick="sp2ChipOff(\'' + f.k + '\',\'' + v[0].replace(/'/g, "\\'") + '\')">' + X + '</button></span>');
@@ -10954,10 +10988,10 @@ function sp2CompDraw() {
         // where neither is a move \u2014 an empty compartment has no product to
         // top up, and one the orders themselves fill has no air to give back.
         '<span class="sp2-ce-top">' +
-          '<button class="sp2-cbx' + (on ? ' picked' : '') + '"' +
+          '<button class="sp2-sw' + (on ? ' on' : '') + '"' +
             (can ? ' onclick="sp2CompTop(\'' + k + '\',\'' + c.u + '\',' + c.i + ')"'
                  : ' disabled') +
-            ' role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '"' +
+            ' role="switch" aria-checked="' + (on ? 'true' : 'false') + '"' +
             ' aria-label="Top off ' + sp2CompName(c.u, c.i) + '"' +
             ' title="' + (can
               ? (on
