@@ -328,21 +328,22 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    read the way it will be in the product. The band is 66 of the picture's 800
    pixels; as a PERCENTAGE OF THE WIDTH it stays right at any panel size, which
    a pixel height would not. */
-.sp2-ctx{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-  width:800px;max-width:calc(100vw - 48px);border-radius:var(--r-xl,16px);
-  background:var(--fp-surface-1b);border:1px solid var(--fp-outline-1);
-  box-shadow:0 18px 48px -12px rgba(3,4,5,.45);overflow:hidden;}
-.sp2-ctx-h{display:flex;align-items:center;justify-content:space-between;height:44px;
-  padding:0 8px 0 16px;border-bottom:1px solid var(--fp-stroke-hairline);}
-.sp2-ctx-t{font-size:14px;font-weight:600;color:var(--fp-ink-1);}
-.sp2-ctx-x{display:inline-flex;align-items:center;justify-content:center;width:28px;
-  height:28px;border:none;border-radius:var(--r-sm,6px);background:none;
-  color:var(--fp-ink-3);cursor:pointer;}
-.sp2-ctx-x:hover{background:var(--fp-emphasis-hover);color:var(--fp-ink-1);}
+.sp2-ctx{display:none;position:fixed;inset:0;z-index:200;background:#0f131a;}
+.sp2-ctx.on{display:block;}
+/* The picture fills the window, as the page itself would. The held band and
+   the lift under it are both 8.25% — 66 of the picture's 800 pixels — and a
+   percentage resolves against the WIDTH, so the cut stays on the same edge
+   whatever the window is. */
 .sp2-ctx-fix{position:relative;height:0;padding-top:8.25%;overflow:hidden;}
 .sp2-ctx-fix img{position:absolute;top:0;left:0;width:100%;}
-.sp2-ctx-run{max-height:calc(90vh - 108px);overflow-y:auto;}
+.sp2-ctx-run{height:calc(100vh - 8.25vw);overflow-y:auto;}
 .sp2-ctx-run img{display:block;width:100%;margin-top:-8.25%;}
+/* Over the page's own chrome, so it carries its own ground. */
+.sp2-ctx-x{position:fixed;top:14px;right:18px;z-index:2;display:inline-flex;
+  align-items:center;justify-content:center;width:32px;height:32px;border:none;
+  border-radius:var(--r-md);background:rgba(15,19,26,.72);color:#e9ebf0;
+  cursor:pointer;backdrop-filter:blur(4px);}
+.sp2-ctx-x:hover{background:rgba(15,19,26,.92);}
 /* One switch for the whole row, at the end of it: a funnel that opens out to
    its words on hover, and stays open while it is on. */
 .sp2-vr-flt-b{margin-left:auto;display:inline-flex;align-items:center;align-self:flex-end;
@@ -3073,18 +3074,13 @@ select.sp2-dt-c{padding-right:26px;
   <div id="sp2HosFoot"></div>
 </aside>
 
-<div class="sp2-dlg-scrim" id="sp2CtxScrim" onclick="sp2CtxClose()">
-  <div class="sp2-ctx" onclick="event.stopPropagation()">
-    <div class="sp2-ctx-h">
-      <span class="sp2-ctx-t">Dispatch</span>
-      <button class="sp2-ctx-x" title="Close" onclick="sp2CtxClose()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/>
-          <line x1="18" y1="6" x2="6" y2="18"/></svg></button>
-    </div>
-    <div class="sp2-ctx-fix"><img src="load-planning-in-dispatch.jpg" alt=""></div>
-    <div class="sp2-ctx-run" id="sp2CtxRun"><img src="load-planning-in-dispatch.jpg" alt=""></div>
-  </div>
+<div class="sp2-ctx" id="sp2CtxScrim">
+  <button class="sp2-ctx-x" title="Close" onclick="sp2CtxClose()">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/>
+      <line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+  <div class="sp2-ctx-fix"><img src="load-planning-in-dispatch.jpg" alt=""></div>
+  <div class="sp2-ctx-run" id="sp2CtxRun"><img src="load-planning-in-dispatch.jpg" alt=""></div>
 </div>
 
 <div class="sp2-dlg-scrim" id="sp2DlgScrim" onclick="sp2DlgClose()">

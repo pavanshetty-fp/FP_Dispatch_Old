@@ -847,11 +847,16 @@
         const img = run.querySelector('img');
         must(img && img.naturalWidth > 0, 'the dispatch picture did not load');
         must(bx(fix).height > 40, 'the page head is not held');
+        const full = bx(scrim);
+        must(full.width >= innerWidth - 1 && full.height >= innerHeight - 1,
+          'the dispatch page is ' + Math.round(full.width) + 'x' +
+          Math.round(full.height) + ', not the whole window');
+        must(q('.sp2-ctx-x'), 'no way to close the dispatch page');
         // The head stays put while the rest runs under it. On a tall window the
         // whole picture fits and there is nothing to scroll, so pin the run
         // area short enough to prove the behaviour either way.
-        const was = run.style.maxHeight;
-        run.style.maxHeight = '300px'; await settle(120);
+        const was = run.style.height;
+        run.style.height = '300px'; await settle(120);
         must(run.scrollHeight > run.clientHeight, 'the rest of the page does not scroll');
         run.scrollTop = 0; await settle(120);
         const at0 = bx(fix).top;
@@ -859,7 +864,7 @@
         must(run.scrollTop > 0, 'the rest of the page did not move');
         must(Math.abs(bx(fix).top - at0) < 1,
           'the page head moved when the rest scrolled');
-        run.style.maxHeight = was;
+        run.style.height = was;
         sp2CtxClose(); await settle(250);
         must(!scrim.classList.contains('on'), 'the dispatch page did not close');
       } finally {
