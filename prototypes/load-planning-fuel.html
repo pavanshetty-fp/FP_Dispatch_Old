@@ -11913,6 +11913,7 @@ function sp2ConfirmLoad(e, k) {
   var next = sp2NextEmpty(k);
   if (!next) { sp2Render(); return sp2Toast(SP2_DRIVERS[k].truck + said); }
   sp2LaneClick(next);
+  sp2TlTop();
   sp2Toast(SP2_DRIVERS[k].truck + said + ' · now on ' + SP2_DRIVERS[next].truck);
 }
 
@@ -12134,8 +12135,26 @@ function sp2OpenMotion(k, h0, done) {
 // only re-scores a list that is ALREADY ranked.
 function sp2RankForRig() {
   if (!SP2_DRIVERS[sp2Driver] || sp2View === 'h') return;
-  if (sp2Sort !== 'fit') return;
+  // EVERY SORT, NOT ONLY BEST MATCH (Pavan, 2026-12-17). The column divides
+  // into what this truck may carry and what it may not, and that division
+  // changes with the truck whatever the list is sorted by — a tank wagon and
+  // a propane bobtail do not take the same products. Under time order the
+  // re-rank was skipped, so the column snapped into its new shape beneath the
+  // opening card instead of settling into it where it could be seen.
   sp2Shuffle(function () { sp2RenderTimeline(); });
+}
+
+// A FRESH TRUCK STARTS AT THE TOP OF THE DAY (Pavan, 2026-12-17). Marking one
+// ready opens the next, and the orders column was left wherever the last
+// truck's work had ended — so the orders that suit this one sat off screen
+// above, and nothing in front of you had anything to do with it.
+function sp2TlTop() {
+  var w = document.getElementById('sp2TlWrap');
+  if (!w || !w.scrollTop) return;
+  var still = window.sp2NoAnim ||
+      (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (still) { w.scrollTop = 0; return; }
+  w.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 // The column does not blink into its new order: every card is measured where

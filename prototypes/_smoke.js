@@ -664,6 +664,74 @@
       sp2SetSort('time'); sp2Render(); await settle(350);
     });
 
+    await astep('a truck marked ready hands the column to the next one', async () => {
+      // (Pavan, 2026-12-17) Marking one ready opens the next truck, and the
+      // orders column was left wherever the last truck's work had ended, in
+      // the shape the last truck gave it.
+      await resetDay(); await home();
+      const hadSort = sp2Sort;
+      try {
+        sp2SetSort('time'); await settle(450);
+      // moving off a worked-on rig asks first, and an earlier step can leave
+      // that flag set: the dialog would swallow every click below
+      Object.keys(sp2Worked).forEach(x => { sp2Worked[x] = false; });
+        const from = allRigs().filter(k => sp2RigRoom(k).plan > 0)[0];
+        must(from, 'no rig with anything on it to mark ready');
+        const next = sp2NextEmpty(from);
+        must(next, 'no empty rig for it to hand over to');
+        sp2LaneClick(from); await settle(2200);
+        must(sp2Driver === from, 'the rig to be marked ready did not open');
+
+        const wrap = q('#sp2TlWrap');
+        wrap.scrollTop = 900; await settle(400);
+        must(wrap.scrollTop > 100, 'the orders column will not scroll, so this proves nothing');
+
+        sp2ConfirmLoad(null, from); await settle(2600);
+        must(sp2Driver === next,
+          'the next truck did not open: on ' + sp2Driver + ', wanted ' + next);
+        must(wrap.scrollTop === 0,
+          'the new truck opened with the column still ' + Math.round(wrap.scrollTop) +
+          'px down the last one\'s work');
+      } finally {
+        sp2SetSort(hadSort); await resetDay(); await home();
+      }
+    });
+
+    await astep('the column follows the truck whatever it is sorted by', async () => {
+      // The split into what the truck may carry and what it may not is a
+      // property of the TRUCK, so it re-settles on every sort, not only on
+      // best match.
+      await resetDay(); await home();
+      const hadSort = sp2Sort;
+      const inc = () => qa('.sp2-incmp').map(e => e.textContent.trim()).join('|');
+      try {
+        sp2SetSort('time'); await settle(450);
+      // moving off a worked-on rig asks first, and an earlier step can leave
+      // that flag set: the dialog would swallow every click below
+      Object.keys(sp2Worked).forEach(x => { sp2Worked[x] = false; });
+        // two rigs of different classes take different products
+        const seen = {};
+        const pair = [];
+        allRigs().forEach(k => {
+          const cls = SP2_DRIVERS[k].truck.split('-')[0];
+          if (!seen[cls]) { seen[cls] = 1; pair.push(k); }
+        });
+        must(pair.length > 1, 'the day has only one class of truck');
+        let a = null, b = null;
+        for (let i = 0; i < pair.length && !b; i++) {
+          sp2LaneClick(pair[i]); await settle(2300);
+          const got = inc();
+          if (a === null) a = got;
+          else if (got !== a) b = got;
+        }
+        must(b !== null,
+          'no two trucks in the day carry a different set of products, so this ' +
+          'proves nothing');
+      } finally {
+        sp2SetSort(hadSort); await resetDay(); await home();
+      }
+    });
+
     step('the match is how much of the order the COMPARTMENTS can take', () => {
       // (Pavan, 2026-12-17) One product cannot share a tank, so free gallons
       // are not placeable gallons. The match used to compare the order's size
