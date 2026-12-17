@@ -1036,11 +1036,32 @@
       must(!/Loading source/.test(bar.textContent), 'the Loading source CTA is back on the day bar');
     });
 
-    await astep('the day bar opens out', async () => {
+    await astep('the day opens as a sheet, not as a squeeze', async () => {
+      // (Pavan, 2026-12-17) It used to open to 46vh inside the foot and scroll
+      // the rest, taking its height off the board. Now it rises OVER the
+      // board, as far as it goes, stopping 60px short of the top.
+      await home();
+      const body = q('#sp2Body'), bar = q('#sp2DayBar'), more = q('#sp2DayMore');
+      const boardWas = Math.round(body.getBoundingClientRect().height);
       sp2DayToggle(); await settle(600);
-      must(document.getElementById('sp2DayBar').getAttribute('aria-expanded') === 'true',
-        'the day bar did not open');
+      must(bar.getAttribute('aria-expanded') === 'true', 'the day bar did not open');
+      must(Math.round(body.getBoundingClientRect().height) === boardWas,
+        'the sheet took its height off the board instead of rising over it');
+      const b = more.getBoundingClientRect();
+      must(Math.abs(b.bottom - bar.getBoundingClientRect().top) <= 1,
+        'the sheet does not sit on the bar it opened from');
+      must(b.top >= SP2_DAY_TOP - 1,
+        'the sheet rose past the ' + SP2_DAY_TOP + 'px it must leave at the top');
+      // it scrolls only where it cannot open whole
+      const room = window.innerHeight - bar.offsetHeight - SP2_DAY_TOP;
+      if (more.scrollHeight <= room)
+        must(more.scrollHeight <= more.clientHeight + 1,
+          'the sheet scrolls although it had the room to open whole');
+      else
+        must(Math.abs(b.top - SP2_DAY_TOP) <= 1,
+          'the sheet scrolls without first using the room it had');
       sp2DayToggle(); await settle(450);
+      must(more.hidden, 'the day bar did not shut');
     });
 
     await astep('an order opens its own sheet', async () => {

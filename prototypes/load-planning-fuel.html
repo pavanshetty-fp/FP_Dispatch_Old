@@ -2758,9 +2758,18 @@ select.sp2-dt-c{padding-right:26px;
 /* ── unit.summary-bar — the day at the foot ─────────────────
    The planner's own totals, where the eye lands last. One line, pressable;
    the panel it opens is the same facts broken out, never new ones. */
-.sp2-day{flex-shrink:0;background:var(--fp-surface-1b);
+.sp2-day{position:relative;flex-shrink:0;background:var(--fp-surface-1b);
   border-top:1px solid var(--fp-stroke-hairline);
   box-shadow:0 -4px 10px -6px rgba(3,4,5,.22);z-index:8;}
+/* A SHEET OFF THE FOOT, NOT A SQUEEZE (Pavan, 2026-12-17). Open, the
+   breakdown rises OVER the board instead of taking height from it, so it can
+   open as far as it goes \u2014 stopping 60px short of the top of the window.
+   Only what will not fit in that scrolls. The exact height is set on open,
+   because the bar it sits on can wrap to two lines. */
+.sp2-day.on{z-index:40;}
+.sp2-day.on .sp2-day-more{position:absolute;left:0;right:0;bottom:100%;
+  box-shadow:0 -10px 28px -12px rgba(3,4,5,.3);
+  border-top:1px solid var(--fp-stroke-hairline);}
 .sp2-day-bar{display:flex;align-items:center;gap:0 16px;width:100%;height:44px;
   padding:0 16px;border:none;background:none;font-family:inherit;text-align:left;
   cursor:pointer;}
@@ -2784,7 +2793,8 @@ select.sp2-dt-c{padding-right:26px;
 /* the breakdown: the same numbers, grouped, with what the bar had no room for */
 .sp2-day-more{display:grid;grid-template-columns:repeat(auto-fit,minmax(236px,1fr));gap:12px;
   padding:14px 16px;border-bottom:1px solid var(--fp-stroke-hairline);
-  background:var(--fp-surface-1a);max-height:46vh;overflow:auto;}
+  background:var(--fp-surface-1a);align-content:start;
+  max-height:calc(100vh - 104px);overflow:auto;}
 .sp2-day-more[hidden]{display:none;}
 .sp2-day-g{background:var(--fp-surface-1b);border:1px solid var(--fp-outline-1);
   border-radius:var(--r-md);padding:10px 12px;}
@@ -12268,10 +12278,23 @@ function sp2Coverage() {
 }
 
 var sp2DayPanel = false;
+// How much of the window the sheet leaves above itself. (Pavan, 2026-12-17)
+var SP2_DAY_TOP = 60;
 function sp2DayToggle() {
   sp2DayPanel = !sp2DayPanel;
   sp2DayRender();
 }
+// The sheet takes every pixel it can up to 60 from the top; shorter content
+// just stands shorter, and only what overflows that scrolls.
+function sp2DaySize() {
+  var more = document.getElementById('sp2DayMore'),
+      bar  = document.getElementById('sp2DayBar');
+  if (!more || !bar) return;
+  if (!sp2DayPanel) { more.style.maxHeight = ''; return; }
+  more.style.maxHeight =
+    Math.max(160, window.innerHeight - bar.offsetHeight - SP2_DAY_TOP) + 'px';
+}
+window.addEventListener('resize', function () { if (sp2DayPanel) sp2DaySize(); });
 function sp2DayRender() {
   var bar = document.getElementById('sp2DayBar');
   if (!bar) return;
@@ -12304,7 +12327,7 @@ function sp2DayRender() {
 
   var more = document.getElementById('sp2DayMore');
   more.hidden = !sp2DayPanel;
-  if (!sp2DayPanel) { more.innerHTML = ''; return; }
+  if (!sp2DayPanel) { more.innerHTML = ''; sp2DaySize(); return; }
   var row = function (label, v, cls) {
     return '<div class="sp2-day-r' + (cls ? ' ' + cls : '') + '"><span>' + label +
       '</span><b>' + v + '</b></div>';
@@ -12351,6 +12374,8 @@ function sp2DayRender() {
       row('Compartment space free', n(t.free) + ' gal'),
       row('Fleet capacity on duty', n(t.cap) + ' gal · ' + pct + '% scheduled')
     ]);
+  // the height is set after the content, because it is measured against it
+  sp2DaySize();
 }
 
 // The header carries the version, not the date — the date picker says the day
