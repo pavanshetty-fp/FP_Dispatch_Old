@@ -176,7 +176,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 /* 39 tick + 96 order + 251 ship-to + 96 distance + 285 products = 767: the
    floor is the sum of what each column actually needs, measured, not guessed.
    Below it something gets cut, and the splitter must not be able to go there. */
-.sp2-body[data-ver="v2"] .sp2-col-orders{flex-basis:46%;min-width:768px;}
+.sp2-body[data-ver="v2"] .sp2-col-orders{flex-basis:49%;min-width:820px;}
 /* The timeline switch has nothing to offer a table: the table IS the view. */
 .sp2-body[data-ver="v2"] .sp2-vsw,
 .sp2-body[data-ver="v2"] #sp2AllBtn{display:none;}
@@ -1357,6 +1357,24 @@ select.sp2-dt-c{padding-right:26px;
 /* The products run ACROSS the cell, each its own little stack \u2014 so an order
    carrying three costs the same height as one carrying one. */
 .sp2-v2-ps{display:flex;align-items:flex-start;gap:12px;min-width:0;}
+/* THE TANKS AN ORDER FILLS, AND WHAT THEIR MONITORS READ (Pavan, 2026-12-18).
+   Both lie across in the same order as the products, so reading down any one
+   of the three columns stays on the same product. */
+.sp2-v2-as,.sp2-v2-tms{display:flex;align-items:flex-start;gap:8px;min-width:0;}
+.sp2-v2-a{font-size:13px;color:var(--fp-ink-1);font-variant-numeric:tabular-nums;
+  white-space:nowrap;}
+.sp2-v2-tm{display:flex;flex-direction:column;gap:3px;min-width:22px;}
+.sp2-v2-tm-b{width:100%;height:5px;border-radius:9999px;
+  background:var(--fp-card-1);overflow:hidden;}
+.sp2-v2-tm-b>i{display:block;height:100%;background:var(--fp-ink-3);}
+.sp2-v2-tm.ok .sp2-v2-tm-b>i{background:var(--status-success);}
+.sp2-v2-tm.warn .sp2-v2-tm-b>i{background:var(--status-caution);}
+.sp2-v2-tm.low .sp2-v2-tm-b>i{background:var(--status-failed);}
+.sp2-v2-tm-n{font-size:11px;line-height:1;color:var(--fp-ink-3);
+  font-variant-numeric:tabular-nums;}
+/* a tank nobody measures says so, rather than drawing an empty bar that
+   would read as "empty" */
+.sp2-v2-tm.none{justify-content:flex-start;font-size:13px;color:var(--fp-ink-3);}
 .sp2-v2-p{display:flex;flex-direction:column;min-width:0;}
 .sp2-v2-p-n{display:flex;align-items:center;gap:6px;font-size:14px;
   color:var(--fp-ink-1);white-space:nowrap;}
@@ -2564,17 +2582,27 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-v2-art{border-bottom:1px solid var(--fp-outline-1);}
 .sp2-v2-art .sp2-rig-box{padding:6px 10px 8px;}
 .sp2-v2-art .sp2-rig-mid{display:flex;justify-content:center;}
+/* NOSE TO TAIL, NOT STACKED (Pavan, 2026-12-18). Two drawings one above the
+   other made the drawing the tallest thing on a card that has to fit its
+   column. Side by side they take one row instead of two, and each lands at
+   about half the width, which is the size reduction as well. */
 .sp2-v2-art .sp2-rig{margin-top:0;padding-bottom:0;overflow:visible;
-  min-width:0;max-width:100%;flex-direction:column;align-items:center;}
+  min-width:0;max-width:100%;flex-direction:row;align-items:center;
+  justify-content:center;gap:10px;}
 /* A QUARTER SMALLER (Pavan, 2026-12-18): the drawing was the tallest thing
    on the card and the card now has to fit the column. The width passed to
    sp2RigSvg does not size it — the compartments do — so the whole drawing is
    scaled here, and the two labels inside it are set larger in the SVG's own
    units so they land at a readable size once that scale is applied. The fuel
    name still comes down a step from where it was: some of them are long. */
-.sp2-v2-art .sp2-rig svg{max-width:75%;height:auto;}
-.sp2-v2-art .sp2-sv-p{font-size:14px;}
-.sp2-v2-art .sp2-sv-c{font-size:15px;}
+.sp2-v2-art .sp2-rig svg{max-width:100%;height:auto;min-width:0;flex:0 1 auto;}
+/* a hitched rig shares the row; a bobtail keeps a little air either side */
+.sp2-v2-art .sp2-rig svg:only-child{max-width:62%;}
+/* Side by side, each drawing lands at about half the width it was made at,
+   so a label set in the SVG's own units has to be about twice the size to
+   come out where it was. The compartment's id is the only text left in
+   there, and it has to stay readable. */
+.sp2-v2-art .sp2-sv-c{font-size:26px;}
 /* The long fuels — "OFF-RD DSL", "Kerosene #2", "Biodiesel" — ran at their
    compartment's walls, so the name comes down a step while the compartment's
    own id stays put. Both are drawn at the SVG's own scale, so they stay as
@@ -2591,7 +2619,28 @@ select.sp2-dt-c{padding-right:26px;
   padding:7px 10px;border:1px solid var(--fp-outline-1);
   border-radius:var(--r-md);background:var(--fp-surface-1b);}
 /* free first, then what is already spoken for */
-.sp2-v2-room{display:inline-flex;align-items:center;gap:14px;margin-right:4px;}
+.sp2-v2-room{display:inline-flex;align-items:center;gap:14px;margin-right:4px;
+  white-space:nowrap;}
+/* on the truck unit's head the pair goes to the far right of the same line.
+   It reads a step smaller there than it would on a bar of its own: the head
+   is a line of readings already, and the 20px that buys is what keeps
+   "Transport \u00b7 8 compartments" whole beside it. */
+.sp2-ln-truck .sp2-v2-room{margin-left:auto;margin-right:0;gap:8px;}
+.sp2-ln-truck .sp2-bq{font-size:12px;}
+.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ln-truck{flex-wrap:nowrap;gap:6px;}
+/* The head is one line now and on the longest rigs it was 19px short of what
+   it carries, which showed as "Tank wagon \u00b7 3 compartm\u2026". The truck glyph is
+   what gives way: the card above names the truck, and the drawing directly
+   below IS one, so the glyph was the only thing on the line saying nothing
+   that is not already said twice. */
+.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ln-truck>svg{display:none;}
+/* The head carries what the rig IS on the left and what it has room for on
+   the right, and at this width the two are 20px more than the line. The
+   readings keep their place \u2014 they are the point of the head \u2014 and the
+   description gives way, since the drawing under it says the same thing. */
+.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ln-comps{white-space:nowrap;
+  min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ln-orders{flex:0 0 auto;}
 .sp2-bq{font-size:13px;color:var(--fp-ink-2);font-variant-numeric:tabular-nums;
   white-space:nowrap;}
 .sp2-bq b{font-weight:600;}
@@ -6759,15 +6808,34 @@ function sp2VerPick(v) {
 //  order was filed under. So the columns run: where, when, what, how much —
 //  and the order number comes after all four, present but never the thing
 //  the eye lands on first.
+// WHAT AN ORDER ACTUALLY FILLS (Pavan, 2026-12-18): not a ship-to, but the
+// tanks at it \u2014 one per product. A tank holds one product, so the same
+// product at the same ship-to is always the same tank, whatever order it
+// arrives on. Most of them carry a monitor; the rest are read by stick on
+// arrival, and say so rather than showing a level nobody measured.
+function sp2AssetsFor(o) {
+  var seen = {};
+  return o.prods.map(function (pr) {
+    var h = sp2Hash(o.ship + '|' + pr.p);
+    var no = (h % 8) + 1;
+    while (seen[no]) no = (no % 8) + 1;   // two products never share a tank
+    seen[no] = 1;
+    var mon = (h % 11) !== 4;             // about one tank in eleven has none
+    return { name: 'T' + no, p: pr.p, pct: mon ? 6 + ((h >>> 5) % 88) : null };
+  });
+}
+
 function sp2OrdTableHtml(orders) {
   if (!orders.length)
     return sp2ProdNone() ? ''
       : '<div class="sp2-empty">Nothing here \u2014 try another status or shift.</div>';
 
-  var cols = '<colgroup><col style="width:39px"><col style="width:96px"><col>' +
-    '<col style="width:96px"><col style="width:285px"></colgroup>';
+  var cols = '<colgroup><col style="width:39px"><col style="width:92px"><col>' +
+    '<col style="width:84px"><col style="width:80px"><col style="width:96px">' +
+    '<col style="width:226px"></colgroup>';
   var head = '<tr><th class="sp2-v2-tick"></th><th>Order</th>' +
-    '<th>Ship-to</th><th>Distance from hub</th><th>Products</th></tr>';
+    '<th>Ship-to</th><th>Distance from hub</th><th>Assets</th>' +
+    '<th>Tank monitor</th><th>Products</th></tr>';
 
   var body = orders.map(function (o) {
     // THE PRODUCTS AS ORDERED, AND THE GALLONS REQUESTED (Pavan, 2026-12-18).
@@ -6797,6 +6865,25 @@ function sp2OrdTableHtml(orders) {
     // than inventing a origin.
     var trip = sp2Trip(o, sp2Driver);
 
+    // The tanks, and their levels, laid across in the SAME order as the
+    // products beside them: read down a column and every line is about the
+    // same product. The level is coloured by what it means, not by what is
+    // in the tank \u2014 that is the swatch's job, one column over.
+    var as = sp2AssetsFor(o);
+    var asset = as.map(function (a) {
+      return '<span class="sp2-v2-a" title="' + a.p + ' at ' + o.ship + '">' +
+          a.name + '</span>';
+    }).join('');
+    var tm = as.map(function (a) {
+      if (a.pct == null)
+        return '<span class="sp2-v2-tm none" title="No monitor on ' + a.name +
+          ' \u2014 it is read on arrival">\u2014</span>';
+      return '<span class="sp2-v2-tm ' + sp2TmKind(a.pct) + '" title="' + a.name +
+          ' is ' + a.pct + '% full">' +
+          '<span class="sp2-v2-tm-b"><i style="width:' + a.pct + '%;"></i></span>' +
+          '<span class="sp2-v2-tm-n">' + a.pct + '%</span></span>';
+    }).join('');
+
     return '<tr class="rec' + (sp2Picked[o.id] ? ' on' : '') + '" ' +
         'onclick="sp2PickOrder(\'' + o.id + '\')">' +
       '<td class="sp2-v2-tick" onclick="event.stopPropagation()">' +
@@ -6816,6 +6903,8 @@ function sp2OrdTableHtml(orders) {
         ? '<span class="sp2-v2-mi" title="Measured from ' + trip.hub + '">' +
             trip.mi.toFixed(1) + ' mi</span>'
         : '<span class="sp2-none">\u2014</span>') + '</td>' +
+      '<td><span class="sp2-v2-as">' + asset + '</span></td>' +
+      '<td><span class="sp2-v2-tms">' + tm + '</span></td>' +
       '<td><span class="sp2-v2-ps">' + prod + '</span></td>' +
     '</tr>';
   }).join('');
@@ -9887,6 +9976,18 @@ function sp2SetCompUnit(e, k, u, i) {
   cell.l.unit = e.target.value;
   sp2Render();
 }
+// WHAT A TANK MONITOR MEANS (Pavan, 2026-12-18): full is fine, low needs a
+// truck. 80% and over is green, 30% to 80% amber, under 30% red. One rule,
+// so a level reads the same on a compartment and on a ship-to's own tank.
+function sp2TmKind(pct) {
+  return pct >= 80 ? 'ok' : pct >= 30 ? 'warn' : 'low';
+}
+var SP2_TM_COL = {
+  ok:   'var(--status-success)',
+  warn: 'var(--status-caution)',
+  low:  'var(--status-failed)',
+};
+
 function sp2CompTable(k) {
   var cells = sp2Cells(k);
   // V2 ONLY (Pavan, 2026-12-18). V1 keeps the table it has; this is the
@@ -9935,9 +10036,13 @@ function sp2CompTable(k) {
         '</select>' +
       '</span>';
 
+    // The bar used to be painted the PRODUCT's colour, which made it a second
+    // reading of the same fact the swatch beside it already gave. It reads
+    // the level now, which is the one thing the monitor is for.
+    var tmc = sp2Ver === 'v2' ? SP2_TM_COL[sp2TmKind(pct)] : col;
     var fill = '<span class="sp2-lt-c sp2-ct-f">' +
         '<span class="sp2-ct-bar"><i style="width:' + pct +
-          '%;background:' + (c.l.q ? col : 'transparent') + ';"></i></span>' +
+          '%;background:' + (c.l.q ? tmc : 'transparent') + ';"></i></span>' +
         '<span class="sp2-ct-pct">' + pct + '%</span>' +
       '</span>';
 
@@ -10874,8 +10979,13 @@ function sp2TankSvg(x, caps, widths, load, k, unit, uid) {
     // has the gallons and the fill. It does name the product, though: a
     // coloured compartment with no word in it is a colour nobody can read.
     labels += sp2RigBare
-      ? '<text x="' + mid + '" y="' + (l.p ? 42 : 50) + '" class="sp2-sv-c">C' + (i + 1) + '</text>' +
-        (l.p ? '<text x="' + mid + '" y="60" class="sp2-sv-p">' + l.p + '</text>' : '')
+      // THE COLOUR IS THE PRODUCT (Pavan, 2026-12-18). The name under it said
+      // the same thing in less room, and in a drawing this size the long ones
+      // ran at the compartment walls. The table below names every one of them.
+      ? (sp2Ver === 'v2'
+          ? '<text x="' + mid + '" y="50" class="sp2-sv-c">C' + (i + 1) + '</text>'
+          : '<text x="' + mid + '" y="' + (l.p ? 42 : 50) + '" class="sp2-sv-c">C' + (i + 1) + '</text>' +
+            (l.p ? '<text x="' + mid + '" y="60" class="sp2-sv-p">' + l.p + '</text>' : ''))
       : '<text x="' + mid + '" y="22" class="sp2-sv-c">C' + (i + 1) + ' · ' + cap.toLocaleString() + '</text>' +
         '<text x="' + mid + '" y="45" class="sp2-sv-p' + (l.p ? '' : ' empty') + '">' + (l.p || 'Empty') + '</text>' +
         '<text x="' + mid + '" y="65" class="sp2-sv-q">' + l.q.toLocaleString() + ' gal</text>' +
@@ -11654,7 +11764,7 @@ function sp2RigRoomFoot(k) {
       '<span class="sp2-rig-read">' + scheduled + last + '</span>' +
       '<span class="sp2-rig-tail">' +
         (act ? '<span class="sp2-rig-act">' + act + '</span>' : '') +
-        sp2RigTools(k) +
+        (v2 ? '' : sp2RigTools(k)) +
       '</span>' +
     '</div>';
 }
@@ -12629,7 +12739,11 @@ function sp2LaneHtml(k) {
           // first \u2014 it is what may still be added, which is the question being
           // asked \u2014 then what is already spoken for. They leave the foot: the
           // same fact twice in two places is two facts to keep in step.
-          sp2BarRoom(k) +
+          // WHAT CAN BE DONE TO THE RIG rides the card that names it
+          // (Pavan, 2026-12-18): what would fill it, hitching a trailer,
+          // emptying it. They sat on a bar under the table, a long way from
+          // the truck they act on, and that bar is a line of readings now.
+          sp2RigTools(k) +
           ico2('Open ' + d.truck + (trl ? ' and ' + d.trailer : '') +
                (d.name ? ', ' + d.name : ''),
                'sp2CrewOpen(event,\'' + k + '\')',
@@ -12647,13 +12761,21 @@ function sp2LaneHtml(k) {
         '<div class="sp2-ln-day">' +
           '<div class="sp2-ln-truck">' +
             '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
-            '<span class="sp2-ln-comps">' + t.type + ' \u00b7 ' +
+            // a rig whose description is longer than the line still has it
+            '<span class="sp2-ln-comps" title="' + t.type + ' \u00b7 ' +
+              (caps.length + (trl ? trl.caps.length : 0)) + ' compartments \u00b7 ' +
+              cap.toLocaleString() + ' gal">' + t.type + ' \u00b7 ' +
               (caps.length + (trl ? trl.caps.length : 0)) + ' compartments' +
-              (mine.length ? '' : ' \u00b7 ' + cap.toLocaleString() + ' gal') + '</span>' +
+              '</span>' +
             (mine.length
               ? '<span class="sp2-ln-orders">' + mine.length + ' order' +
-                  (mine.length === 1 ? '' : 's') + '</span>' + sp2LnCap(k, pct, q, cap)
+                  (mine.length === 1 ? '' : 's') + '</span>'
               : '') +
+            // "38% of 15,500 gal" asked the reader to do the subtraction to
+            // learn the one thing they wanted: how much more fits. Free and
+            // scheduled say it outright, and they say it here, on the head of
+            // the unit they describe. (Pavan, 2026-12-18)
+            sp2BarRoom(k) +
           '</div>' +
           '<div class="sp2-two">' +
             // the rig drawn, across the whole card, above what it holds

@@ -1366,7 +1366,9 @@
       must(h[1] === 'Order', 'the order number is not the first column');
       must(h[2] === 'Ship-to', 'the ship-to does not follow the order number');
       must(h[3] === 'Distance from hub', 'the distance is not the third column');
-      must(h[4] === 'Products', 'the products are not the fourth column');
+      must(h[4] === 'Assets', 'the tanks being filled are not the fourth column');
+      must(h[5] === 'Tank monitor', 'the monitor does not follow the tanks');
+      must(h[6] === 'Products', 'the products are not the last column');
 
       // EVERY ROW IS TWO LINES, and the first lines share a baseline \u2014 the
       // pair reads as one answer only if it does.
@@ -1510,6 +1512,38 @@
         must(!/EMPTY|FULL/i.test(artTxt),
           'the full rig drawing is being used where the bare one belongs');
 
+        // THE DRAWING: truck and trailer side by side, the colour alone
+        // naming the product, and the compartment ids still readable.
+        const svgs = qa('#sp2V2 .sp2-ln.on .sp2-v2-art .sp2-rig svg');
+        if (svgs.length === 2)
+          must(Math.abs(box(svgs[0]).top - box(svgs[1]).top) < 24 &&
+               box(svgs[1]).left > box(svgs[0]).right - 2,
+            'the trailer is not drawn beside the truck');
+        must(!qa('#sp2V2 .sp2-ln.on .sp2-v2-art .sp2-sv-p').length,
+          'the drawing still names the products its colours already give');
+        const cid = q('#sp2V2 .sp2-ln.on .sp2-v2-art .sp2-sv-c');
+        must(cid && box(cid).height >= 8,
+          'the compartment ids in the drawing are too small to read: ' +
+            (cid ? Math.round(box(cid).height) : 0) + 'px');
+
+        // THE TANK MONITOR READS THE LEVEL, not the product: 80%+ green,
+        // 30-80% amber, under 30% red \u2014 on the compartments and on the
+        // ship-to's own tanks alike.
+        must(sp2TmKind(92) === 'ok' && sp2TmKind(80) === 'ok' &&
+             sp2TmKind(79) === 'warn' && sp2TmKind(30) === 'warn' &&
+             sp2TmKind(29) === 'low', 'the monitor does not band the level 80/30');
+        const lv = SP2_ORDERS.slice(0, 40)
+          .reduce((a, o) => a.concat(sp2AssetsFor(o).map(x => x.pct)), [])
+          .filter(x => x != null);
+        must(lv.length && Math.min.apply(null, lv) >= 0 &&
+             Math.max.apply(null, lv) <= 100,
+          'a tank monitor reads outside 0-100%');
+        const tmRow = q('#sp2Tl tbody tr .sp2-v2-tms');
+        must(tmRow, 'the orders table has no tank monitor cell');
+        must(qa('#sp2Tl tbody tr:first-child .sp2-v2-a').length ===
+             qa('#sp2Tl tbody tr:first-child .sp2-v2-p').length,
+          'an order names a different number of tanks than products');
+
         // THE OPEN CARD FITS THE COLUMN, with the same gap top and bottom as
         // left and right, and nothing but the table scrolls (Pavan, 2026-12-18)
         const host = q('#sp2V2'), hb = box(host);
@@ -1532,14 +1566,23 @@
             sel + ' scrolls, and only the table should');
         });
 
-        // the bar reads as a card, and carries free BEFORE scheduled
+        // the bar reads as a card, and carries what can be DONE to the rig
         const barCs = getComputedStyle(q('#sp2V2 .sp2-ln.on .sp2-v2-bar'));
         must(barCs.borderTopWidth !== '0px', 'the top bar has no rim, so it is not a card');
-        const room = q('#sp2V2 .sp2-ln.on .sp2-v2-bar .sp2-v2-room');
-        must(room, 'the bar does not carry what is free and what is scheduled');
-        must(box(room).left > box(q('#sp2V2 .sp2-ln.on .sp2-ln-truck-id')).right,
-          'the readings are not at the right of the bar');
-        const qs = qa('#sp2V2 .sp2-ln.on .sp2-v2-room .sp2-bq');
+        must(qa('#sp2V2 .sp2-ln.on .sp2-v2-bar .sp2-rig-t').length >= 3,
+          'what can be done to the rig is not on the card that names it');
+        must(!qa('#sp2V2 .sp2-ln.on .sp2-rig-foot .sp2-rig-t').length,
+          'the rig buttons are still under the table as well');
+
+        // FREE AND SCHEDULED READ ON THE TRUCK UNIT'S OWN HEAD, at its right,
+        // where "38% of 15,500 gal" used to make the reader subtract.
+        const room = q('#sp2V2 .sp2-ln.on .sp2-ln-truck .sp2-v2-room');
+        must(room, 'the truck unit does not say what is free and what is scheduled');
+        must(!q('#sp2V2 .sp2-ln.on .sp2-ln-cap'),
+          'the percent-of-capacity reading is still there as well');
+        must(box(room).right > box(q('#sp2V2 .sp2-ln.on .sp2-ln-comps')).right + 40,
+          'the readings are not at the right of the head');
+        const qs = qa('#sp2V2 .sp2-ln.on .sp2-ln-truck .sp2-v2-room .sp2-bq');
         must(qs.length === 2 && /free|over/.test(qs[0].className) &&
              /plan/.test(qs[1].className),
           'free does not come before scheduled on the bar');
