@@ -1887,6 +1887,43 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-stop-x{border:none;background:none;padding:0 0 0 3px;margin-right:-3px;font-family:inherit;
   font-size:14px;line-height:1;color:var(--fp-ink-3);}
 .sp2-stop-x:hover{color:var(--status-failed);}
+/* ══ V3 · product and quantity as one pair of chips (Pavan, 2026-12-18) ══
+   The same pair the rig's own stops wear: a pill, and a second chip docked to
+   its end with that pill's rounded cap cut back out of it, so the gap reads as
+   1px the whole way round. A compartment takes ONE product, so these two facts
+   travel together — reading them as one object is reading the load plan.
+   24px pill, so the arc is 12px and the cut 13px centred 5px left of the
+   quantity chip's box, which overlaps the pill by 7px. */
+.sp2-pq-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:10px;}
+.sp2-pq{display:inline-flex;align-items:center;white-space:nowrap;}
+.sp2-pq-p{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;
+  border-radius:9999px;background:var(--chip);font-size:13px;font-weight:500;
+  color:var(--fp-ink-1);white-space:nowrap;}
+.sp2-pq-q{margin-left:-7px;height:24px;display:inline-flex;align-items:center;
+  padding:0 11px 0 15px;border-radius:0 9999px 9999px 0;background:var(--fp-emphasis);
+  font-size:13px;font-weight:600;color:var(--fp-ink-1);font-variant-numeric:tabular-nums;
+  -webkit-mask-image:radial-gradient(circle 13px at -5px 50%,transparent 13px,#000 13.5px);
+  mask-image:radial-gradient(circle 13px at -5px 50%,transparent 13px,#000 13.5px);}
+/* the rest of the products, reachable rather than merely counted */
+.sp2-pq-more{height:24px;padding:0 10px;border:1px dashed var(--fp-outline-2);
+  border-radius:9999px;background:none;font-family:inherit;font-size:12px;
+  color:var(--fp-ink-2);cursor:pointer;}
+.sp2-pq-more:hover{background:var(--fp-emphasis-hover);color:var(--fp-ink-1);}
+
+/* Secondary: where it goes and when, on one line, in one weight below the
+   chips. The name gives way before the window does — a half-read ship-to is
+   still the right ship-to, a half-read window is not a window. */
+.sp2-c3-sec{display:flex;align-items:center;gap:12px;margin-top:10px;
+  font-size:13px;color:var(--fp-ink-2);min-width:0;}
+.sp2-c3-sec svg{flex:0 0 auto;color:var(--fp-ink-3);}
+.sp2-c3-where{display:inline-flex;align-items:center;gap:6px;min-width:0;}
+.sp2-c3-where>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sp2-c3-when{display:inline-flex;align-items:center;gap:6px;margin-left:auto;
+  flex:0 0 auto;white-space:nowrap;font-variant-numeric:tabular-nums;}
+/* Tertiary: the number it was filed under, on the band that opens the table */
+.sp2-c3-id{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;
+  white-space:nowrap;}
+.sp2-c3-foot .sp2-kind{width:16px;height:16px;font-size:8px;color:var(--fp-ink-3);}
 .sp2-stop-list{flex:1;min-width:0;display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
 .sp2-stop-none{font-size:12px;color:var(--fp-ink-3);}
 
@@ -2627,20 +2664,20 @@ select.sp2-dt-c{padding-right:26px;
    "Transport \u00b7 8 compartments" whole beside it. */
 .sp2-ln-truck .sp2-v2-room{margin-left:auto;margin-right:0;gap:8px;}
 .sp2-ln-truck .sp2-bq{font-size:12px;}
-.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ln-truck{flex-wrap:nowrap;gap:6px;}
+.sp2-body[data-rig="v2"] .sp2-ln.on .sp2-ln-truck{flex-wrap:nowrap;gap:6px;}
 /* The head is one line now and on the longest rigs it was 19px short of what
    it carries, which showed as "Tank wagon \u00b7 3 compartm\u2026". The truck glyph is
    what gives way: the card above names the truck, and the drawing directly
    below IS one, so the glyph was the only thing on the line saying nothing
    that is not already said twice. */
-.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ln-truck>svg{display:none;}
+.sp2-body[data-rig="v2"] .sp2-ln.on .sp2-ln-truck>svg{display:none;}
 /* The head carries what the rig IS on the left and what it has room for on
    the right, and at this width the two are 20px more than the line. The
    readings keep their place \u2014 they are the point of the head \u2014 and the
    description gives way, since the drawing under it says the same thing. */
-.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ln-comps{white-space:nowrap;
+.sp2-body[data-rig="v2"] .sp2-ln.on .sp2-ln-comps{white-space:nowrap;
   min-width:0;overflow:hidden;text-overflow:ellipsis;}
-.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ln-orders{flex:0 0 auto;}
+.sp2-body[data-rig="v2"] .sp2-ln.on .sp2-ln-orders{flex:0 0 auto;}
 .sp2-bq{font-size:13px;color:var(--fp-ink-2);font-variant-numeric:tabular-nums;
   white-space:nowrap;}
 .sp2-bq b{font-weight:600;}
@@ -2657,36 +2694,36 @@ select.sp2-dt-c{padding-right:26px;
 
 /* ── the route moves to the right ──
    It is the order of the day, and it now sits against the map that draws it. */
-.sp2-body[data-ver="v2"] .sp2-ln-row.v2{align-items:stretch;}
-.sp2-body[data-ver="v2"] .sp2-ln-row.v2 .sp2-ln-day{order:1;flex:0 0 70%;min-width:0;}
+.sp2-body[data-rig="v2"] .sp2-ln-row.v2{align-items:stretch;}
+.sp2-body[data-rig="v2"] .sp2-ln-row.v2 .sp2-ln-day{order:1;flex:0 0 70%;min-width:0;}
 /* The third column is the RUN: the map above, the stops in time order under
    it. 70/30 \u2014 what is being loaded is the bigger job and carries a table and
    a drawing; where it goes is read, not edited. */
-.sp2-body[data-ver="v2"] .sp2-ln-row.v2 .sp2-ln-drv.v2{order:2;
+.sp2-body[data-rig="v2"] .sp2-ln-row.v2 .sp2-ln-drv.v2{order:2;
   flex:0 0 30%;min-width:0;display:flex;flex-direction:column;
   border-right:none;border-left:1px solid var(--fp-outline-1);}
 .sp2-v2-rt{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
   overflow:auto;}
 /* ONE SCROLLER, AND IT IS THE TABLE. Everything else on the open card holds
    its place: the bar, the drawing, the foot, the map. */
-.sp2-body[data-ver="v2"] .sp2-ln.on{padding-top:16px;padding-bottom:16px;
+.sp2-body[data-rig="v2"] .sp2-ln.on{padding-top:16px;padding-bottom:16px;
   overflow:hidden;}
-.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ln-row.v2{flex:1 1 auto;min-height:0;}
-.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ln-day{display:flex;
+.sp2-body[data-rig="v2"] .sp2-ln.on .sp2-ln-row.v2{flex:1 1 auto;min-height:0;}
+.sp2-body[data-rig="v2"] .sp2-ln.on .sp2-ln-day{display:flex;
   flex-direction:column;min-height:0;}
-.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-two{flex:1 1 auto;min-height:0;
+.sp2-body[data-rig="v2"] .sp2-ln.on .sp2-two{flex:1 1 auto;min-height:0;
   display:flex;flex-direction:column;}
-.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-two-row{flex:1 1 auto;min-height:0;}
-.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-two-l{min-height:0;overflow-y:auto;}
+.sp2-body[data-rig="v2"] .sp2-ln.on .sp2-two-row{flex:1 1 auto;min-height:0;}
+.sp2-body[data-rig="v2"] .sp2-ln.on .sp2-two-l{min-height:0;overflow-y:auto;}
 /* The table itself hides what does not fit, which on a fitted card CUT the
    last compartment's row instead of letting it be reached. Inside the open
    card it keeps its full height and the box around it does the scrolling. */
-.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-two-l .sp2-ct{overflow:visible;
+.sp2-body[data-rig="v2"] .sp2-ln.on .sp2-two-l .sp2-ct{overflow:visible;
   height:auto;flex:0 0 auto;}
-.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-v2-art,
-.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-rig-foot{flex:0 0 auto;}
+.sp2-body[data-rig="v2"] .sp2-ln.on .sp2-v2-art,
+.sp2-body[data-rig="v2"] .sp2-ln.on .sp2-rig-foot{flex:0 0 auto;}
 /* the head row of the compartments table stays put while its rows move */
-.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ct-head>span{position:sticky;top:0;z-index:2;}
+.sp2-body[data-rig="v2"] .sp2-ln.on .sp2-ct-head>span{position:sticky;top:0;z-index:2;}
 
 /* ── the run drawn, beside the table ── */
 /* a third of the column is enough to read the shape of the run; the rest is
@@ -2769,17 +2806,17 @@ select.sp2-dt-c{padding-right:26px;
    It gives some back (Pavan, 2026-12-18): the monitor, the gallons and the
    top-up each get a little more, and the unit sits right against the box it
    belongs to \u2014 "2,500" and "gal" are one reading, not two columns. */
-.sp2-body[data-ver="v2"] .sp2-two-l .sp2-ct.v2{
+.sp2-body[data-rig="v2"] .sp2-two-l .sp2-ct.v2{
   grid-template-columns:50px minmax(0,1fr) 48px 70px 36px 86px;}
 /* The spacing inside the product cell is what gives, not the orders it names:
    a compartment carrying for two of them has to be able to say both. */
-.sp2-body[data-ver="v2"] .sp2-two-l .sp2-ct.v2 .sp2-ct-p{
+.sp2-body[data-rig="v2"] .sp2-two-l .sp2-ct.v2 .sp2-ct-p{
   padding-left:4px;padding-right:4px;gap:6px;}
 /* the gallons read from the right, so they end where the unit begins */
-.sp2-body[data-ver="v2"] .sp2-two-l .sp2-ct.v2 .sp2-cell:not(.sp2-cell-u){
+.sp2-body[data-rig="v2"] .sp2-two-l .sp2-ct.v2 .sp2-cell:not(.sp2-cell-u){
   text-align:right;padding-right:3px;}
-.sp2-body[data-ver="v2"] .sp2-two-l .sp2-ct.v2 .sp2-cell-u{padding-left:1px;}
-.sp2-body[data-ver="v2"] .sp2-two-l .sp2-ct.v2 .sp2-ct-head>span:nth-child(4){
+.sp2-body[data-rig="v2"] .sp2-two-l .sp2-ct.v2 .sp2-cell-u{padding-left:1px;}
+.sp2-body[data-rig="v2"] .sp2-two-l .sp2-ct.v2 .sp2-ct-head>span:nth-child(4){
   text-align:right;padding-right:3px;}
 .sp2-two-l .sp2-ct-head>span,.sp2-two-l .sp2-ct-n,.sp2-two-l .sp2-ct-p,
 .sp2-two-l .sp2-ct-f,.sp2-two-l .sp2-cell{padding-left:7px;padding-right:7px;}
@@ -5651,7 +5688,7 @@ function sp2Trip(o, k) {
   // real map, a distance read off a hash and a pin on the earth are two
   // answers to one question. V2 measures the ground between the hub and the
   // stop; V1 keeps the number it has always had.
-  if (sp2Ver === 'v2') {
+  if (sp2Ver !== 'v1') {
     var mi2 = sp2Miles(SP2_HUB_LL[d.hub], sp2LL(o.ship));
     if (mi2) return { hub:d.hub, mi:mi2, min: sp2Drive(mi2, k || sp2Driver) };
   }
@@ -6241,8 +6278,159 @@ function sp2CardsAllBtn() {
 
 // Every order card is the round-3 card now; the band design it replaced is
 // in V1 and in the commit before this one.
+
+// V3 shows two product chips before the rest fold into a "+N" that opens the
+// card: the same cap the band card used, for the same reason \u2014 a blended
+// order should not cost three times a plain one's height in the column.
+var SP2_CHIP_CAP = 2;
+
+// The editable lines table, lifted out so the V3 card can open the same one
+// the round-3 card opens. A splash blend is its constituents, one row each,
+// the rows of one blend joined by a bracket.
+function sp2CardLines(o) {
+  var lines = sp2Lines(o);
+  var anyBlend = lines.some(function (pr) { return pr.blend; });
+  var rows = lines.map(function (pr, n) {
+    var col = SP2_PROD_COLORS[pr.p] || 'var(--fp-ink-3)';
+    var grp = '';
+    if (pr.blend) {
+      var first = pr.n === 0, last = pr.n === pr.of - 1;
+      grp = ' g' + (first ? ' g-first' : last ? ' g-last' : ' g-mid');
+    }
+    var ratio = pr.blend ? '<b>' + pr.pct + '%</b>'
+                         : '<span class="sp2-lt-none">\u2014</span>';
+    return '<div class="sp2-lt-row">' +
+        '<span class="sp2-lt-c sp2-lt-p"><i class="sp2-dot" style="background:' + col + ';"></i>' +
+          '<span>' + pr.p + '</span></span>' +
+        (anyBlend ? '<span class="sp2-lt-c sp2-lt-ratio' + grp + '"' +
+          (pr.blend ? ' title="' + sp2BlendWith(pr) + '"' : '') +
+          '>' + ratio + '</span>' : '') +
+        '<span class="sp2-lt-c sp2-lt-edit">' +
+          '<input class="sp2-cell" type="text" inputmode="numeric" value="' + pr.q.toLocaleString() + '" ' +
+            'aria-label="Quantity for ' + pr.p + '" ' +
+            'onclick="event.stopPropagation()" onchange="sp2SetQty(event,\'' + o.id + '\',' + n + ')">' +
+        '</span>' +
+        '<span class="sp2-lt-c sp2-lt-edit">' +
+          '<select class="sp2-cell sp2-cell-u" aria-label="Type for ' + pr.p + '" ' +
+            'onclick="event.stopPropagation()" onchange="sp2SetUnit(event,\'' + o.id + '\',' + n + ')">' +
+            SP2_UNITS.map(function (u) {
+              return '<option value="' + u + '"' + (u === sp2LineUnit(o.prods[pr.src]) ? ' selected' : '') +
+                     '>' + u + '</option>';
+            }).join('') +
+          '</select>' +
+        '</span>' +
+      '</div>';
+  }).join('');
+  return '<div class="sp2-lt' + (anyBlend ? ' blended' : '') + '">' +
+      '<div class="sp2-lt-head">' +
+        '<span>Product</span>' +
+        (anyBlend ? '<span title="Each product\u2019s share of the blend it is part of">Ratio</span>' : '') +
+        '<span>Quantity</span><span>Type</span>' +
+      '</div>' + rows +
+    '</div>';
+}
+
+// ── V3 \u00b7 the order card, re-ranked (Pavan, 2026-12-18) ───────────────
+//  Same card, read in a different order. What the dispatcher is matching
+//  against a truck is the PRODUCT and the GALLONS \u2014 a compartment takes one
+//  product, so the load plan is made of those two facts and nothing else.
+//  They lead, as the pair of chips the rig's own stops already wear: the
+//  product, and the gallons docked to its end. Where and when come next,
+//  in one secondary line. The order number comes last, present for the
+//  record but never the thing the eye lands on.
+//  Whether it is spoken for is primary too \u2014 it decides whether the card is
+//  yours to plan at all \u2014 so the pill leads the head.
+function sp2CardChips(o, style) {
+  var scheduled = sp2Planned(o);
+  var picked = sp2Picked[o.id] ? ' picked' : '';
+  var w = sp2Win(o);
+  var open = !!sp2CardOpen[o.id];
+
+  // WHAT WAS ORDERED, not what the rack mixes it from. A blend is a product
+  // the customer asked for by name; its constituents are the terminal's
+  // business, and they are in the table under the foot.
+  var prods = o.prods;
+  var shown = open ? prods : prods.slice(0, SP2_CHIP_CAP);
+  var rest = prods.length - shown.length;
+
+  var chips = shown.map(function (pr) {
+    var col = SP2_PROD_COLORS[pr.p] || 'var(--fp-ink-3)';
+    var u = sp2LineUnit(pr);
+    return '<span class="sp2-pq" title="' + pr.q.toLocaleString() + ' ' + u +
+        ' of ' + pr.p + '">' +
+        '<span class="sp2-pq-p"><i class="sp2-dot" style="background:' + col + ';"></i>' +
+          pr.p + '</span>' +
+        '<span class="sp2-pq-q">' + pr.q.toLocaleString() + ' ' + u + '</span>' +
+      '</span>';
+  }).join('');
+  // The rest are not hidden behind a number you cannot reach: the same press
+  // that opens the card's own table shows them, because that is where they
+  // are said in full.
+  if (rest > 0) chips += '<button class="sp2-pq-more" ' +
+      'onclick="sp2CardToggle(event,\'' + o.id + '\')" ' +
+      'title="Show the other ' + rest + ' on this order">+' + rest + '</button>';
+
+  return '<div class="sp2-card sp2-v3 sp2-c3 ' + (scheduled ? 'scheduled' : 'unassigned') +
+      (sp2SelOrder === o.id ? ' sel' : '') + picked + '" ' + (style ? 'style="' + style + '" ' : '') +
+      'data-id="' + o.id + '" ' +
+      'draggable="true" ondragstart="sp2DragStart(event,\'' + o.id + '\')" ondragend="sp2DragEnd()" ' +
+      'onclick="sp2PickOrder(\'' + o.id + '\')" title="Drag onto the truck to load it">' +
+
+    (!scheduled && SP2_DRIVERS[sp2Driver] ? sp2FitBar(o) : '') +
+
+    // \u2500\u2500 primary \u00b7 whether it is spoken for \u2500\u2500
+    '<div class="sp2-card-top">' +
+      (scheduled ? '' :
+        '<button class="sp2-cbx' + picked + '" title="Pick this order, and drag them together" ' +
+          'onclick="sp2TogglePick(event,\'' + o.id + '\')"></button>') +
+      '<span class="sp2-pill ' + (scheduled ? 'sp2-pill-planned' : 'sp2-pill-unplanned') + '">' +
+        (scheduled ? 'Scheduled' : 'Unassigned') + '</span>' +
+      (o.split ? '<span class="sp2-pill sp2-pill-split">Split</span>' : '') +
+      '<button class="sp2-chev sp2-dots" title="More for ' + o.id + '" ' +
+        'aria-haspopup="menu" onclick="sp2OrdMenu(event,this,\'' + o.id + '\')">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">' +
+        '<circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/>' +
+        '<circle cx="12" cy="19" r="1.8"/></svg></button>' +
+    '</div>' +
+
+    // \u2500\u2500 primary \u00b7 what is on it, and how much \u2500\u2500
+    '<div class="sp2-pq-row">' + chips + '</div>' +
+
+    // \u2500\u2500 secondary \u00b7 where it goes, and when \u2500\u2500
+    '<div class="sp2-c3-sec">' +
+      '<span class="sp2-c3-where" title="' + o.addr + '">' +
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+          'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" fill="currentColor" fill-opacity=".22"/>' +
+          '<circle cx="12" cy="10" r="3"/></svg>' +
+        '<span>' + o.ship + '</span></span>' +
+      '<span class="sp2-c3-when">' +
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+          'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+          '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>' +
+        '<span>' + sp2Clock(w.from) + ' \u2013 ' + sp2Clock(w.to) + '</span></span>' +
+    '</div>' +
+
+    (!scheduled && SP2_DRIVERS[sp2Driver] ? sp2FitSplitLine(o) : '') +
+    (scheduled && !sp2Grouped() && !sp2InLead(o) ? sp2OrderDriver(o) : '') +
+    sp2ShortLine(o) +
+    sp2NearLine(o) +
+
+    // \u2500\u2500 tertiary \u00b7 which order it was filed as, and the way into the table \u2500\u2500
+    '<button class="sp2-lsum sp2-c3-foot' + (open ? ' open' : '') + '" ' +
+      'onclick="sp2CardToggle(event,\'' + o.id + '\')" ' +
+      'title="' + (open ? 'Hide what is on this order' : 'Show what is on this order') + '">' +
+      '<span class="sp2-c3-id">' + o.id + '</span>' +
+      '<span class="sp2-kind" title="' + o.type + '">' + o.type.charAt(0) + '</span>' +
+      '<span class="sp2-lsum-q">' + sp2Totals(o).join(' \u00b7 ') + '</span>' +
+    '</button>' +
+    (open ? sp2CardLines(o) : '') +
+  '</div>';
+}
+
 function sp2CardHtml(o, style) {
-  return sp2CardV3(o, style);
+  // V3 keeps the card and re-ranks what is on it.
+  return sp2Ver === 'v3' ? sp2CardChips(o, style) : sp2CardV3(o, style);
 
   var scheduled = sp2Planned(o);
   var picked  = sp2Picked[o.id] ? ' picked' : '';
@@ -8034,11 +8222,12 @@ function sp2VrDraw() {
   // saved view and not a filter — it changes how both columns are drawn, not
   // what is in them — so it stands apart from both, at the end of the row.
   html += '<span class="sp2-vr-ver" role="group" aria-label="Version">' +
-    ['v1', 'v2'].map(function (v) {
+    ['v1', 'v2', 'v3'].map(function (v) {
       return '<button class="' + (sp2Ver === v ? 'on' : '') + '" ' +
         'aria-pressed="' + (sp2Ver === v ? 'true' : 'false') + '" ' +
         'title="' + (v === 'v1' ? 'Cards on a timeline, trucks as lanes'
-                                : 'Both columns as tables') + '" ' +
+                   : v === 'v2' ? 'Both columns as tables'
+                                : 'Orders as cards, truck planning as tables') + '" ' +
         'onclick="sp2VerPick(\'' + v + '\')">' + v.toUpperCase() + '</button>';
     }).join('') + '</span>';
 
@@ -10037,7 +10226,7 @@ function sp2CompTable(k) {
   // V2 ONLY (Pavan, 2026-12-18). V1 keeps the table it has; this is the
   // version being worked on, so the change lives here until he says to carry
   // it across.
-  var v2 = sp2Ver === 'v2';
+  var v2 = sp2Ver !== 'v1';
   var row = function (c, n) {
     var pct = c.cap ? Math.round(c.l.q / c.cap * 100) : 0;
     var col = SP2_PROD_COLORS[c.l.p] || 'var(--fp-ink-3)';
@@ -10502,7 +10691,7 @@ function sp2RigTools(k) {
   // already sets the product and the gallons in place, and top off, the one
   // thing only the sheet could do, is a column there now. A button whose job
   // has moved into the thing it sat above is one press asking to be removed.
-  var edit = sp2Ver === 'v2' ? '' : ico('edit', 'Set what is in every compartment',
+  var edit = sp2Ver !== 'v1' ? '' : ico('edit', 'Set what is in every compartment',
     'sp2CompEdit(event,\'' + k + '\')',
     S('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 13));
   // one truck is one choice; something behind it is three, so that opens the
@@ -11042,7 +11231,7 @@ function sp2TankSvg(x, caps, widths, load, k, unit, uid) {
       // THE COLOUR IS THE PRODUCT (Pavan, 2026-12-18). The name under it said
       // the same thing in less room, and in a drawing this size the long ones
       // ran at the compartment walls. The table below names every one of them.
-      ? (sp2Ver === 'v2'
+      ? (sp2Ver !== 'v1'
           ? '<text x="' + mid + '" y="50" class="sp2-sv-c">C' + (i + 1) + '</text>'
           : '<text x="' + mid + '" y="' + (l.p ? 42 : 50) + '" class="sp2-sv-c">C' + (i + 1) + '</text>' +
             (l.p ? '<text x="' + mid + '" y="60" class="sp2-sv-p">' + l.p + '</text>' : ''))
@@ -11496,9 +11685,9 @@ function sp2RouteHtml(k) {
         // side by side left the name forty characters short \u2014 "South B\u2026".
         // The name takes the line; the time drops to the one under it, where
         // the order number was, and the order number moves to the tooltip.
-        '<span class="sp2-rt-top' + (sp2Ver === 'v2' ? ' v2' : '') + '">' +
+        '<span class="sp2-rt-top' + (sp2Ver !== 'v1' ? ' v2' : '') + '">' +
           '<span class="sp2-rt-ship">' + r.o.ship + '</span>' +
-          (sp2Ver === 'v2' ? '' :
+          (sp2Ver !== 'v1' ? '' :
             '<span class="sp2-rt-eta">' + sp2Hhmm(r.eta) + '</span>') +
           '<button class="sp2-rt-x" title="Remove ' + r.o.id + ' from ' + SP2_DRIVERS[k].truck + '" ' +
             'onclick="sp2UnplanOrder(event,\'' + k + '\',\'' + r.o.id + '\')">' +
@@ -11507,7 +11696,7 @@ function sp2RouteHtml(k) {
               '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>' +
         '</span>' +
         '<span class="sp2-rt-note">' +
-          (sp2Ver === 'v2'
+          (sp2Ver !== 'v1'
             ? '<span class="sp2-rt-eta">' + sp2Hhmm(r.eta) + '</span>'
             : '<span class="sp2-rt-id">' + r.o.id + '</span>') + ' \u00b7 ' +
           '<span class="sp2-rt-v">' + r.note + '</span></span>' +
@@ -11776,7 +11965,7 @@ function sp2RigRoomFoot(k) {
     // UNDO IS GONE FROM V2 (Pavan, 2026-12-18). Every move this bar could
     // undo is one the table itself reverses in place: a quantity is typed
     // back, a top-up is the same switch pressed again.
-    (sp2Ver !== 'v2' && sp2Undo && sp2Undo.k === k
+    (sp2Ver === 'v1' && sp2Undo && sp2Undo.k === k
       ? '<button class="sp2-ct-btn out" onclick="event.stopPropagation();sp2LoadBack()">Undo</button>'
       : '');
   // hitching and clearing moved into the drawing's own corner, with the rest
@@ -11785,7 +11974,7 @@ function sp2RigRoomFoot(k) {
   // Scheduled and loaded are the same number on a rig whose orders all fit, and
   // the pair is what makes the difference legible when they are not: 4,300 gal
   // committed to 2,800 gal of tank leaves 2,250 gal in no compartment at all.
-  var v2 = sp2Ver === 'v2';
+  var v2 = sp2Ver !== 'v1';
   var scheduled = v2 ? '' : '<span class="sp2-rig-plan" title="' + r.plan.toLocaleString() +
       ' gal of orders are on this rig, against ' + r.cap.toLocaleString() + ' gal of tank' +
       (r.unloaded ? '. ' + r.unloaded.toLocaleString() + ' gal of it is in no compartment' : '') +
@@ -12765,7 +12954,7 @@ function sp2LaneHtml(k) {
   // table with the run drawn beside them. The route \u2014 the order of the day
   // \u2014 moves to the right, where it sits against the map it describes.
   // Only the open card changes; a shut lane is a shut lane in either version.
-  if (sp2Ver === 'v2' && k === sp2Driver && !shut) {
+  if (sp2Ver !== 'v1' && k === sp2Driver && !shut) {
     var ico2 = function (title, onclick, svg, cls) {
       return '<button class="sp2-ico-sm' + (cls ? ' ' + cls : '') + '" title="' + title +
         '" onclick="' + onclick + '">' + svg + '</button>';
@@ -13054,7 +13243,7 @@ function sp2RenderLanes() {
   // bar, the map and the route never leave the screen. The column is only
   // scrolled to the card when a DIFFERENT truck is opened: doing it on every
   // render would snatch the view back while the dispatcher is reading.
-  if (sp2Ver === 'v2') {
+  if (sp2Ver !== 'v1') {
     host.style.paddingBottom = '';
     if (open) {
       open.style.height = host.clientHeight + 'px';
@@ -13391,7 +13580,10 @@ function sp2ViewDriver() { sp2Toast(SP2_DRIVERS[sp2Driver].name + ' — driver d
 // ══════════════════════════════════════════════════════════
 function sp2Render(){
   var bd = document.getElementById('sp2Body');
-  if (bd) bd.dataset.ver = sp2Ver;
+  // THE TWO HALVES ARE SET SEPARATELY (Pavan, 2026-12-18). V3 draws the
+  // orders as cards, the way V1 does, and plans the truck the way V2 does,
+  // so the truck-side rules key on the rig rather than on the version.
+  if (bd) { bd.dataset.ver = sp2Ver; bd.dataset.rig = sp2Ver === 'v1' ? 'v1' : 'v2'; }
   sp2OutsideMap = null;         // the runs changed, so what is outside did too
   sp2DrawMap = null;            // and so did what the tanks cover
   sp2RecsCache = null;          // and so did what the board recommends

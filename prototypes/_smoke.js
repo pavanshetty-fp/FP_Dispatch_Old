@@ -1660,6 +1660,86 @@
       must(!q('#sp2Tl table'), 'V1 did not come back');
     });
 
+    await astep('V3 reads the orders as cards led by product and gallons', async () => {
+      // (Pavan, 2026-12-18) V3 is V1's orders column and V2's truck planning.
+      // What a dispatcher matches against a compartment is the PRODUCT and the
+      // GALLONS, so those lead as one pair of docked chips; where and when are
+      // the line under them; the order number comes last.
+      await resetDay(); await home();
+      sp2Driver = null; sp2VerPick('v1'); await settle(300);
+      sp2VerPick('v3'); await settle(600);
+
+      must(q('#sp2Body').dataset.ver === 'v3', 'the body is not reading as V3');
+      must(q('#sp2Body').dataset.rig === 'v2',
+        'V3 is not planning the truck the way V2 does');
+      must(!q('#sp2Tl table'), 'V3 still draws the orders as a table');
+      const cards = qa('#sp2Tl .sp2-card');
+      must(cards.length, 'V3 draws no order cards');
+      must(qa('#sp2Tl .sp2-card.sp2-c3').length === cards.length,
+        'some V3 cards are still the old card');
+
+      // the pair: a product chip, and the gallons docked to its end
+      const pq = q('#sp2Tl .sp2-pq');
+      must(pq, 'no product-and-quantity chip on a V3 card');
+      const pc = q('#sp2Tl .sp2-pq .sp2-pq-p').getBoundingClientRect();
+      const qc = q('#sp2Tl .sp2-pq .sp2-pq-q').getBoundingClientRect();
+      must(qc.left < pc.right, 'the gallons chip is not docked to the product chip');
+      must(Math.round(qc.height) === Math.round(pc.height),
+        'the two chips are not the same height');
+      const mask = getComputedStyle(q('#sp2Tl .sp2-pq .sp2-pq-q'));
+      must(/radial-gradient/.test(mask.maskImage + mask.webkitMaskImage),
+        'the gallons chip is not tapered around the product chip\u2019s end');
+      must(/\d/.test(q('#sp2Tl .sp2-pq .sp2-pq-q').textContent),
+        'the docked chip does not say a quantity');
+
+      // the ranking, read off the page: status over chips over where/when
+      // over the order number
+      const card = q('#sp2Tl .sp2-card.sp2-c3');
+      const y = sel => card.querySelector(sel).getBoundingClientRect().top;
+      must(y('.sp2-pill') < y('.sp2-pq-row'),
+        'the assigned/unassigned pill is not above the products');
+      must(y('.sp2-pq-row') < y('.sp2-c3-sec'),
+        'the ship-to and window are not under the products');
+      must(y('.sp2-c3-sec') < y('.sp2-c3-id'),
+        'the order number is not last on the card');
+      const chipPx = parseFloat(getComputedStyle(card.querySelector('.sp2-pq-q')).fontSize);
+      const idPx = parseFloat(getComputedStyle(card.querySelector('.sp2-c3-id')).fontSize);
+      must(idPx < chipPx, 'the order number is not read smaller than the gallons');
+      must(card.querySelector('.sp2-c3-where') && card.querySelector('.sp2-c3-when'),
+        'the secondary line is missing the ship-to or the window');
+
+      // a long order folds the rest behind a "+N" that OPENS the card, and
+      // open means every chip is out and the table is under them
+      const many = SP2_ORDERS.filter(o => o.prods.length > 2)[0];
+      if (many) {
+        const c2 = q('#sp2Tl .sp2-card[data-id="' + many.id + '"]');
+        if (c2) {
+          must(c2.querySelector('.sp2-pq-more'),
+            many.id + ' shows every product instead of folding the rest away');
+          c2.querySelector('.sp2-pq-more').click(); await settle(450);
+          const c3 = q('#sp2Tl .sp2-card[data-id="' + many.id + '"]');
+          must(c3.querySelectorAll('.sp2-pq').length === many.prods.length,
+            'opening the card did not show the rest of the products');
+          must(c3.querySelector('.sp2-lt'), 'the open card has no lines table');
+          sp2CardToggle(null, many.id); await settle(350);
+        }
+      }
+
+      // and the truck column is V2's, not V1's
+      const k = Object.keys(SP2_DRIVERS).find(x =>
+        SP2_DRIVERS[x].trailer && SP2_ORDERS.some(o => o.driver === x));
+      sp2Driver = k; sp2FitTo = null; sp2Render(); await settle(1800);
+      must(q('#sp2V2 .sp2-v2-bar'), 'V3 has no truck bar over the rig');
+      must(q('#sp2V2 .sp2-map-live.leaflet-container'), 'V3 has no run map');
+      const heads = qa('#sp2V2 .sp2-ln.on .sp2-ct-head>span').map(x => x.textContent);
+      must(heads[2] === 'TM' && heads[heads.length - 1] === 'Top up comp',
+        'V3 is not drawing V2\u2019s compartment table');
+
+      sp2Driver = null; sp2VerPick('v1'); await settle(500);
+      must(q('#sp2Body').dataset.rig === 'v1', 'V1 did not come back');
+      must(!q('#sp2Tl .sp2-c3'), 'the V3 card is still on the V1 column');
+    });
+
     await astep('the day can be narrowed to a time range, or to one time', async () => {
       // (Pavan, 2026-12-17) The four bands answer "show me the afternoon".
       // This answers "show me 06:15", which the morning rush makes you ask.
