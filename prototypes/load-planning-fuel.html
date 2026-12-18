@@ -2813,15 +2813,20 @@ select.sp2-dt-c{padding-right:26px;
   background:color-mix(in oklab,var(--fp-surface-1b) 82%,transparent);
   color:var(--fp-ink-3);}
 .sp2-map-live .leaflet-control-attribution a{color:var(--fp-ink-2);}
-.sp2-pin-wrap{background:none;border:none;}
-.sp2-pin{display:flex;align-items:center;justify-content:center;
+/* The map's numbered stop marker. It was called .sp2-pin, which the order
+   card's ship-to icon has been called since long before there was a map —
+   so every card in V1 grew a 22px grey disc in front of its ship-to.
+   (Pavan, 2026-12-18) The marker is the newcomer, so the marker is what
+   gets renamed. */
+.sp2-mpin-wrap{background:none;border:none;}
+.sp2-mpin{display:flex;align-items:center;justify-content:center;
   width:22px;height:22px;border-radius:50%;background:var(--fp-ink-3);
   color:#fff;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;
   box-shadow:0 0 0 2px var(--fp-surface-1b),0 1px 3px rgba(0,0,0,.35);}
-.sp2-pin.ok{background:var(--status-success);}
-.sp2-pin.early{background:var(--status-info);}
-.sp2-pin.late{background:var(--status-failed);}
-.sp2-pin.hub{width:14px;height:14px;border-radius:3px;background:var(--fp-ink-1);}
+.sp2-mpin.ok{background:var(--status-success);}
+.sp2-mpin.early{background:var(--status-info);}
+.sp2-mpin.late{background:var(--status-failed);}
+.sp2-mpin.hub{width:14px;height:14px;border-radius:3px;background:var(--fp-ink-1);}
 .sp2-map-live .leaflet-tooltip{background:var(--fp-surface-1b);
   border:1px solid var(--fp-outline-1);color:var(--fp-ink-1);font-size:11px;
   box-shadow:0 2px 8px rgba(0,0,0,.18);}
@@ -12197,9 +12202,9 @@ var SP2_PIN_COL = { ok:'var(--status-success)', early:'var(--status-info)',
                     late:'var(--status-failed)' };
 function sp2PinIcon(n, kind, big) {
   var sz = big ? 26 : 22;
-  return L.divIcon({ className:'sp2-pin-wrap', iconSize:[sz, sz],
+  return L.divIcon({ className:'sp2-mpin-wrap', iconSize:[sz, sz],
     iconAnchor:[sz / 2, sz / 2],
-    html:'<span class="sp2-pin ' + (kind || '') + '"' +
+    html:'<span class="sp2-mpin ' + (kind || '') + '"' +
       (big ? ' style="width:26px;height:26px;font-size:12px;"' : '') + '>' + n + '</span>' });
 }
 
@@ -12244,9 +12249,9 @@ function sp2MapFit() {
     var chain = (hubLL ? [hubLL] : []).concat(stops.map(function (x) { return x.ll; }));
 
     if (hubLL)
-      L.marker(hubLL, { icon: L.divIcon({ className:'sp2-pin-wrap',
+      L.marker(hubLL, { icon: L.divIcon({ className:'sp2-mpin-wrap',
         iconSize:[14, 14], iconAnchor:[7, 7],
-        html:'<span class="sp2-pin hub"></span>' }) })
+        html:'<span class="sp2-mpin hub"></span>' }) })
         .addTo(m).bindTooltip(SP2_DRIVERS[k].hub);
     stops.forEach(function (x, i) {
       L.marker(x.ll, { icon: sp2PinIcon(i + 1, x.r.kind, big) }).addTo(m)

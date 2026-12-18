@@ -1532,12 +1532,12 @@
         must(!q('#sp2HosSheet.on'), 'the expanded map would not close');
         if (hasRun) {
           for (let i = 0; i < 20 &&
-               !qa('#sp2V2 .sp2-ln.on .sp2-v2-map .sp2-pin').length; i++) {
+               !qa('#sp2V2 .sp2-ln.on .sp2-v2-map .sp2-mpin').length; i++) {
             sp2MapFit(); await settle(300);
           }
           must(q('#sp2V2 .sp2-ln.on .sp2-v2-map .leaflet-container'),
             'the run map is not a map');
-          must(qa('#sp2V2 .sp2-ln.on .sp2-v2-map .sp2-pin').length ===
+          must(qa('#sp2V2 .sp2-ln.on .sp2-v2-map .sp2-mpin').length ===
                  qa('#sp2V2 .sp2-ln.on .sp2-rt-row').length + 1,
             'the run map does not pin every stop and the hub');
         }
@@ -1803,6 +1803,23 @@
       sp2Driver = null; sp2VerPick('v1'); await settle(500);
       must(q('#sp2Body').dataset.rig === 'v1', 'V1 did not come back');
       must(!q('#sp2Tl .sp2-c3'), 'the V3 card is still on the V1 column');
+
+      // AND V1'S CARD IS UNTOUCHED BY THE WORK ON V2 AND V3 (Pavan,
+      // 2026-12-18). The map's numbered stop marker was called .sp2-pin,
+      // which is what the card's ship-to icon has been called since before
+      // there was a map, so every V1 card grew a 22px grey disc in front of
+      // its ship-to. The icon is a 14px line drawing with no fill of its
+      // own; anything else means a class name has been taken again.
+      const v1pin = q('#sp2Tl .sp2-card .sp2-pin');
+      must(v1pin, 'the V1 card has no ship-to pin');
+      must(v1pin.tagName.toLowerCase() === 'svg', 'the V1 ship-to pin is not the icon');
+      const pb = v1pin.getBoundingClientRect(), pcs = getComputedStyle(v1pin);
+      must(Math.round(pb.width) === 14 && Math.round(pb.height) === 14,
+        'the V1 ship-to pin is ' + Math.round(pb.width) + 'px, not the icon\u2019s 14');
+      must(pcs.backgroundColor === 'rgba(0, 0, 0, 0)' && pcs.boxShadow === 'none',
+        'the V1 ship-to pin has picked up a fill or a ring from another rule');
+      must(parseFloat(pcs.borderTopLeftRadius) === 0,
+        'the V1 ship-to pin has been rounded into a disc');
     });
 
     await astep('a tank wagon drop is three to six products', async () => {
