@@ -1395,6 +1395,36 @@
                     tr0.getBoundingClientRect().height) <= 1,
         'an order carrying more products is taller than one carrying fewer');
 
+      // THE TRUCK UNIT: top off is a column, and the edit button that used to
+      // open a sheet for it is gone.
+      const rig = Object.keys(SP2_DRIVERS).filter(function (x) {
+        return SP2_DRIVERS[x].trailer && SP2_ORDERS.some(function (o) { return o.driver === x; });
+      })[0];
+      if (rig) {
+        sp2Driver = rig; sp2Render(); await settle(500);
+        const ctab = q('#sp2V2 .sp2-ln.on .sp2-ct');
+        must(ctab, 'the open truck has no compartments table');
+        const ch = qa('#sp2V2 .sp2-ln.on .sp2-ct-head>span')
+          .map(function (x) { return x.textContent.trim(); });
+        must(ch[2] === 'TM', 'the tank monitor does not follow the product');
+        must(ch[ch.length - 1] === 'Top off', 'top off is not the last column');
+        must(qa('#sp2V2 .sp2-ln.on .sp2-ct-top .sp2-sw').length ===
+             qa('#sp2V2 .sp2-ln.on .sp2-ct-row').length,
+          'not every compartment row carries a top-off switch');
+        must(!q('#sp2V2 .sp2-ln.on .sp2-rig-tools [title*="every compartment"]'),
+          'the edit button is still on the truck unit');
+        // Six columns in a quarter of the card is five columns falling off
+        // the edge: the drawing goes under the table to pay for the new one.
+        must(!qa('#sp2V2 .sp2-ln.on .sp2-ct-head>span,#sp2V2 .sp2-ln.on .sp2-ct-n,' +
+                 '#sp2V2 .sp2-ln.on .sp2-ct-pn,#sp2V2 .sp2-ln.on .sp2-cell')
+               .some(function (e) { return e.scrollWidth > e.clientWidth + 1; }),
+          'the compartments table is cut off');
+        // the arrow on "gal" waits for the mouse
+        const u = q('#sp2V2 .sp2-ln.on .sp2-cell-u');
+        must(getComputedStyle(u).backgroundImage === 'none',
+          'the arrow beside gal is showing when nothing is hovered');
+      }
+
       // What was REQUESTED, not what the rack mixes it from.
       const blend = SP2_ORDERS.filter(o => o.prods.some(pr => SP2_BLENDS[pr.p]))[0];
       if (blend) {

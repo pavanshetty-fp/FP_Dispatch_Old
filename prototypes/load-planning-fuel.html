@@ -166,7 +166,10 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    window. (flex-basis alone could not do this: the splitter writes an inline
    basis, which beats any rule here. min-width is not overridden by basis.)
    Above the minimum it drags as freely as it ever did. */
-.sp2-body[data-ver="v2"] .sp2-col-orders{flex-basis:50%;min-width:846px;}
+/* 39 tick + 96 order + 251 ship-to + 96 distance + 285 products = 767: the
+   floor is the sum of what each column actually needs, measured, not guessed.
+   Below it something gets cut, and the splitter must not be able to go there. */
+.sp2-body[data-ver="v2"] .sp2-col-orders{flex-basis:46%;min-width:768px;}
 /* The timeline switch has nothing to offer a table: the table IS the view. */
 .sp2-body[data-ver="v2"] .sp2-vsw,
 .sp2-body[data-ver="v2"] #sp2AllBtn{display:none;}
@@ -1322,6 +1325,7 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-v2t{width:100%;}
 .sp2-v2t .sp2-dt{table-layout:fixed;}
 .sp2-v2t td,.sp2-v2t th{overflow:hidden;text-overflow:ellipsis;}
+.sp2-v2t thead th{white-space:normal;line-height:1.25;}
 .sp2-v2t .sp2-dt thead th{position:sticky;top:0;z-index:3;
   background:var(--fp-table-header);box-shadow:0 1px 0 var(--fp-stroke-hairline);}
 /* A row is a record you can open, so it takes the hand; its cells do not. */
@@ -1345,7 +1349,7 @@ select.sp2-dt-c{padding-right:26px;
   font-variant-numeric:tabular-nums;}
 /* The products run ACROSS the cell, each its own little stack \u2014 so an order
    carrying three costs the same height as one carrying one. */
-.sp2-v2-ps{display:flex;align-items:flex-start;gap:16px;min-width:0;}
+.sp2-v2-ps{display:flex;align-items:flex-start;gap:12px;min-width:0;}
 .sp2-v2-p{display:flex;flex-direction:column;min-width:0;}
 .sp2-v2-p-n{display:flex;align-items:center;gap:6px;font-size:14px;
   color:var(--fp-ink-1);white-space:nowrap;}
@@ -2534,6 +2538,18 @@ select.sp2-dt-c{padding-right:26px;
 /* Comp and the readouts take what they need; the product name gets the rest.
    TM is the tank monitor, and the head has to fit at this width. */
 .sp2-two-l .sp2-ct{margin-top:0;grid-template-columns:44px minmax(0,1fr) 54px 58px 60px;}
+/* V2 in the lane: six columns where there were five, and one of them is new.
+   THE DRAWING MOVES UNDER THE TABLE to pay for it. Side by side, the table
+   had a quarter of the open card \u2014 about 160px at this split \u2014 and six
+   columns in 160px is not a narrow table, it is Comp and TM with the rest
+   fallen off the edge, which is what it did. Stacked, the table gets the
+   whole card and the drawing keeps its full width too, which suits a truck:
+   it is a wide, short picture that was being squeezed into a tall box. */
+.sp2-body[data-ver="v2"] .sp2-two-row{flex-direction:column;}
+.sp2-body[data-ver="v2"] .sp2-two-l{border-right:none;
+  border-bottom:1px solid var(--fp-outline-1);}
+.sp2-body[data-ver="v2"] .sp2-two-l .sp2-ct.v2{
+  grid-template-columns:46px minmax(0,1fr) 54px 58px 38px 54px;}
 .sp2-two-l .sp2-ct-head>span,.sp2-two-l .sp2-ct-n,.sp2-two-l .sp2-ct-p,
 .sp2-two-l .sp2-ct-f,.sp2-two-l .sp2-cell{padding-left:7px;padding-right:7px;}
 /* … but not a select: that right-hand padding is where its caret is drawn,
@@ -2569,6 +2585,11 @@ select.sp2-dt-c{padding-right:26px;
   margin-top:10px;background:var(--fp-surface-1b);border:1px solid var(--fp-outline-1);
   border-radius:var(--r-md);overflow:hidden;}
 .sp2-ct.loose{border-color:color-mix(in oklab,var(--status-caution) 45%,var(--fp-outline-1));}
+/* V2: Comp \u00b7 Product \u00b7 TM \u00b7 Quantity \u00b7 Type \u00b7 Top off. The monitor is a
+   READING and sits in the middle, next to the product it reads; the three
+   things you SET follow it, and top off closes the row. */
+.sp2-ct.v2{grid-template-columns:58px minmax(0,1fr) 104px 86px 58px 74px;}
+.sp2-ct-top{justify-content:flex-start;padding:0 12px;}
 
 
 /* the compartments sheet */
@@ -2847,6 +2868,20 @@ select.sp2-dt-c{padding-right:26px;
   background-position:calc(100% - 13px) 20px,calc(100% - 8px) 20px;
   background-size:5px 5px,5px 5px;background-repeat:no-repeat;}
 .sp2-cell-u:hover{background-color:var(--fp-emphasis);}
+/* V2: THE ARROW IS NOT FURNITURE (Pavan, 2026-12-18). Five rows of it down
+   the Type column said "this opens" five times about a word that is "gal" on
+   every one. It waits for the mouse now \u2014 and when it comes it sits 2px
+   off the end of the text, not out at the cell's edge, so it reads as that
+   word's own arrow rather than the column's. The box keeps the room for it
+   either way, or the text would shift as it appears. */
+.sp2-ct.v2 .sp2-cell-u{width:-moz-fit-content;width:fit-content;min-width:0;
+  padding-right:9px;background-image:none;
+  background-position:calc(100% - 2px) 19px,calc(100% + 3px) 19px;
+  background-size:4px 4px,4px 4px;}
+.sp2-ct.v2 .sp2-lt-edit:hover .sp2-cell-u,
+.sp2-ct.v2 .sp2-cell-u:focus{
+  background-image:linear-gradient(45deg,transparent 50%,var(--fp-ink-3) 50%),
+    linear-gradient(135deg,var(--fp-ink-3) 50%,transparent 50%);}
 
 /* the head's right edge: the status, then the way in */
 .sp2-pill-r{margin-left:auto;}
@@ -6501,8 +6536,8 @@ function sp2OrdTableHtml(orders) {
     return sp2ProdNone() ? ''
       : '<div class="sp2-empty">Nothing here \u2014 try another status or shift.</div>';
 
-  var cols = '<colgroup><col style="width:39px"><col style="width:104px"><col>' +
-    '<col style="width:160px"><col style="width:296px"></colgroup>';
+  var cols = '<colgroup><col style="width:39px"><col style="width:96px"><col>' +
+    '<col style="width:96px"><col style="width:285px"></colgroup>';
   var head = '<tr><th class="sp2-v2-tick"></th><th>Order</th>' +
     '<th>Ship-to</th><th>Distance from hub</th><th>Products</th></tr>';
 
@@ -6543,8 +6578,10 @@ function sp2OrdTableHtml(orders) {
           'onclick="sp2OrderOpen(event,\'' + o.id + '\')">' + o.id + '</button></td>' +
       // WHERE, THEN WHEN \u2014 one fact above the other, because they are read
       // together and the ship-to is the one the eye is looking for.
-      '<td><span class="sp2-v2-ship">' + o.ship + '</span>' +
-          '<span class="sp2-v2-when' + (clash ? ' clash' : '') + '">' +
+      '<td><span class="sp2-v2-ship" title="' + o.ship + '">' + o.ship + '</span>' +
+          '<span class="sp2-v2-when' + (clash ? ' clash' : '') + '"' +
+            (clash ? ' title="' + sp2Hhmm(w.from) + '\u2013' + sp2Hhmm(w.to) +
+                     ' \u00b7 ' + clash + '"' : '') + '>' +
             sp2Hhmm(w.from) + '\u2013' + sp2Hhmm(w.to) +
             (clash ? ' \u00b7 ' + clash : '') + '</span></td>' +
       '<td class="num">' + (trip
@@ -9624,50 +9661,93 @@ function sp2SetCompUnit(e, k, u, i) {
 }
 function sp2CompTable(k) {
   var cells = sp2Cells(k);
+  // V2 ONLY (Pavan, 2026-12-18). V1 keeps the table it has; this is the
+  // version being worked on, so the change lives here until he says to carry
+  // it across.
+  var v2 = sp2Ver === 'v2';
   var row = function (c, n) {
     var pct = c.cap ? Math.round(c.l.q / c.cap * 100) : 0;
     var col = SP2_PROD_COLORS[c.l.p] || 'var(--fp-ink-3)';
     var ids = sp2ByIds(c.l);
+    var nm = sp2CompName(c.u, c.i);
     var name = c.l.p
       ? '<i class="sp2-dot" style="background:' + col + ';"></i>' +
         '<span class="sp2-ct-pn">' + c.l.p +
-          (ids.length ? '<span class="sp2-ct-who">' + ids.join(' · ') + '</span>' : '') +
+          (ids.length ? '<span class="sp2-ct-who">' + ids.join(' \u00b7 ') + '</span>' : '') +
         '</span>'
       : '<span class="sp2-lt-none">Empty' +
         (sp2Pend && sp2Pend.k === k ? ' \u2014 takes ' + sp2Pend.p : '') + '</span>';
+
+    var comp = '<span class="sp2-lt-c sp2-ct-n">' + nm + '</span>';
+
+    var prod = '<span class="sp2-lt-c sp2-ct-p" title="' +
+      (c.l.p ? c.l.q.toLocaleString() + ' gal of ' + c.l.p +
+        (ids.length ? ' \u2014 ' + (c.l.by || []).map(function (x) {
+          return x.id + ' ' + x.q.toLocaleString() + ' gal';
+        }).join(', ') : '') : 'Nothing in this compartment') + '">' + name + '</span>';
+
+    var qty = '<span class="sp2-lt-c sp2-lt-edit">' +
+        '<input class="sp2-cell" type="text" inputmode="numeric" ' +
+          'value="' + c.l.q.toLocaleString() + '" ' +
+          'aria-label="Quantity in ' + nm + '" ' +
+          'title="Holds ' + c.cap.toLocaleString() + ' gal" ' +
+          'onclick="event.stopPropagation()" ' +
+          'onchange="sp2SetComp(event,\'' + k + '\',\'' + c.u + '\',' + c.i + ')">' +
+      '</span>';
+
+    var unit = '<span class="sp2-lt-c sp2-lt-edit">' +
+        '<select class="sp2-cell sp2-cell-u" ' +
+          'aria-label="Type in ' + nm + '" ' +
+          'onclick="event.stopPropagation()" ' +
+          'onchange="sp2SetCompUnit(event,\'' + k + '\',\'' + c.u + '\',' + c.i + ')">' +
+          SP2_UNITS.map(function (uu) {
+            return '<option value="' + uu + '"' +
+                   (uu === sp2CompUnit(c.l) ? ' selected' : '') + '>' + uu + '</option>';
+          }).join('') +
+        '</select>' +
+      '</span>';
+
+    var fill = '<span class="sp2-lt-c sp2-ct-f">' +
+        '<span class="sp2-ct-bar"><i style="width:' + pct +
+          '%;background:' + (c.l.q ? col : 'transparent') + ';"></i></span>' +
+        '<span class="sp2-ct-pct">' + pct + '%</span>' +
+      '</span>';
+
+    // TOP OFF COMES OUT OF THE SHEET AND INTO THE TABLE (Pavan, 2026-12-18).
+    // It was the one thing the Compartments sheet could do that this table
+    // could not, which was the only reason the edit button existed. In the
+    // row beside the gallons it changes, it is the same switch the sheet
+    // wore: on fills the last of the tank, off takes exactly those gallons
+    // back out. Dead where neither way is a move \u2014 an empty compartment
+    // has nothing to top up, a full one has no air to give back.
+    var on = sp2TopIn(c.l) > 0;
+    var can = Boolean(c.l.p) && c.l.q > 0 && (on || c.l.q < c.cap);
+    var room = c.l.p && c.l.q > 0 ? c.cap - c.l.q : 0;
+    var top = '<span class="sp2-lt-c sp2-ct-top">' +
+        '<button class="sp2-sw' + (on ? ' on' : '') + '"' +
+          (can ? ' onclick="event.stopPropagation();sp2CompTop(\'' + k + '\',\'' +
+                 c.u + '\',' + c.i + ')"' : ' disabled') +
+          ' role="switch" aria-checked="' + (on ? 'true' : 'false') + '"' +
+          ' aria-label="Top off ' + nm + '"' +
+          ' title="' + (can
+            ? (on
+                ? 'Take the ' + sp2TopIn(c.l).toLocaleString() +
+                  ' gal of top-off back out of ' + nm
+                : 'Fill the last ' + room.toLocaleString() + ' gal of ' + nm +
+                  ' with ' + c.l.p + ' \u2014 more than the orders ask for')
+            : (!c.l.p || !c.l.q ? 'Nothing in this compartment to top off'
+                                : nm + ' is already full')) +
+          '"></button>' +
+      '</span>';
+
+    // THE TANK MONITOR SITS IN THE MIDDLE, straight after the product it is
+    // reading; everything you SET moves right of it, and top off closes the
+    // row because it is the last thing done to a compartment.
     return '<div class="sp2-ct-row">' +
-        '<span class="sp2-lt-c sp2-ct-n">' + sp2CompName(c.u, c.i) + '</span>' +
-        '<span class="sp2-lt-c sp2-ct-p" title="' +
-          (c.l.p ? c.l.q.toLocaleString() + ' gal of ' + c.l.p +
-            (ids.length ? ' — ' + (c.l.by || []).map(function (x) {
-              return x.id + ' ' + x.q.toLocaleString() + ' gal';
-            }).join(', ') : '') : 'Nothing in this compartment') + '">' + name + '</span>' +
-        '<span class="sp2-lt-c sp2-lt-edit">' +
-          '<input class="sp2-cell" type="text" inputmode="numeric" ' +
-            'value="' + c.l.q.toLocaleString() + '" ' +
-            'aria-label="Quantity in ' + sp2CompName(c.u, c.i) + '" ' +
-            'title="Holds ' + c.cap.toLocaleString() + ' gal" ' +
-            'onclick="event.stopPropagation()" ' +
-            'onchange="sp2SetComp(event,\'' + k + '\',\'' + c.u + '\',' + c.i + ')">' +
-        '</span>' +
-        '<span class="sp2-lt-c sp2-lt-edit">' +
-          '<select class="sp2-cell sp2-cell-u" ' +
-            'aria-label="Type in ' + sp2CompName(c.u, c.i) + '" ' +
-            'onclick="event.stopPropagation()" ' +
-            'onchange="sp2SetCompUnit(event,\'' + k + '\',\'' + c.u + '\',' + c.i + ')">' +
-            SP2_UNITS.map(function (uu) {
-              return '<option value="' + uu + '"' +
-                     (uu === sp2CompUnit(c.l) ? ' selected' : '') + '>' + uu + '</option>';
-            }).join('') +
-          '</select>' +
-        '</span>' +
-        '<span class="sp2-lt-c sp2-ct-f">' +
-          '<span class="sp2-ct-bar"><i style="width:' + pct +
-            '%;background:' + (c.l.q ? col : 'transparent') + ';"></i></span>' +
-          '<span class="sp2-ct-pct">' + pct + '%</span>' +
-        '</span>' +
-      '</div>';
+      (v2 ? comp + prod + fill + qty + unit + top
+          : comp + prod + qty + unit + fill) + '</div>';
   };
+
   // The truck's compartments and the trailer's are two tanks, not one list of
   // ten. They keep the one set of column headers and break into two units
   // under it, the way the drawing beside them now draws two vehicles.
@@ -9679,14 +9759,15 @@ function sp2CompTable(k) {
     rows += row(c, n);
   });
 
-  // "Balanced · N gal placed" only repeated the gallons column, row by row,
-  // and the table's own foot sat at a different height from the drawing's. The
-  // box ends in one bar under both halves now; what is still to place and the
-  // undo live there, because they are the rig's state and not the table's.
+  var head = v2
+    ? '<span>Comp</span><span>Product</span><span title="Tank monitor">TM</span>' +
+      '<span>Quantity</span><span>Type</span><span>Top off</span>'
+    : '<span>Comp</span><span>Product</span><span>Quantity</span>' +
+      '<span>Type</span><span title="Tank monitor">TM</span>';
+
   var loose = sp2Pend && sp2Pend.k === k ? sp2Pend : null;
-  return '<div class="sp2-ct' + (loose ? ' loose' : '') + '">' +
-      '<div class="sp2-ct-head"><span>Comp</span><span>Product</span><span>Quantity</span>' +
-        '<span>Type</span><span title="Tank monitor">TM</span></div>' +
+  return '<div class="sp2-ct' + (v2 ? ' v2' : '') + (loose ? ' loose' : '') + '">' +
+      '<div class="sp2-ct-head">' + head + '</div>' +
       rows +
     '</div>';
 }
@@ -10023,7 +10104,12 @@ function sp2RigTools(k) {
     : ico('hitch', 'Add a trailer to ' + d.truck,
           'event.stopPropagation();sp2TrailerPop(this,\'' + k + '\')',
           S('<path d="M12 5v14M5 12h14"/>'));
-  var edit = ico('edit', 'Set what is in every compartment',
+  // THE EDIT BUTTON IS GONE IN V2 (Pavan, 2026-12-18). It opened a sheet to
+  // "set what is in every compartment" \u2014 but the table under this bar
+  // already sets the product and the gallons in place, and top off, the one
+  // thing only the sheet could do, is a column there now. A button whose job
+  // has moved into the thing it sat above is one press asking to be removed.
+  var edit = sp2Ver === 'v2' ? '' : ico('edit', 'Set what is in every compartment',
     'sp2CompEdit(event,\'' + k + '\')',
     S('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 13));
   // one truck is one choice; something behind it is three, so that opens the
