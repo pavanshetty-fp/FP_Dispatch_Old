@@ -1347,66 +1347,61 @@
       must(q('#sp2Bn').hidden, 'the banner stayed up after the ask was cleared');
     });
 
-    await astep('V2 reads the same day as two tables', async () => {
-      // (Pavan, 2026-12-18) V1 is cards on a timeline and lanes. V2 is the
-      // same two questions as LISTS — same orders, same rigs, same filters,
-      // only drawn as rows. Opening a truck gives back the view V1 already
-      // has, under the row that opened it.
+    await astep('V2 reads the orders as a list, beside the truck planning', async () => {
+      // (Pavan, 2026-12-18) V2 changes ONE column. The orders become a list,
+      // because comparing sixty cards is what a table is for. The truck
+      // column keeps the design it had — planning a rig is reading a drawing
+      // and a route, not comparing rows.
       await resetDay(); await home();
       sp2Driver = null; sp2VerPick('v1'); await settle(350);
       must(!q('#sp2Tl table'), 'V1 is drawing the orders as a table');
 
       sp2VerPick('v2'); await settle(500);
-      const t1 = q('#sp2Tl table'), t2 = q('#sp2V2 table');
-      must(t1 && t2, 'V2 did not draw both columns as tables');
+      must(q('#sp2Tl table'), 'V2 did not draw the orders as a table');
+      must(q('#sp2V2 .sp2-ln'), 'V2 took the lanes away from truck planning');
+      must(!q('#sp2V2 table.sp2-dt'), 'truck planning came back as a table');
 
       // THE SHIP-TO LEADS. The dispatcher is asking where, not which number.
-      const h1 = qa('#sp2Tl th').map(t => t.textContent.trim());
-      must(h1[1] === 'Ship-to', 'the first thing read is not the ship-to');
-      must(h1.indexOf('Delivery window') > 0, 'the delivery window is not a column');
-      must(h1.indexOf('Products') > 0, 'the products are not a column');
-      must(h1.indexOf('Gallons') > 0, 'the gallons are not a column');
-      must(h1.indexOf('Order') > h1.indexOf('Gallons'),
+      const h = qa('#sp2Tl th').map(t => t.textContent.trim());
+      must(h[1] === 'Ship-to', 'the first thing read is not the ship-to');
+      ['Delivery window', 'Products', 'Gallons', 'Order'].forEach(function (c) {
+        must(h.indexOf(c) > 0, c + ' is not a column');
+      });
+      must(h.indexOf('Order') > h.indexOf('Gallons'),
         'the order number comes before what is being delivered');
 
       // Every row carries one line per product, and its gallons beside it.
       const row = qa('#sp2Tl tbody tr').filter(r =>
         r.querySelectorAll('td')[3].querySelectorAll('.sp2-v2-ln').length > 1)[0];
       must(row, 'no order in the list carries more than one product');
-      const cells = row.querySelectorAll('td');
-      must(cells[3].querySelectorAll('.sp2-v2-ln').length ===
-           cells[4].querySelectorAll('.sp2-v2-ln').length,
+      const td = row.querySelectorAll('td');
+      must(td[3].querySelectorAll('.sp2-v2-ln').length ===
+           td[4].querySelectorAll('.sp2-v2-ln').length,
         'the products and their gallons do not line up');
 
-      // A TABLE FILLS ITS COLUMN AND NOTHING IS CUT (the DS's own rule).
-      [['#sp2Tl', t1], ['#sp2V2', t2]].forEach(function (pair) {
-        const host = q(pair[0]);
-        must(pair[1].scrollWidth <= host.clientWidth + 1,
-          pair[0] + ' table is wider than the column it sits in');
-        qa(pair[0] + ' th').forEach(function (th) {
-          must(th.scrollWidth <= th.clientWidth, 'the head "' +
-            th.textContent.trim() + '" is cut off');
-        });
+      // A TABLE FILLS ITS COLUMN AND NOTHING IS CUT (the DS's own rule), and
+      // the splitter cannot squeeze it until something is.
+      const host = q('#sp2Tl');
+      must(q('#sp2Tl table').scrollWidth <= host.clientWidth + 1,
+        'the orders table is wider than the column it sits in');
+      qa('#sp2Tl th').forEach(function (th) {
+        must(th.scrollWidth <= th.clientWidth,
+          'the head "' + th.textContent.trim() + '" is cut off');
       });
+      const col = q('.sp2-col-orders');
+      const was = col.style.flexBasis;
+      col.style.flexBasis = '20%'; await settle(250);
+      must(col.getBoundingClientRect().width >= 744,
+        'the column can be squeezed past what the list needs');
+      col.style.flexBasis = was; await settle(200);
 
-      // Opening a row gives back the view V1 already has.
+      // Picking a rig still works, and still opens the lane it always did.
       const k = Object.keys(SP2_DRIVERS).find(k =>
         SP2_ORDERS.some(o => o.driver === k));
-      sp2V2Open(k); await settle(600);
-      must(sp2Driver === k, 'opening a row did not choose that rig');
-      must(q('#sp2V2 td.open .sp2-ln'),
-        'the opened row does not hold the truck view');
+      sp2Driver = k; sp2Render(); await settle(600);
+      must(q('#sp2V2 .sp2-ln.on'), 'choosing a rig did not open its lane');
 
-      // The numbers are READ OFF the bar, never worked out again (M-072).
-      const r = sp2RigRoom(k);
-      const sched = qa('#sp2V2 tbody tr.rec.on td')[4].textContent;
-      must(sched.indexOf(r.planPct + '%') >= 0,
-        'the row and the truck bar disagree about what is scheduled');
-
-      sp2V2Open(k); await settle(400);
-      must(sp2Driver !== k, 'pressing the open row again did not shut it');
-
-      sp2VerPick('v1'); await settle(400);
+      sp2Driver = null; sp2VerPick('v1'); await settle(400);
       must(!q('#sp2Tl table'), 'V1 did not come back');
     });
 
