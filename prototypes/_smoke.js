@@ -1464,13 +1464,44 @@
         must(xb, 'the map cannot be expanded');
         xb.click(); await settle(500);
         must(q('#sp2HosSheet.on'), 'expanding the map opened nothing');
-        must(q('#sp2HosSheet .sp2-mapx-svg'), 'the expanded map has no drawing');
+        // the map is a REAL one now: Leaflet over OpenStreetMap tiles, with
+        // the route following roads, so what proves it drew is a tile that
+        // loaded and a pin for every stop \u2014 not an SVG of our own.
+        // A RUN WITH NO STOPS HAS NO MAP TO DRAW, and says so instead \u2014 the
+        // day this runs on may leave the rig empty. Only a rig with a route
+        // is asked for tiles and pins.
+        const hasRun = sp2Route(rig).length > 0;
+        if (hasRun) {
+          // the sheet animates in, and the map can only measure a box that
+          // has settled, so this waits for the draw rather than guessing
+          for (let i = 0; i < 20 && !q('#sp2HosSheet .leaflet-container'); i++) {
+            sp2MapFit(); await settle(300);
+          }
+          must(q('#sp2HosSheet .sp2-map-live.leaflet-container'),
+            'the expanded map did not draw');
+          for (let i = 0; i < 20 &&
+               !qa('#sp2HosSheet img.leaflet-tile-loaded').length; i++) await settle(300);
+          must(qa('#sp2HosSheet .sp2-map-live img.leaflet-tile-loaded').length > 0,
+            'the expanded map loaded no tiles');
+        } else {
+          must(q('#sp2HosSheet .sp2-v2-map-none'),
+            'an empty run neither draws a map nor says there is nothing on it');
+        }
         must(qa('#sp2HosSheet .sp2-mapx-row').length === qa('#sp2V2 .sp2-ln.on .sp2-rt-row').length,
           'the expanded map does not name every stop');
         q('#sp2HosScrim').click(); await settle(400);
         must(!q('#sp2HosSheet.on'), 'the expanded map would not close');
-        must(q('#sp2V2 .sp2-ln.on .sp2-v2-map svg .sp2-v2-pin'),
-          'the run map has no stops on it');
+        if (hasRun) {
+          for (let i = 0; i < 20 &&
+               !qa('#sp2V2 .sp2-ln.on .sp2-v2-map .sp2-pin').length; i++) {
+            sp2MapFit(); await settle(300);
+          }
+          must(q('#sp2V2 .sp2-ln.on .sp2-v2-map .leaflet-container'),
+            'the run map is not a map');
+          must(qa('#sp2V2 .sp2-ln.on .sp2-v2-map .sp2-pin').length ===
+                 qa('#sp2V2 .sp2-ln.on .sp2-rt-row').length + 1,
+            'the run map does not pin every stop and the hub');
+        }
         // the drawing is the BARE one here, as it is beside the table in V1:
         // the full one prints every compartment's gallons and percent, and at
         // this size that status line runs into the next compartment.
@@ -1478,6 +1509,40 @@
           .map(function (x) { return x.textContent; }).join(' ');
         must(!/EMPTY|FULL/i.test(artTxt),
           'the full rig drawing is being used where the bare one belongs');
+
+        // THE OPEN CARD FITS THE COLUMN, with the same gap top and bottom as
+        // left and right, and nothing but the table scrolls (Pavan, 2026-12-18)
+        const host = q('#sp2V2'), hb = box(host);
+        const barB = box(q('#sp2V2 .sp2-ln.on .sp2-v2-bar'));
+        const tail = q('#sp2V2 .sp2-ln.on .sp2-ln-ready') ||
+                     q('#sp2V2 .sp2-ln.on .sp2-ln-row.v2');
+        const gap = { t: barB.top - hb.top, l: barB.left - hb.left,
+                      b: hb.bottom - box(tail).bottom, r: hb.right - box(tail).right };
+        must(Math.abs(gap.t - gap.l) < 2 && Math.abs(gap.b - gap.l) < 2 &&
+             Math.abs(gap.r - gap.l) < 2,
+          'the open card does not keep the same gap all round: ' +
+            JSON.stringify({ t: Math.round(gap.t), r: Math.round(gap.r),
+                             b: Math.round(gap.b), l: Math.round(gap.l) }));
+        const two = q('#sp2V2 .sp2-ln.on .sp2-two-l');
+        must(getComputedStyle(two).overflowY === 'auto',
+          'the compartments table is not the thing that scrolls');
+        ['.sp2-v2-art', '.sp2-v2-map', '.sp2-v2-bar'].forEach(function (sel) {
+          const e = q('#sp2V2 .sp2-ln.on ' + sel);
+          must(e && e.scrollHeight <= e.clientHeight + 1,
+            sel + ' scrolls, and only the table should');
+        });
+
+        // the bar reads as a card, and carries free BEFORE scheduled
+        const barCs = getComputedStyle(q('#sp2V2 .sp2-ln.on .sp2-v2-bar'));
+        must(barCs.borderTopWidth !== '0px', 'the top bar has no rim, so it is not a card');
+        const room = q('#sp2V2 .sp2-ln.on .sp2-v2-bar .sp2-v2-room');
+        must(room, 'the bar does not carry what is free and what is scheduled');
+        must(box(room).left > box(q('#sp2V2 .sp2-ln.on .sp2-ln-truck-id')).right,
+          'the readings are not at the right of the bar');
+        const qs = qa('#sp2V2 .sp2-ln.on .sp2-v2-room .sp2-bq');
+        must(qs.length === 2 && /free|over/.test(qs[0].className) &&
+             /plan/.test(qs[1].className),
+          'free does not come before scheduled on the bar');
       }
 
       // What was REQUESTED, not what the rack mixes it from.

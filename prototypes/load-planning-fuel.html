@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=1440">
 <title>Load planning · fuel — FleetPanda Prototype</title>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap" rel="stylesheet">
+<!-- The run map is a REAL map (Pavan, 2026-12-18), built the way shipto_map.html
+     in DS Claude 2026 builds its: Leaflet over CARTO's OpenStreetMap basemap,
+     with road routes from OSRM. Only tile and route coordinates leave this
+     page \u2014 no customer, order or driver name is ever sent to any of them, and
+     with no network the map falls back to straight lines and says so. -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 /* ══ FP DS — light ══════════════════════════════════════════
    Values taken from FP-DS-2026/src/index.css, resolved. Things that are not
@@ -2559,15 +2566,38 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-v2-art .sp2-rig-mid{display:flex;justify-content:center;}
 .sp2-v2-art .sp2-rig{margin-top:0;padding-bottom:0;overflow:visible;
   min-width:0;max-width:100%;flex-direction:column;align-items:center;}
-.sp2-v2-art .sp2-rig svg{max-width:100%;height:auto;}
+/* A QUARTER SMALLER (Pavan, 2026-12-18): the drawing was the tallest thing
+   on the card and the card now has to fit the column. The width passed to
+   sp2RigSvg does not size it — the compartments do — so the whole drawing is
+   scaled here, and the two labels inside it are set larger in the SVG's own
+   units so they land at a readable size once that scale is applied. The fuel
+   name still comes down a step from where it was: some of them are long. */
+.sp2-v2-art .sp2-rig svg{max-width:75%;height:auto;}
+.sp2-v2-art .sp2-sv-p{font-size:14px;}
+.sp2-v2-art .sp2-sv-c{font-size:15px;}
+/* The long fuels — "OFF-RD DSL", "Kerosene #2", "Biodiesel" — ran at their
+   compartment's walls, so the name comes down a step while the compartment's
+   own id stays put. Both are drawn at the SVG's own scale, so they stay as
+   crisp as the rest of it — the drawing is made smaller, not shrunk. */
 
 /* ── the bar across the top: which truck, and who is driving it ──
    Picking the rig and picking the driver are the two CHOICES on this card;
    everything below them is the work. They led the left column before, where
    they sat on top of the route and read as part of it. */
-.sp2-v2-bar{display:flex;align-items:center;gap:8px;padding:7px 10px;
-  border-bottom:1px solid var(--fp-outline-1);background:var(--fp-surface-1a);
-  border-radius:var(--r-md) var(--r-md) 0 0;}
+/* A CARD, NOT A FILL (Pavan, 2026-12-18). It carries the same two things the
+   other cards on this screen do \u2014 a rim and the card's own ground \u2014 so it
+   reads as one of them rather than as a toolbar stuck to the top. */
+.sp2-v2-bar{display:flex;align-items:center;gap:8px;margin-bottom:10px;
+  padding:7px 10px;border:1px solid var(--fp-outline-1);
+  border-radius:var(--r-md);background:var(--fp-surface-1b);}
+/* free first, then what is already spoken for */
+.sp2-v2-room{display:inline-flex;align-items:center;gap:14px;margin-right:4px;}
+.sp2-bq{font-size:13px;color:var(--fp-ink-2);font-variant-numeric:tabular-nums;
+  white-space:nowrap;}
+.sp2-bq b{font-weight:600;}
+.sp2-bq.free b{color:var(--status-caution);}
+.sp2-bq.over b{color:var(--status-failed);}
+.sp2-bq.plan b{color:var(--status-success);}
 .sp2-v2-bar-div{width:1px;height:18px;background:var(--fp-outline-1);}
 .sp2-v2-bar-r{margin-left:auto;display:flex;align-items:center;gap:4px;}
 .sp2-v2-drv{display:inline-flex;align-items:center;gap:7px;height:26px;
@@ -2586,7 +2616,28 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-body[data-ver="v2"] .sp2-ln-row.v2 .sp2-ln-drv.v2{order:2;
   flex:0 0 30%;min-width:0;display:flex;flex-direction:column;
   border-right:none;border-left:1px solid var(--fp-outline-1);}
-.sp2-v2-rt{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
+.sp2-v2-rt{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+  overflow:auto;}
+/* ONE SCROLLER, AND IT IS THE TABLE. Everything else on the open card holds
+   its place: the bar, the drawing, the foot, the map. */
+.sp2-body[data-ver="v2"] .sp2-ln.on{padding-top:16px;padding-bottom:16px;
+  overflow:hidden;}
+.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ln-row.v2{flex:1 1 auto;min-height:0;}
+.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ln-day{display:flex;
+  flex-direction:column;min-height:0;}
+.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-two{flex:1 1 auto;min-height:0;
+  display:flex;flex-direction:column;}
+.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-two-row{flex:1 1 auto;min-height:0;}
+.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-two-l{min-height:0;overflow-y:auto;}
+/* The table itself hides what does not fit, which on a fitted card CUT the
+   last compartment's row instead of letting it be reached. Inside the open
+   card it keeps its full height and the box around it does the scrolling. */
+.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-two-l .sp2-ct{overflow:visible;
+  height:auto;flex:0 0 auto;}
+.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-v2-art,
+.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-rig-foot{flex:0 0 auto;}
+/* the head row of the compartments table stays put while its rows move */
+.sp2-body[data-ver="v2"] .sp2-ln.on .sp2-ct-head>span{position:sticky;top:0;z-index:2;}
 
 /* ── the run drawn, beside the table ── */
 /* a third of the column is enough to read the shape of the run; the rest is
@@ -2602,15 +2653,37 @@ select.sp2-dt-c{padding-right:26px;
 
 /* \u2500\u2500 the map, expanded \u2500\u2500 */
 #sp2HosSheet[data-size="mapx"]{width:900px;}
-.sp2-mapx{display:flex;align-items:stretch;gap:20px;}
-.sp2-mapx-art{flex:0 0 380px;display:flex;align-items:flex-start;
-  justify-content:center;padding:4px 0;}
-.sp2-mapx-svg{width:100%;height:auto;}
-/* the run's lines pass straight through where the hub's name sits, so the
-   name carries the card's own colour as a halo and stays readable over them */
-.sp2-mapx-hub-t{fill:var(--fp-ink-3);stroke:var(--fp-surface-1b);stroke-width:3.5;
-  paint-order:stroke;}
-.sp2-mapx-list{flex:1;min-width:0;}
+.sp2-mapx{display:flex;align-items:stretch;gap:20px;height:520px;}
+.sp2-mapx-art{flex:1 1 auto;min-width:0;display:flex;border-radius:var(--r-md);
+  overflow:hidden;border:1px solid var(--fp-outline-1);}
+.sp2-mapx-art .sp2-map-live{min-height:0;}
+
+/* A REAL MAP needs a box with a real height before Leaflet will draw into it,
+   so the container is a flex child that fills what its panel has left. */
+.sp2-map-live{flex:1 1 auto;width:100%;min-height:0;background:var(--fp-card-1);}
+.sp2-map-live .leaflet-container{width:100%;height:100%;
+  background:var(--fp-card-1);font:inherit;}
+/* One light basemap serves both themes: dark inverts it, which keeps the
+   roads and labels legible without a second tile source. */
+.dark .sp2-map-live .leaflet-tile-pane{
+  filter:invert(1) hue-rotate(180deg) brightness(.94) contrast(.86);}
+.sp2-map-live .leaflet-control-attribution{font-size:9px;
+  background:color-mix(in oklab,var(--fp-surface-1b) 82%,transparent);
+  color:var(--fp-ink-3);}
+.sp2-map-live .leaflet-control-attribution a{color:var(--fp-ink-2);}
+.sp2-pin-wrap{background:none;border:none;}
+.sp2-pin{display:flex;align-items:center;justify-content:center;
+  width:22px;height:22px;border-radius:50%;background:var(--fp-ink-3);
+  color:#fff;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;
+  box-shadow:0 0 0 2px var(--fp-surface-1b),0 1px 3px rgba(0,0,0,.35);}
+.sp2-pin.ok{background:var(--status-success);}
+.sp2-pin.early{background:var(--status-info);}
+.sp2-pin.late{background:var(--status-failed);}
+.sp2-pin.hub{width:14px;height:14px;border-radius:3px;background:var(--fp-ink-1);}
+.sp2-map-live .leaflet-tooltip{background:var(--fp-surface-1b);
+  border:1px solid var(--fp-outline-1);color:var(--fp-ink-1);font-size:11px;
+  box-shadow:0 2px 8px rgba(0,0,0,.18);}
+.sp2-mapx-list{flex:0 0 352px;min-width:0;overflow:auto;}
 .sp2-mapx-row{display:flex;align-items:baseline;gap:10px;padding:9px 0;
   border-bottom:1px solid var(--fp-stroke-hairline);}
 .sp2-mapx-row:last-child{border-bottom:none;}
@@ -3721,6 +3794,57 @@ var SP2_DRIVERS = {};
 
 // Order type is a field on the order: Delivery · Extraction · Transfer.
 // A scheduled order carries a driver; an unassigned one has none yet.
+// WHERE THESE PLACES REALLY ARE (2026-12-18). Every ship-to below carries a
+// real street address in a real city, so the map can put it on the earth
+// rather than on a dial. These are the cities' own coordinates; a stop is set
+// down in its city with a small fixed spread off the centre, stable per
+// ship-to, because this file geocodes no further than the city \u2014 the street
+// is real but its exact position is not looked up.
+var SP2_CITY = {
+  'Alameda CA':[37.7652,-122.2416],      'Beaverton OR':[45.4871,-122.8037],
+  'Brandon FL':[27.9378,-82.2859],       'Burlingame CA':[37.5841,-122.3661],
+  'Cupertino CA':[37.3230,-122.0322],    'Denver CO':[39.7392,-104.9903],
+  'Greeley CO':[40.4233,-104.7091],      'Greenwood Village CO':[39.6172,-104.9508],
+  'Lakeland FL':[28.0395,-81.9498],      'Lakewood CO':[39.7047,-105.0814],
+  'Laveen AZ':[33.3628,-112.1696],       'Mesa AZ':[33.4152,-111.8315],
+  'Milpitas CA':[37.4323,-121.8996],     'Moab UT':[38.5733,-109.5498],
+  'Niceville FL':[30.5160,-86.4822],     'Oakland CA':[37.8044,-122.2712],
+  'Phoenix AZ':[33.4484,-112.0740],      'Plant City FL':[28.0186,-82.1126],
+  'Portland OR':[45.5152,-122.6784],     'Salt Lake City UT':[40.7608,-111.8910],
+  'San Francisco CA':[37.7749,-122.4194],'San Jose CA':[37.3382,-121.8863],
+  'Tampa FL':[27.9506,-82.4572],         'Tempe AZ':[33.4255,-111.9400],
+  'Tualatin OR':[45.3840,-122.7640],     'Tucson AZ':[32.2226,-110.9747],
+};
+var SP2_HUB_LL = {
+  'Denver Hub':[39.7392,-104.9903],  'Phoenix Hub':[33.4484,-112.0740],
+  'Portland Hub':[45.5152,-122.6784],'Tampa Hub':[27.9506,-82.4572],
+  'San Jose Hub':[37.3382,-121.8863],
+};
+function sp2CityOf(addr) {
+  var m = String(addr).match(/,\s*([^,]+?)\s+([A-Z]{2})\s+\d{5}\s*$/);
+  return m ? m[1].trim() + ' ' + m[2] : '';
+}
+// A stop sits in its own city, a mile or two off the centre \u2014 the same place
+// every time, so the map does not reshuffle itself between renders.
+function sp2LL(ship) {
+  var c = SP2_CITY[sp2CityOf(sp2AddrOf(ship))];
+  if (!c) return null;
+  var h = sp2Hash(ship);
+  // kept inside a mile and a half of the centre: wider than that and a San
+  // Jose stop lands in Cupertino, which is a different city on a real map
+  return [c[0] + (((h % 97) / 97) - 0.5) * 0.030,
+          c[1] + ((((h >> 7) % 89) / 89) - 0.5) * 0.038];
+}
+// Miles over the ground between two points.
+function sp2Miles(a, b) {
+  if (!a || !b) return 0;
+  var R = 3958.8, t = Math.PI / 180;
+  var dLat = (b[0] - a[0]) * t, dLng = (b[1] - a[1]) * t;
+  var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(a[0] * t) * Math.cos(b[0] * t) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+}
+
 var SP2_SHIPTOS = [
   ['Morris Group — Upstairs Hub',     '1180 Wewatta St, Denver CO 80202'],
   ['Acme Fuel Co — Branch 1A',        '20400 Stevens Creek Blvd, Cupertino CA 95014'],
@@ -5460,6 +5584,14 @@ function sp2Trip(o, k) {
   // In region, a stop is 2–30 miles out — drivers own regions and work them.
   // Out of region it is a haul no shift absorbs, which is what makes the
   // planner refuse it rather than quietly offering Denver a Tampa drop.
+  // V2 KNOWS WHERE THESE PLACES ARE (Pavan, 2026-12-18). Once the map is a
+  // real map, a distance read off a hash and a pin on the earth are two
+  // answers to one question. V2 measures the ground between the hub and the
+  // stop; V1 keeps the number it has always had.
+  if (sp2Ver === 'v2') {
+    var mi2 = sp2Miles(SP2_HUB_LL[d.hub], sp2LL(o.ship));
+    if (mi2) return { hub:d.hub, mi:mi2, min: sp2Drive(mi2, k || sp2Driver) };
+  }
   var mi = sp2InRegion(d.hub, o.addr || sp2AddrOf(o.ship))
     ? 2 + (h % 280) / 10
     : 160 + (h % 3400) / 10;
@@ -6614,6 +6746,7 @@ function sp2BnDraw() {
 //  column at a time. The data, the filters, the picking and the loading are
 //  the same underneath; only the drawing changes. (Pavan, 2026-12-18)
 var sp2Ver = 'v1';
+var sp2FitTo = null;          // which truck the column has been scrolled to
 function sp2VerPick(v) {
   if (sp2Ver === v) return;
   sp2Ver = v;
@@ -10909,7 +11042,7 @@ function sp2FitRig() {
 }
 window.addEventListener('resize', function () {
   clearTimeout(window._sp2fit);
-  window._sp2fit = setTimeout(function () { sp2FitRig(); sp2FoldSync(); }, 120);
+  window._sp2fit = setTimeout(function () { sp2FitRig(); sp2FoldSync(); sp2MapFit(); }, 120);
 });
 
 // Every other lane: plain rectangles, filled to the level. No cab, no wheels —
@@ -11274,85 +11407,35 @@ function sp2MaxCheer(k) {
   }, 30);
 }
 
-// ===== the run, drawn =====
-// THERE ARE NO COORDINATES IN THIS DATA (2026-12-18). A stop's distance is
-// derived from its hub and its name; nothing here knows where anything is on
-// the earth. So this is the RUN drawn, not a map of the world: the hub in the
-// middle, every stop at its true distance from it, joined in the order the
-// day runs them. The bearings are stable per ship-to but they are not real,
-// which is why the head says "Run map" and its tooltip says so plainly rather
-// than letting a dispatcher read a direction off it.
+// ===== the run, on a real map =====
+// Built the way shipto_map.html builds its: Leaflet over CARTO's OpenStreetMap
+// basemap, with the driving route from OSRM and straight lines when the road
+// router cannot be reached. The panel only puts the container on the page \u2014
+// sp2MapFit fills it once the lane is laid out, because a Leaflet map needs a
+// box with a real height before it will draw.
+var SP2_MAPS = {};
+var SP2_ROUTE_CACHE = {};
+
 function sp2MapHtml(k, big) {
   var rs = sp2Route(k);
+  var id = (big ? 'sp2MapX' : 'sp2MapS') + k;
   if (!rs.length)
-    return '<div class="sp2-v2-map">' +
-        '<div class="sp2-v2-map-h"><span>Run map</span></div>' +
-        '<div class="sp2-v2-map-none">Nothing is on this truck yet.</div>' +
-      '</div>';
+    return big
+      ? '<div class="sp2-v2-map-none">Nothing is on this truck yet.</div>'
+      : '<div class="sp2-v2-map">' +
+          '<div class="sp2-v2-map-h"><span>Run map</span></div>' +
+          '<div class="sp2-v2-map-none">Nothing is on this truck yet.</div>' +
+        '</div>';
 
-  var W = 240, H = big ? 300 : 240, cx = W / 2, cy = H / 2;
-  var pts = rs.map(function (r, i) {
-    var t = sp2Trip(r.o, k);
-    var mi = t ? t.mi : 0;
-    // The ship-to fixes the bearing, so a stop sits in the same place every
-    // time the card is drawn; the index spreads them so two stops the same
-    // way out do not land on each other.
-    var a = (sp2Hash(r.o.ship) % 360) * Math.PI / 180 + i * 0.7;
-    return { r:r, mi:mi, a:a };
-  });
-  var far = Math.max.apply(null, pts.map(function (x) { return x.mi; })) || 1;
-  var R = big ? 112 : 92;
-  pts.forEach(function (x) {
-    // root scaling, or one 400-mile haul pushes every local stop onto the hub
-    var rad = 16 + Math.sqrt(x.mi / far) * (R - 16);
-    x.x = cx + Math.cos(x.a) * rad;
-    x.y = cy + Math.sin(x.a) * rad * 0.82;     // the panel is wider than tall
-  });
-
-  var line = 'M' + cx + ' ' + cy + pts.map(function (x) {
-    return 'L' + x.x.toFixed(1) + ' ' + x.y.toFixed(1);
-  }).join('') + 'L' + cx + ' ' + cy;
-
-  var COL = { ok:'var(--status-success)', early:'var(--status-info)',
-              late:'var(--status-failed)' };
-  var pins = pts.map(function (x, i) {
-    var c = COL[x.r.kind] || 'var(--fp-ink-3)';
-    return '<g class="sp2-v2-pin">' +
-        '<title>' + (i + 1) + '. ' + x.r.o.ship + ' \u00b7 ' + x.mi.toFixed(1) +
-          ' mi \u00b7 ' + sp2Hhmm(x.r.eta) + '</title>' +
-        '<circle cx="' + x.x.toFixed(1) + '" cy="' + x.y.toFixed(1) +
-          '" r="9" fill="' + c + '"/>' +
-        '<text x="' + x.x.toFixed(1) + '" y="' + (x.y + 3.4).toFixed(1) +
-          '" text-anchor="middle" font-size="10" font-weight="600" ' +
-          'fill="#fff">' + (i + 1) + '</text>' +
-      '</g>';
-  }).join('');
-
-  var miles = pts.reduce(function (n, x) { return n + x.mi; }, 0);
   var hub = (SP2_DRIVERS[k].hub || '').replace(' Hub', '');
-
-  if (big)
-    return '<svg class="sp2-mapx-svg" viewBox="0 0 ' + W + ' ' + H + '" ' +
-        'role="img" aria-label="' + pts.length + ' stops out of ' + hub + '">' +
-        '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" class="sp2-v2-map-ring"/>' +
-        '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R * 0.55).toFixed(0) +
-          '" class="sp2-v2-map-ring"/>' +
-        '<path d="' + line + '" class="sp2-v2-map-line"/>' +
-        pins +
-        '<g><title>' + hub + '</title>' +
-          '<rect x="' + (cx - 8) + '" y="' + (cy - 8) + '" width="16" height="16" ' +
-            'rx="3" class="sp2-v2-map-hub"/>' +
-          '<text x="' + cx + '" y="' + (cy + 26) + '" text-anchor="middle" ' +
-            'font-size="10" class="sp2-mapx-hub-t">' + hub + '</text></g>' +
-      '</svg>';
+  var canvas = '<div class="sp2-map-live" id="' + id + '" data-k="' + k + '"' +
+    (big ? ' data-big="1"' : '') + ' onclick="event.stopPropagation()"></div>';
+  if (big) return canvas;
 
   return '<div class="sp2-v2-map">' +
-      '<div class="sp2-v2-map-h" title="The run drawn to scale from ' + hub +
-        '. Distances are the real ones; the directions are laid out to keep the ' +
-        'stops apart, not surveyed.">' +
+      '<div class="sp2-v2-map-h" title="' + rs.length + ' stops out of ' + hub +
+        ', on the road route between them">' +
         '<span>Run map</span>' +
-        // Small is right here \u2014 it is a glance at the shape of the run. The
-        // whole of it, with the stops named, is one press away.
         '<button class="sp2-v2-map-x" title="See the run bigger" ' +
           'onclick="event.stopPropagation();sp2MapOpen(\'' + k + '\')">' +
           '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" ' +
@@ -11361,22 +11444,106 @@ function sp2MapHtml(k, big) {
             '<polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/>' +
             '<line x1="3" y1="21" x2="10" y2="14"/></svg></button>' +
       '</div>' +
-      '<svg class="sp2-v2-map-svg" viewBox="0 0 ' + W + ' ' + H + '" ' +
-        'role="img" aria-label="' + pts.length + ' stops out of ' + hub + '">' +
-        '<circle cx="' + cx + '" cy="' + cy + '" r="' + R +
-          '" class="sp2-v2-map-ring"/>' +
-        '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R * 0.55).toFixed(0) +
-          '" class="sp2-v2-map-ring"/>' +
-        '<path d="' + line + '" class="sp2-v2-map-line"/>' +
-        pins +
-        '<g><title>' + hub + '</title>' +
-          '<rect x="' + (cx - 7) + '" y="' + (cy - 7) + '" width="14" height="14" ' +
-            'rx="3" class="sp2-v2-map-hub"/></g>' +
-      '</svg>' +
-      '<div class="sp2-v2-map-sp"></div>' +
-      '<div class="sp2-v2-map-f">' + hub + ' \u00b7 ' + pts.length + ' stop' +
-        (pts.length === 1 ? '' : 's') + ' \u00b7 ' + Math.round(miles) + ' mi</div>' +
+      canvas +
     '</div>';
+}
+
+var SP2_PIN_COL = { ok:'var(--status-success)', early:'var(--status-info)',
+                    late:'var(--status-failed)' };
+function sp2PinIcon(n, kind, big) {
+  var sz = big ? 26 : 22;
+  return L.divIcon({ className:'sp2-pin-wrap', iconSize:[sz, sz],
+    iconAnchor:[sz / 2, sz / 2],
+    html:'<span class="sp2-pin ' + (kind || '') + '"' +
+      (big ? ' style="width:26px;height:26px;font-size:12px;"' : '') + '>' + n + '</span>' });
+}
+
+// Leaflet needs a laid-out box, so this runs after the lane is in the DOM and
+// again whenever the column is resized. A map already on this container for
+// this truck is left alone \u2014 rebuilding it on every render would throw the
+// dispatcher's pan and zoom away mid-thought.
+function sp2MapFit() {
+  if (typeof L === 'undefined') return;
+  Object.keys(SP2_MAPS).forEach(function (id) {
+    if (!document.getElementById(id)) { try { SP2_MAPS[id].m.remove(); } catch (e) {} delete SP2_MAPS[id]; }
+  });
+  [].forEach.call(document.querySelectorAll('.sp2-map-live'), function (el) {
+    var k = el.dataset.k, big = el.dataset.big === '1', id = el.id;
+    if (!el.clientHeight || !el.clientWidth) return;
+    var rs = sp2Route(k); if (!rs.length) return;
+    var sig = k + '|' + rs.map(function (r) { return r.o.id; }).join(',') +
+      '|' + (document.documentElement.classList.contains('dark') ? 'd' : 'l');
+    // A RENDER THROWS THE CONTAINER AWAY AND MAKES A NEW ONE WITH THE SAME ID,
+    // so matching on the id alone kept a map that was bound to a node no
+    // longer on the page: the panel stayed empty while the map thought it was
+    // fine. The container itself has to be the one we drew into.
+    var had = SP2_MAPS[id];
+    var same = had && had.m.getContainer() === el;
+    if (same && had.sig === sig) { had.m.invalidateSize(); return; }
+    if (had) { try { had.m.remove(); } catch (e) {} delete SP2_MAPS[id]; }
+
+    var dark = document.documentElement.classList.contains('dark');
+    var m = L.map(el, { zoomControl:big, attributionControl:big,
+      scrollWheelZoom:big, dragging:true, doubleClickZoom:big, boxZoom:false,
+      keyboard:false, preferCanvas:true });
+    // OpenStreetMap's own tiles. CARTO's basemap, which shipto_map.html uses,
+    // now answers without a key with a 2KB "API KEY REQUIRED" watermark
+    // instead of a map \u2014 checked, not assumed. OSM serves one light style,
+    // so dark theme inverts it in CSS rather than asking for a second.
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      { maxZoom:19, attribution:'&copy; OpenStreetMap contributors' }).addTo(m);
+
+    var hubLL = SP2_HUB_LL[SP2_DRIVERS[k].hub];
+    var stops = rs.map(function (r) { return { ll: sp2LL(r.o.ship), r:r }; })
+                  .filter(function (x) { return x.ll; });
+    var chain = (hubLL ? [hubLL] : []).concat(stops.map(function (x) { return x.ll; }));
+
+    if (hubLL)
+      L.marker(hubLL, { icon: L.divIcon({ className:'sp2-pin-wrap',
+        iconSize:[14, 14], iconAnchor:[7, 7],
+        html:'<span class="sp2-pin hub"></span>' }) })
+        .addTo(m).bindTooltip(SP2_DRIVERS[k].hub);
+    stops.forEach(function (x, i) {
+      L.marker(x.ll, { icon: sp2PinIcon(i + 1, x.r.kind, big) }).addTo(m)
+        .bindTooltip(x.r.o.ship + ' \u00b7 ' + sp2Hhmm(x.r.eta));
+    });
+
+    // The line is painted on a canvas, which cannot read a CSS variable, so
+    // the token is resolved to a real colour here.
+    var ink = getComputedStyle(document.documentElement)
+      .getPropertyValue('--status-info').trim() || '#1d4ed8';
+    var line = L.polyline(chain, { color:ink, weight:3,
+      opacity:.85, dashArray:'5 6', interactive:false }).addTo(m);
+    m.fitBounds(L.latLngBounds(chain).pad(0.18));
+    SP2_MAPS[id] = { m:m, sig:sig, line:line };
+
+    // …then ask the road router for the real thing. Straight lines stay if it
+    // cannot be reached, which is also what happens with no network at all.
+    sp2RoadRoute(chain).then(function (road) {
+      var cur = SP2_MAPS[id];
+      if (!cur || cur.sig !== sig || !road) return;
+      cur.line.setLatLngs(road);
+      cur.line.setStyle({ dashArray:null, weight:4 });
+      cur.m.fitBounds(L.latLngBounds(road).pad(0.12));
+    }, function () {});
+  });
+}
+
+function sp2RoadRoute(chain) {
+  if (chain.length < 2) return Promise.resolve(null);
+  var key = chain.map(function (p) { return p[0].toFixed(3) + ',' + p[1].toFixed(3); }).join(';');
+  if (SP2_ROUTE_CACHE[key]) return SP2_ROUTE_CACHE[key];
+  var coords = chain.map(function (p) { return p[1] + ',' + p[0]; }).join(';');
+  var go = fetch('https://router.project-osrm.org/route/v1/driving/' + coords +
+      '?overview=full&geometries=geojson')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (!j || !j.routes || !j.routes[0]) return null;
+      return j.routes[0].geometry.coordinates.map(function (c) { return [c[1], c[0]]; });
+    })
+    .catch(function () { return null; });
+  SP2_ROUTE_CACHE[key] = go;
+  return go;
 }
 
 // Expanded, the map has room to name the stops, so it does \u2014 the small one
@@ -11401,6 +11568,25 @@ function sp2MapOpen(k) {
       '<div class="sp2-mapx-list">' + (list ||
         '<div class="sp2-v2-map-none">Nothing is on this truck yet.</div>') + '</div>' +
     '</div>', '');
+  // the sheet is laid out now, so the map has a box to draw into
+  setTimeout(sp2MapFit, 60);
+}
+
+// Free, then scheduled \u2014 the pair the V2 bar carries.
+function sp2BarRoom(k) {
+  var r = sp2RigRoom(k);
+  var free = r.over
+    ? '<span class="sp2-bq over" title="' + r.over.toLocaleString() +
+        ' gal more is scheduled than ' + SP2_DRIVERS[k].truck +
+        ' carries in one go, so the run goes back to the rack and loads again">' +
+        '<b>' + r.over.toLocaleString() + '</b> gal over</span>'
+    : '<span class="sp2-bq free" title="' + r.free.toLocaleString() +
+        ' gal of tank nothing is on yet">' +
+        '<b>' + r.free.toLocaleString() + '</b> gal free</span>';
+  var plan = '<span class="sp2-bq plan" title="' + r.plan.toLocaleString() +
+      ' gal of orders are on this rig, against ' + r.cap.toLocaleString() +
+      ' gal of tank"><b>' + r.plan.toLocaleString() + '</b> gal scheduled</span>';
+  return '<span class="sp2-v2-room">' + free + plan + '</span>';
 }
 
 function sp2RigRoomFoot(k) {
@@ -11426,7 +11612,8 @@ function sp2RigRoomFoot(k) {
   // Scheduled and loaded are the same number on a rig whose orders all fit, and
   // the pair is what makes the difference legible when they are not: 4,300 gal
   // committed to 2,800 gal of tank leaves 2,250 gal in no compartment at all.
-  var scheduled = '<span class="sp2-rig-plan" title="' + r.plan.toLocaleString() +
+  var v2 = sp2Ver === 'v2';
+  var scheduled = v2 ? '' : '<span class="sp2-rig-plan" title="' + r.plan.toLocaleString() +
       ' gal of orders are on this rig, against ' + r.cap.toLocaleString() + ' gal of tank' +
       (r.unloaded ? '. ' + r.unloaded.toLocaleString() + ' gal of it is in no compartment' : '') +
       '"><i></i><b>' + r.planPct + '%</b> · <b>' +
@@ -11455,6 +11642,7 @@ function sp2RigRoomFoot(k) {
         'the run goes back to the rack and loads again">' +
         '<i></i><b>' + r.over.toLocaleString() + ' gal</b> on load ' +
           sp2Loads(k).n + '</span>'
+    : v2 ? ''
     : '<span class="sp2-rig-free" title="' + r.free.toLocaleString() +
         ' gal may still be scheduled onto this rig">' +
         '<i></i><b>' + r.freePct + '%</b> · <b>' +
@@ -12436,6 +12624,12 @@ function sp2LaneHtml(k) {
               'stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/>' +
               '<line x1="5" y1="12" x2="19" y2="12"/></svg>Assign driver</button>') +
         '<span class="sp2-v2-bar-r">' +
+          // THE TWO NUMBERS THAT DECIDE THE NEXT MOVE ride the card's own bar,
+          // at its right, where the eye ends up (Pavan, 2026-12-18). Free
+          // first \u2014 it is what may still be added, which is the question being
+          // asked \u2014 then what is already spoken for. They leave the foot: the
+          // same fact twice in two places is two facts to keep in step.
+          sp2BarRoom(k) +
           ico2('Open ' + d.truck + (trl ? ' and ' + d.trailer : '') +
                (d.name ? ', ' + d.name : ''),
                'sp2CrewOpen(event,\'' + k + '\')',
@@ -12666,9 +12860,31 @@ function sp2RenderLanes() {
   host.classList.toggle('focus', Boolean(sp2Driver && SP2_DRIVERS[sp2Driver]));
   host.innerHTML = sp2FoldHtml() + body;
   sp2FitRig();
+  sp2MapFit();
+  var open = host.querySelector('.sp2-ln.on');
+  // V2: THE OPEN CARD FITS THE COLUMN (Pavan, 2026-12-18). It is sized to the
+  // space between the column's own top and the day bar, with the gap above
+  // and below equal to the 16px the card already keeps left and right. What
+  // does not fit scrolls INSIDE the card \u2014 the table \u2014 so the drawing, the
+  // bar, the map and the route never leave the screen. The column is only
+  // scrolled to the card when a DIFFERENT truck is opened: doing it on every
+  // render would snatch the view back while the dispatcher is reading.
+  if (sp2Ver === 'v2') {
+    host.style.paddingBottom = '';
+    if (open) {
+      open.style.height = host.clientHeight + 'px';
+      if (sp2FitTo !== sp2Driver) {
+        sp2FitTo = sp2Driver;
+        // offsetTop is measured from the nearest POSITIONED ancestor, which
+        // this column is not, so it put the card 131px above the top. The
+        // rects say where the card is against the column whatever is between.
+        var mv = open.getBoundingClientRect().top - host.getBoundingClientRect().top;
+        host.scrollTop += mv;
+      }
+    }
+  } else
   // Room under the last lane, so even that one can come to the middle of the
   // column rather than stopping wherever the list runs out.
-  var open = host.querySelector('.sp2-ln.on');
   host.style.paddingBottom = open
     ? Math.round(Math.max(0, (host.clientHeight -
                               open.getBoundingClientRect().height) / 2)) + 'px'
