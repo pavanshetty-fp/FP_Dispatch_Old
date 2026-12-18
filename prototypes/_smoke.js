@@ -1361,23 +1361,48 @@
       must(q('#sp2V2 .sp2-ln'), 'V2 took the lanes away from truck planning');
       must(!q('#sp2V2 table.sp2-dt'), 'truck planning came back as a table');
 
-      // THE SHIP-TO LEADS. The dispatcher is asking where, not which number.
+      // Four columns, in the order Pavan set them.
       const h = qa('#sp2Tl th').map(t => t.textContent.trim());
-      must(h[1] === 'Ship-to', 'the first thing read is not the ship-to');
-      ['Delivery window', 'Products', 'Gallons', 'Order'].forEach(function (c) {
-        must(h.indexOf(c) > 0, c + ' is not a column');
-      });
-      must(h.indexOf('Order') > h.indexOf('Gallons'),
-        'the order number comes before what is being delivered');
+      must(h[1] === 'Order', 'the order number is not the first column');
+      must(h[2] === 'Ship-to', 'the ship-to does not follow the order number');
+      must(h[3] === 'Distance from hub', 'the distance is not the third column');
+      must(h[4] === 'Products', 'the products are not the fourth column');
 
-      // Every row carries one line per product, and its gallons beside it.
-      const row = qa('#sp2Tl tbody tr').filter(r =>
-        r.querySelectorAll('td')[3].querySelectorAll('.sp2-v2-ln').length > 1)[0];
-      must(row, 'no order in the list carries more than one product');
-      const td = row.querySelectorAll('td');
-      must(td[3].querySelectorAll('.sp2-v2-ln').length ===
-           td[4].querySelectorAll('.sp2-v2-ln').length,
-        'the products and their gallons do not line up');
+      // EVERY ROW IS TWO LINES, and the first lines share a baseline \u2014 the
+      // pair reads as one answer only if it does.
+      const tr0 = q('#sp2Tl tbody tr');
+      must(tr0.querySelector('.sp2-v2-ship') && tr0.querySelector('.sp2-v2-when'),
+        'the ship-to and its delivery window are not one cell of two lines');
+      const top = e => Math.round(e.getBoundingClientRect().top);
+      const base = top(tr0.querySelector('.sp2-v2-ship'));
+      [['.sp2-v2-id', 'the order number'], ['.sp2-v2-p-n', 'the first product']]
+        .forEach(function (pair) {
+          must(Math.abs(top(tr0.querySelector(pair[0])) - base) <= 1,
+            pair[1] + ' does not sit on the same line as the ship-to');
+        });
+
+      // THE PRODUCTS RUN ACROSS, gallons under each \u2014 so a three-product
+      // order is no taller than a one-product order.
+      const many = qa('#sp2Tl tbody tr').filter(r =>
+        r.querySelectorAll('.sp2-v2-p').length > 1)[0];
+      must(many, 'no order in the list carries more than one product');
+      const stacks = many.querySelectorAll('.sp2-v2-p');
+      must(stacks.length === many.querySelectorAll('.sp2-v2-p-q').length,
+        'a product is missing its gallons');
+      must(Math.abs(top(stacks[0]) - top(stacks[1])) <= 1,
+        'the products are stacked, not laid out next to each other');
+      must(Math.abs(many.getBoundingClientRect().height -
+                    tr0.getBoundingClientRect().height) <= 1,
+        'an order carrying more products is taller than one carrying fewer');
+
+      // What was REQUESTED, not what the rack mixes it from.
+      const blend = SP2_ORDERS.filter(o => o.prods.some(pr => SP2_BLENDS[pr.p]))[0];
+      if (blend) {
+        const br = qa('#sp2Tl tbody tr').filter(r =>
+          (r.textContent || '').indexOf(blend.id) >= 0)[0];
+        if (br) must(br.querySelectorAll('.sp2-v2-p').length === blend.prods.length,
+          'a blend is being shown as the products the rack mixes it from');
+      }
 
       // A TABLE FILLS ITS COLUMN AND NOTHING IS CUT (the DS's own rule), and
       // the splitter cannot squeeze it until something is.
