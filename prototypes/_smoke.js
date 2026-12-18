@@ -1409,10 +1409,47 @@
         const ch = qa('#sp2V2 .sp2-ln.on .sp2-ct-head>span')
           .map(function (x) { return x.textContent.trim(); });
         must(ch[2] === 'TM', 'the tank monitor does not follow the product');
-        must(ch[ch.length - 1] === 'Top off', 'top off is not the last column');
+        must(ch[ch.length - 1] === 'Top up comp', 'top up is not the last column');
+        must(ch[4] === '', 'the unit column still has a header over "gal"');
         must(qa('#sp2V2 .sp2-ln.on .sp2-ct-top .sp2-sw').length ===
              qa('#sp2V2 .sp2-ln.on .sp2-ct-row').length,
-          'not every compartment row carries a top-off switch');
+          'not every compartment row carries a top-up switch');
+
+        // A MONITOR IS ON THE CUSTOMER'S TANK (Pavan, 2026-12-18), so topping
+        // a compartment up fills it to capacity and the monitor does not move.
+        const cRow = qa('#sp2V2 .sp2-ln.on .sp2-ct-row');
+        const cells = sp2Cells(rig);
+        const ri = cells.findIndex(function (c) {
+          return c.l.p && c.l.q > 0 && c.l.q < c.cap;
+        });
+        if (ri >= 0) {
+          const read = function () {
+            const r = qa('#sp2V2 .sp2-ln.on .sp2-ct-row')[ri];
+            return { q: r.querySelector('.sp2-cell').value,
+                     tm: r.querySelector('.sp2-ct-pct').textContent };
+          };
+          const was = read();
+          qa('#sp2V2 .sp2-ln.on .sp2-ct-row')[ri]
+            .querySelector('.sp2-ct-top .sp2-sw').click();
+          await settle(600);
+          const now = read();
+          must(Number(now.q.replace(/,/g, '')) === cells[ri].cap,
+            'topping up did not fill the compartment to its capacity');
+          must(now.tm === was.tm,
+            'topping up a compartment moved the ship-to tank monitor: ' +
+              was.tm + ' to ' + now.tm);
+          qa('#sp2V2 .sp2-ln.on .sp2-ct-row')[ri]
+            .querySelector('.sp2-ct-top .sp2-sw').click();
+          await settle(600);
+          must(read().q === was.q, 'the top-up would not come back out');
+        }
+        must(!q('#sp2V2 .sp2-ln.on .sp2-ct-btn.out'),
+          'the undo button is still on the truck unit');
+        // the gallons end where the unit begins, so the two read as one
+        must(getComputedStyle(q('#sp2V2 .sp2-ln.on .sp2-ct-row .sp2-cell'))
+               .textAlign === 'right',
+          'the gallons are not read from the right');
+        void cRow;
         must(!q('#sp2V2 .sp2-ln.on .sp2-rig-tools [title*="every compartment"]'),
           'the edit button is still on the truck unit');
         // Six columns in a quarter of the card is five columns falling off

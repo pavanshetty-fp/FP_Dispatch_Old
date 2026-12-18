@@ -2765,8 +2765,22 @@ select.sp2-dt-c{padding-right:26px;
   text-align:center;}
 .sp2-v2-map-none{flex:1;display:flex;align-items:center;justify-content:center;
   padding:16px 10px;font-size:12px;color:var(--fp-ink-3);text-align:center;}
+/* The product column was taking room the readings and the controls needed.
+   It gives some back (Pavan, 2026-12-18): the monitor, the gallons and the
+   top-up each get a little more, and the unit sits right against the box it
+   belongs to \u2014 "2,500" and "gal" are one reading, not two columns. */
 .sp2-body[data-ver="v2"] .sp2-two-l .sp2-ct.v2{
-  grid-template-columns:60px minmax(0,1fr) 46px 62px 42px 54px;}
+  grid-template-columns:50px minmax(0,1fr) 48px 70px 36px 86px;}
+/* The spacing inside the product cell is what gives, not the orders it names:
+   a compartment carrying for two of them has to be able to say both. */
+.sp2-body[data-ver="v2"] .sp2-two-l .sp2-ct.v2 .sp2-ct-p{
+  padding-left:4px;padding-right:4px;gap:6px;}
+/* the gallons read from the right, so they end where the unit begins */
+.sp2-body[data-ver="v2"] .sp2-two-l .sp2-ct.v2 .sp2-cell:not(.sp2-cell-u){
+  text-align:right;padding-right:3px;}
+.sp2-body[data-ver="v2"] .sp2-two-l .sp2-ct.v2 .sp2-cell-u{padding-left:1px;}
+.sp2-body[data-ver="v2"] .sp2-two-l .sp2-ct.v2 .sp2-ct-head>span:nth-child(4){
+  text-align:right;padding-right:3px;}
 .sp2-two-l .sp2-ct-head>span,.sp2-two-l .sp2-ct-n,.sp2-two-l .sp2-ct-p,
 .sp2-two-l .sp2-ct-f,.sp2-two-l .sp2-cell{padding-left:7px;padding-right:7px;}
 /* … but not a select: that right-hand padding is where its caret is drawn,
@@ -9988,6 +10002,36 @@ var SP2_TM_COL = {
   low:  'var(--status-failed)',
 };
 
+// A MONITOR IS ON THE CUSTOMER'S TANK, NOT ON OUR COMPARTMENT (Pavan,
+// 2026-12-18). It reads how much fuel is left in the asset we are driving to,
+// which is where the idea of how much is NEEDED comes from \u2014 and that can
+// differ from what was ordered. So the compartment's own fill is not a tank
+// monitor, and topping a compartment up moves no monitor anywhere.
+//
+// A compartment can be carrying for more than one order. The reading that
+// matters is the EMPTIEST tank it is going to: that is the one deciding
+// whether the run is early enough.
+function sp2CompTm(l) {
+  var best = null, loose = null;
+  (l.by || []).forEach(function (x) {
+    if (!(x.q > 0)) return;
+    var o = SP2_ORDERS.filter(function (y) { return y.id === x.id; })[0];
+    if (!o) return;
+    sp2AssetsFor(o).forEach(function (a) {
+      if (a.pct == null) return;
+      var hit = { pct:a.pct, name:a.name, ship:o.ship, id:o.id };
+      // A BLEND ARRIVES AS ITS PARTS. The rack mixes E10 out of UNL87 and
+      // ethanol, so a compartment can be holding "UNL87" for an order that
+      // asked for "E10" \u2014 and the tank at the far end is still the E10 one.
+      // Match the product where we can; where we cannot, the order's own
+      // emptiest tank is the one this compartment is going to.
+      if (a.p === l.p) { if (!best || a.pct < best.pct) best = hit; }
+      else if (!loose || a.pct < loose.pct) loose = hit;
+    });
+  });
+  return best || loose;
+}
+
 function sp2CompTable(k) {
   var cells = sp2Cells(k);
   // V2 ONLY (Pavan, 2026-12-18). V1 keeps the table it has; this is the
@@ -10036,15 +10080,29 @@ function sp2CompTable(k) {
         '</select>' +
       '</span>';
 
-    // The bar used to be painted the PRODUCT's colour, which made it a second
-    // reading of the same fact the swatch beside it already gave. It reads
-    // the level now, which is the one thing the monitor is for.
-    var tmc = sp2Ver === 'v2' ? SP2_TM_COL[sp2TmKind(pct)] : col;
-    var fill = '<span class="sp2-lt-c sp2-ct-f">' +
-        '<span class="sp2-ct-bar"><i style="width:' + pct +
-          '%;background:' + (c.l.q ? tmc : 'transparent') + ';"></i></span>' +
-        '<span class="sp2-ct-pct">' + pct + '%</span>' +
-      '</span>';
+    // V2 reads the CUSTOMER'S tank here; V1 keeps the compartment's own fill.
+    var tm = v2 ? sp2CompTm(c.l) : null;
+    var fill;
+    if (v2) {
+      fill = tm
+        ? '<span class="sp2-lt-c sp2-ct-f" title="' + tm.name + ' at ' + tm.ship +
+            ' is ' + tm.pct + '% full \u2014 what the monitor reads, not what is on ' +
+            'this truck">' +
+            '<span class="sp2-ct-bar"><i style="width:' + tm.pct + '%;background:' +
+              SP2_TM_COL[sp2TmKind(tm.pct)] + ';"></i></span>' +
+            '<span class="sp2-ct-pct">' + tm.pct + '%</span>' +
+          '</span>'
+        : '<span class="sp2-lt-c sp2-ct-f sp2-ct-f-none" title="' +
+            (c.l.p ? 'No monitor on the tank this is going to'
+                   : 'Nothing in this compartment to deliver') + '">' +
+            '<span class="sp2-ct-pct">\u2014</span></span>';
+    } else {
+      fill = '<span class="sp2-lt-c sp2-ct-f">' +
+          '<span class="sp2-ct-bar"><i style="width:' + pct +
+            '%;background:' + (c.l.q ? col : 'transparent') + ';"></i></span>' +
+          '<span class="sp2-ct-pct">' + pct + '%</span>' +
+        '</span>';
+    }
 
     // TOP OFF COMES OUT OF THE SHEET AND INTO THE TABLE (Pavan, 2026-12-18).
     // It was the one thing the Compartments sheet could do that this table
@@ -10061,14 +10119,15 @@ function sp2CompTable(k) {
           (can ? ' onclick="event.stopPropagation();sp2CompTop(\'' + k + '\',\'' +
                  c.u + '\',' + c.i + ')"' : ' disabled') +
           ' role="switch" aria-checked="' + (on ? 'true' : 'false') + '"' +
-          ' aria-label="Top off ' + nm + '"' +
+          ' aria-label="Top up ' + nm + '"' +
           ' title="' + (can
             ? (on
                 ? 'Take the ' + sp2TopIn(c.l).toLocaleString() +
                   ' gal of top-off back out of ' + nm
                 : 'Fill the last ' + room.toLocaleString() + ' gal of ' + nm +
-                  ' with ' + c.l.p + ' \u2014 more than the orders ask for')
-            : (!c.l.p || !c.l.q ? 'Nothing in this compartment to top off'
+                  ' with ' + c.l.p + ' \u2014 more than the orders ask for. It changes '
+                  + 'what is on the truck, not what the monitor reads')
+            : (!c.l.p || !c.l.q ? 'Nothing in this compartment to top up'
                                 : nm + ' is already full')) +
           '"></button>' +
       '</span>';
@@ -10094,7 +10153,8 @@ function sp2CompTable(k) {
 
   var head = v2
     ? '<span>Comp</span><span>Product</span><span title="Tank monitor">TM</span>' +
-      '<span>Quantity</span><span>Type</span><span>Top off</span>'
+      '<span>Quantity</span><span aria-label="Unit"></span>' +
+      '<span>Top up comp</span>'
     : '<span>Comp</span><span>Product</span><span>Quantity</span>' +
       '<span>Type</span><span title="Tank monitor">TM</span>';
 
@@ -11713,7 +11773,10 @@ function sp2RigRoomFoot(k) {
     // offered where the compartments are set \u2014 in the Compartments sheet \u2014
     // and no longer on the rig's own bar.
     '' +
-    (sp2Undo && sp2Undo.k === k
+    // UNDO IS GONE FROM V2 (Pavan, 2026-12-18). Every move this bar could
+    // undo is one the table itself reverses in place: a quantity is typed
+    // back, a top-up is the same switch pressed again.
+    (sp2Ver !== 'v2' && sp2Undo && sp2Undo.k === k
       ? '<button class="sp2-ct-btn out" onclick="event.stopPropagation();sp2LoadBack()">Undo</button>'
       : '');
   // hitching and clearing moved into the drawing's own corner, with the rest
