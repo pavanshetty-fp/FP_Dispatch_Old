@@ -1696,17 +1696,63 @@
       // over the order number
       const card = q('#sp2Tl .sp2-card.sp2-c3');
       const y = sel => card.querySelector(sel).getBoundingClientRect().top;
-      must(y('.sp2-pill') < y('.sp2-pq-row'),
-        'the assigned/unassigned pill is not above the products');
+      const bx = e => e.getBoundingClientRect();
+      // (Pavan, 2026-12-18) The total leads, named; the products follow;
+      // where and when under them; and whether it is spoken for sits with
+      // the order number on one line at the foot.
+      must(y('.sp2-c3-tot') < y('.sp2-pq-row'),
+        'the total gallons are not above the products');
+      must(card.querySelector('.sp2-c3-tot-l').textContent.trim() === 'Total gallons',
+        'the gallons at the top are not named');
+      must(/\d/.test(card.querySelector('.sp2-c3-tot-v').textContent),
+        'the total at the top says no number');
       must(y('.sp2-pq-row') < y('.sp2-c3-sec'),
         'the ship-to and window are not under the products');
       must(y('.sp2-c3-sec') < y('.sp2-c3-id'),
         'the order number is not last on the card');
-      const chipPx = parseFloat(getComputedStyle(card.querySelector('.sp2-pq-q')).fontSize);
+      // the pill and the order number share that last line
+      const pill = card.querySelector('.sp2-c3-foot .sp2-pill');
+      must(pill, 'the assigned/unassigned pill is not on the foot line');
+      must(Math.abs(bx(pill).top - bx(card.querySelector('.sp2-c3-id')).top) < 12,
+        'the pill and the order number are not on one line');
+      must(!card.querySelector('.sp2-card-top .sp2-pill'),
+        'the pill is still up in the head as well');
+      // and the menu is at the far end of the total's row
+      const dots = card.querySelector('.sp2-card-top .sp2-dots');
+      must(dots, 'no menu on the card');
+      must(Math.abs(bx(dots).top - bx(card.querySelector('.sp2-c3-tot')).top) < 24,
+        'the menu is not on the row the total is on');
+      must(bx(dots).right > bx(card.querySelector('.sp2-c3-tot')).right + 8,
+        'the menu is not at the right-hand end of that row');
+      const totPx = parseFloat(getComputedStyle(card.querySelector('.sp2-c3-tot-v')).fontSize);
       const idPx = parseFloat(getComputedStyle(card.querySelector('.sp2-c3-id')).fontSize);
-      must(idPx < chipPx, 'the order number is not read smaller than the gallons');
+      must(idPx < totPx, 'the order number is not read smaller than the total');
       must(card.querySelector('.sp2-c3-where') && card.querySelector('.sp2-c3-when'),
         'the secondary line is missing the ship-to or the window');
+
+      // THE MENU IS THE DS'S DROPDOWN, not a stack of cards in a popover.
+      dots.click(); await settle(400);
+      const pop = q('#sp2TrlPop');
+      must(pop.classList.contains('on'), 'the menu did not open');
+      must(pop.classList.contains('menu'), 'the popover is not drawn as a menu');
+      const tray = getComputedStyle(pop);
+      must(parseFloat(tray.padding) <= 6,
+        'the menu tray keeps ' + tray.padding + ' of padding, not the DS\u2019s 4px');
+      const row = pop.querySelector('.sp2-pop-item');
+      const rs = getComputedStyle(row);
+      must(rs.borderTopWidth === '0px',
+        'a menu row still has a border of its own \u2014 that is a card, not a row');
+      must(parseFloat(rs.borderTopLeftRadius) <= 7,
+        'a menu row is rounded like a card');
+      must(parseFloat(rs.marginBottom) === 0, 'the menu rows are spaced apart like cards');
+      must(parseFloat(getComputedStyle(row.querySelector('.sp2-pop-item-id')).fontSize) === 14,
+        'the menu label is not the DS\u2019s 14px');
+      must(parseFloat(getComputedStyle(row.querySelector('.sp2-pop-item-sub')).fontSize) === 12,
+        'the menu detail is not the DS\u2019s 12px');
+      const ttl = getComputedStyle(pop.querySelector('.sp2-pop-ttl'));
+      must(ttl.textTransform === 'none',
+        'the menu heading is still the 10px unit heading, not the DS menu label');
+      pop.classList.remove('on'); await settle(150);
 
       // a long order folds the rest behind a "+N" that OPENS the card, and
       // open means every chip is out and the table is under them
