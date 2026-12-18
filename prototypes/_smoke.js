@@ -1710,7 +1710,7 @@
 
       // a long order folds the rest behind a "+N" that OPENS the card, and
       // open means every chip is out and the table is under them
-      const many = SP2_ORDERS.filter(o => o.prods.length > 2)[0];
+      const many = SP2_ORDERS.filter(o => o.prods.length > SP2_CHIP_CAP)[0];
       if (many) {
         const c2 = q('#sp2Tl .sp2-card[data-id="' + many.id + '"]');
         if (c2) {
@@ -1738,6 +1738,81 @@
       sp2Driver = null; sp2VerPick('v1'); await settle(500);
       must(q('#sp2Body').dataset.rig === 'v1', 'V1 did not come back');
       must(!q('#sp2Tl .sp2-c3'), 'the V3 card is still on the V1 column');
+    });
+
+    await astep('a tank wagon drop is three to six products', async () => {
+      // (Pavan, 2026-12-18) This board is the tank wagon case: a wagon fills
+      // the three to six tanks a ship-to has in the ground on one visit. One
+      // product to one drop is the TRANSPORT case, which is a screen we have
+      // not built. So every order on the day carries three to six.
+      await resetDay(); await home();
+      SP2_ORDERS.forEach(o => {
+        must(o.prods.length >= 3 && o.prods.length <= 6,
+          o.id + ' carries ' + o.prods.length + ' product' +
+          (o.prods.length === 1 ? '' : 's') + ', not three to six');
+        const names = o.prods.map(pr => pr.p);
+        must(new Set(names).size === names.length,
+          o.id + ' asks for the same product twice \u2014 that is one tank, not two');
+        o.prods.forEach(pr => must(pr.q >= 50,
+          o.id + ' has a line of ' + pr.q + ' gal, which nobody is sent out to deliver'));
+      });
+      // all four counts are used, rather than every order coming out the same
+      const spread = new Set(SP2_ORDERS.map(o => o.prods.length));
+      must(spread.size === 4, 'the day only has ' + spread.size + ' of the four sizes');
+
+      // A RUN CANNOT RACK MORE GRADES THAN IT HAS TANKS, and what the run
+      // asks for has to be what is standing in the compartments.
+      Object.keys(SP2_DRIVERS).forEach(k => {
+        const d = SP2_DRIVERS[k], t = SP2_TRUCKS[d.truck];
+        const mine = SP2_ORDERS.filter(o => o.driver === k);
+        if (!t || !mine.length) return;
+        const tanks = t.comps.length + (d.trailer ? SP2_TRAILERS[d.trailer].caps.length : 0);
+        const grades = new Set(mine.flatMap(o => o.prods.map(pr => pr.p)));
+        must(grades.size <= tanks,
+          d.truck + ' is scheduled ' + grades.size + ' grades into ' + tanks + ' tanks');
+      });
+
+      // the colours are the market's, and every grade the day carries has one
+      const carried = [...new Set(SP2_ORDERS.flatMap(o => o.prods.map(pr => pr.p)))];
+      carried.forEach(nm => must(SP2_PROD_COLORS[nm],
+        nm + ' is carried today and has no colour of its own'));
+      must(SP2_PRODS.filter(x => x.length >= 25).length >= 6,
+        'the catalogue has no long product names to test a column with');
+
+      // V3 paints the chip in that colour rather than the plain chip wash
+      sp2VerPick('v3'); await settle(700);
+      const chip = q('#sp2Tl .sp2-pq-p');
+      must(chip, 'no product chip on a V3 card');
+      const bg = getComputedStyle(chip).backgroundColor;
+      const plain = getComputedStyle(q('#sp2Tl .sp2-card')).backgroundColor;
+      must(bg && bg !== plain && bg !== 'rgba(0, 0, 0, 0)',
+        'the product chip is not wearing the product\u2019s colour');
+      must(/rgb/.test(getComputedStyle(q('#sp2Tl .sp2-pq-p .sp2-dot')).backgroundColor),
+        'the chip\u2019s dot has no colour');
+
+      // V2 is a table, so its rows may not grow: the three paired columns
+      // show the same number and say how many they could not
+      sp2VerPick('v2'); await settle(800);
+      const hs = [...new Set(qa('#sp2Tl tbody tr').map(r => r.offsetHeight))];
+      must(hs.length === 1, 'the rows are ' + hs.join('/') + ' tall \u2014 a table has one height');
+      qa('#sp2Tl tbody tr').forEach(r => {
+        const ps = r.querySelector('.sp2-v2-ps');
+        const as = r.querySelector('.sp2-v2-as');
+        const tm = r.querySelector('.sp2-v2-tms');
+        [['products', ps], ['assets', as], ['monitors', tm]].forEach(([what, el]) => {
+          must(el.scrollHeight <= el.clientHeight + 1 &&
+               el.scrollWidth <= el.clientWidth + 1,
+            'the ' + what + ' spill out of their cell');
+        });
+        must(ps.querySelectorAll('.sp2-v2-p').length ===
+             as.querySelectorAll('.sp2-v2-a').length,
+          'the products and the tanks beside them do not line up');
+        must(ps.querySelectorAll('.sp2-v2-p').length ===
+             tm.querySelectorAll('.sp2-v2-tm').length,
+          'the products and the monitors beside them do not line up');
+      });
+
+      sp2VerPick('v1'); await settle(500);
     });
 
     await astep('the day can be narrowed to a time range, or to one time', async () => {
