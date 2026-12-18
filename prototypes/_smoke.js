@@ -1831,17 +1831,28 @@
       must(bxr(pcard).top > vbar.top, 'the breakdown opens above the bar it hangs from');
       pie.querySelector('.sp2-pie-btn').click(); await settle(200);
 
-      // 56PX ON ALL FOUR SIDES (Pavan, 2026-12-18), and the same on each.
-      const rbox = q('#sp2V2 .sp2-v2-art .sp2-rig-box');
-      const rrow = q('#sp2V2 .sp2-v2-art .sp2-rig');
-      const bb = bxr(rbox), rb = bxr(rrow);
-      const air = { l: rb.left - bb.left, r: bb.right - rb.right,
-                    t: rb.top - bb.top, b: bb.bottom - rb.bottom };
-      ['l', 'r', 't', 'b'].forEach(side => {
-        must(Math.abs(air[side] - 56) < 2,
-          'the drawing has ' + Math.round(air[side]) + 'px of air on its ' + side +
-          ' side, not 56');
+      // 28PX ON ALL FOUR SIDES (Pavan, 2026-12-19), and the same on each.
+      // It was 56 the day before; what matters either way is that the four
+      // sides agree, which is what was wrong with it to begin with.
+      // Measured to the DRAWINGS, not to the row they sit in: the row fills
+      // the box whatever the picture does, so measuring it would have passed
+      // a bobtail that was holding back a further 50px of its own at the
+      // sides \u2014 which is exactly what it was doing.
+      const airOf = () => {
+        const bb = bxr(q('#sp2V2 .sp2-v2-art .sp2-rig-box'));
+        const sv = qa('#sp2V2 .sp2-v2-art .sp2-rig svg.sp2-sv').map(bxr);
+        must(sv.length, 'the open rig is not drawn at all');
+        return { l: Math.min.apply(null, sv.map(x => x.left)) - bb.left,
+                 r: bb.right - Math.max.apply(null, sv.map(x => x.right)),
+                 t: Math.min.apply(null, sv.map(x => x.top)) - bb.top,
+                 b: bb.bottom - Math.max.apply(null, sv.map(x => x.bottom)) };
+      };
+      const airIs = (what, air) => ['l', 'r', 't', 'b'].forEach(side => {
+        must(Math.abs(air[side] - 28) < 2,
+          'the ' + what + ' drawing has ' + Math.round(air[side]) +
+          'px of air on its ' + side + ' side, not 28');
       });
+      airIs('hitched', airOf());
 
       // NOSE TO TAIL, NOT A HOLE IN THE MIDDLE (Pavan, 2026-12-18). Both
       // vehicles were drawn into one viewBox, so the trailer's box opened
@@ -1860,6 +1871,17 @@
       const hole = bxr(svs[1]).left - bxr(svs[0]).right;
       must(hole >= 0 && hole <= 20,
         'the truck and the trailer are ' + Math.round(hole) + 'px apart');
+
+      // and a bobtail, which is the case the air got wrong: one drawing,
+      // narrower than the row it sits in, so the slack shows at the sides
+      const kb = Object.keys(SP2_DRIVERS).find(x => !SP2_DRIVERS[x].trailer);
+      if (kb) {
+        sp2Driver = kb; sp2FitTo = null; sp2Render(); await settle(1400);
+        must(qa('#sp2V2 .sp2-v2-art .sp2-rig svg.sp2-sv').length === 1,
+          kb + ' is drawn as more than one vehicle');
+        airIs('bobtail', airOf());
+        sp2Driver = k; sp2FitTo = null; sp2Render(); await settle(1400);
+      }
 
       sp2Driver = null; sp2VerPick('v1'); await settle(500);
       must(q('#sp2Body').dataset.rig === 'v1', 'V1 did not come back');

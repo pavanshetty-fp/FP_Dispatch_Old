@@ -2757,13 +2757,16 @@ select.sp2-dt-c{padding-right:26px;
   border-radius:var(--r-md);background:var(--fp-surface-1b);
   box-shadow:0 8px 20px -6px rgba(3,4,5,.18);cursor:default;}
 .sp2-v2-bar .sp2-pie-pop.pinned{display:flex;}
-/* ── V3: 56px of air on all four sides of the drawing ────────
+/* ── V3: 28px of air on all four sides of the drawing ────────
    The band was padded 6px on top and 8px below, and the drawing kept a
    further 48px clear of the ratio in the corner — so it sat low in a box
    that was tight across and loose down. With the ratio gone to the bar the
    box can be padded once, the same on every side, and the pair of drawings
-   centres in what is left. */
-.sp2-body[data-ver="v3"] .sp2-v2-art .sp2-rig-box{padding:56px;}
+   centres in what is left. 56px was the first reading of "give it room" and
+   it was too much: the drawing is a wide, short picture and the air was
+   taller than it needed to be, in a card that has a table to fit under it.
+   Half of it reads as room; the rest was emptiness. (Pavan, 2026-12-19) */
+.sp2-body[data-ver="v3"] .sp2-v2-art .sp2-rig-box{padding:28px;}
 .sp2-body[data-ver="v3"] .sp2-v2-art .sp2-rig-box .sp2-rig-mid{padding-top:0;}
 
 /* ── the route moves to the right ──
@@ -11809,7 +11812,14 @@ function sp2FitRig() {
   // compartment's. Bare is a property of being drawn beside/above the table,
   // not of one container's name.
   var col = box.closest('.sp2-two-r') || box.closest('.sp2-v2-art');
-  var avail = (col ? col.clientWidth : box.clientWidth) - 2 * TK_SIDE_PAD;
+  // V3 PADS THE BAND ITSELF (Pavan, 2026-12-19), the same on all four sides,
+  // so the drawing takes exactly the room that padding leaves. Everywhere
+  // else the drawing holds back 50px of its own either side, and in V3 that
+  // was being added to the padding: a bobtail, which is one drawing narrower
+  // than the row, ended up with twice as much air at its sides as above it.
+  var mid = sp2Ver === 'v3' ? box.closest('.sp2-rig-mid') : null;
+  var avail = mid ? mid.clientWidth
+    : (col ? col.clientWidth : box.clientWidth) - 2 * TK_SIDE_PAD;
   if (avail < 160 || !SP2_DRIVERS[box.dataset.k]) return;
   var had = [].slice.call(box.querySelectorAll('.sp2-sv'));
   if (had.length && Math.abs(+had[0].getAttribute('width') - avail) < 2) return;
