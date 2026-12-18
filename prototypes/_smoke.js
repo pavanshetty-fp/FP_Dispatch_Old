@@ -1423,6 +1423,40 @@
         const u = q('#sp2V2 .sp2-ln.on .sp2-cell-u');
         must(getComputedStyle(u).backgroundImage === 'none',
           'the arrow beside gal is showing when nothing is hovered');
+
+        // THE CARD IS RE-LAID (Pavan, 2026-12-18): which truck and which
+        // driver is a bar on top; under it the rig drawn, then the table with
+        // the run beside it; the route is on the right.
+        const card = q('#sp2V2 .sp2-ln.on');
+        const bar = q('#sp2V2 .sp2-ln.on .sp2-v2-bar');
+        must(bar, 'the open truck has no bar on top');
+        must(bar.querySelector('.sp2-ln-truck-id'), 'the truck is not picked from the bar');
+        must(bar.querySelector('.sp2-v2-drv') || bar.querySelector('.sp2-ln-assign'),
+          'the driver is not picked from the bar');
+        const box = e => e.getBoundingClientRect();
+        must(box(bar).bottom <= box(q('#sp2V2 .sp2-ln.on .sp2-ln-row')).top + 1,
+          'the bar is not above the rest of the card');
+
+        const art = q('#sp2V2 .sp2-ln.on .sp2-v2-art');
+        const tbl = q('#sp2V2 .sp2-ln.on .sp2-two-l');
+        const map = q('#sp2V2 .sp2-ln.on .sp2-v2-map');
+        const rt  = q('#sp2V2 .sp2-ln.on .sp2-ln-drv.v2');
+        must(art && tbl && map && rt, 'the open truck is missing one of its four parts');
+        must(box(art).bottom <= box(tbl).top + 1,
+          'the truck drawing is not above the table');
+        must(box(map).left >= box(tbl).right - 1,
+          'the run map is not to the right of the table');
+        must(box(rt).left >= box(map).right - 1,
+          'the route is not to the right of the card');
+        must(q('#sp2V2 .sp2-ln.on .sp2-v2-map svg .sp2-v2-pin'),
+          'the run map has no stops on it');
+        // the drawing is the BARE one here, as it is beside the table in V1:
+        // the full one prints every compartment's gallons and percent, and at
+        // this size that status line runs into the next compartment.
+        const artTxt = qa('#sp2V2 .sp2-ln.on .sp2-v2-art .sp2-rig svg text')
+          .map(function (x) { return x.textContent; }).join(' ');
+        must(!/EMPTY|FULL/i.test(artTxt),
+          'the full rig drawing is being used where the bare one belongs');
       }
 
       // What was REQUESTED, not what the rack mixes it from.

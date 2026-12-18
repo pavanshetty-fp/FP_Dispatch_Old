@@ -1754,6 +1754,8 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-rt-row.early .sp2-rt-dot{border-color:var(--status-info);}
 .sp2-rt-row.late .sp2-rt-dot{border-color:var(--status-failed);}
 .sp2-rt-top{display:flex;align-items:baseline;gap:8px;}
+/* V2: the ship-to has the line to itself, so the delete sits at its end */
+.sp2-rt-top.v2 .sp2-rt-ship{flex:1;min-width:0;}
 .sp2-rt-ship{flex:1;min-width:0;font-size:12px;font-weight:600;color:var(--fp-ink-1);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .sp2-rt-eta{flex-shrink:0;font-size:12px;color:var(--fp-ink-2);font-variant-numeric:tabular-nums;}
@@ -2545,11 +2547,62 @@ select.sp2-dt-c{padding-right:26px;
    fallen off the edge, which is what it did. Stacked, the table gets the
    whole card and the drawing keeps its full width too, which suits a truck:
    it is a wide, short picture that was being squeezed into a tall box. */
-.sp2-body[data-ver="v2"] .sp2-two-row{flex-direction:column;}
-.sp2-body[data-ver="v2"] .sp2-two-l{border-right:none;
-  border-bottom:1px solid var(--fp-outline-1);}
+/* The drawing is its own band across the top of the card now, so the row
+   under it goes back to being a row: the table, and the run drawn beside it. */
+.sp2-v2-art{border-bottom:1px solid var(--fp-outline-1);}
+.sp2-v2-art .sp2-rig-box{padding:6px 10px 8px;}
+.sp2-v2-art .sp2-rig-mid{display:flex;justify-content:center;}
+.sp2-v2-art .sp2-rig{margin-top:0;padding-bottom:0;overflow:visible;
+  min-width:0;max-width:100%;flex-direction:column;align-items:center;}
+.sp2-v2-art .sp2-rig svg{max-width:100%;height:auto;}
+
+/* ── the bar across the top: which truck, and who is driving it ──
+   Picking the rig and picking the driver are the two CHOICES on this card;
+   everything below them is the work. They led the left column before, where
+   they sat on top of the route and read as part of it. */
+.sp2-v2-bar{display:flex;align-items:center;gap:8px;padding:7px 10px;
+  border-bottom:1px solid var(--fp-outline-1);background:var(--fp-surface-1a);
+  border-radius:var(--r-md) var(--r-md) 0 0;}
+.sp2-v2-bar-div{width:1px;height:18px;background:var(--fp-outline-1);}
+.sp2-v2-bar-r{margin-left:auto;display:flex;align-items:center;gap:4px;}
+.sp2-v2-drv{display:inline-flex;align-items:center;gap:7px;height:26px;
+  padding:0 7px 0 4px;border:none;border-radius:var(--r-sm);background:none;
+  font:inherit;font-size:13px;color:var(--fp-ink-1);cursor:pointer;}
+.sp2-v2-drv:hover{background:var(--fp-emphasis);}
+.sp2-v2-drv svg{color:var(--fp-ink-3);}
+
+/* ── the route moves to the right ──
+   It is the order of the day, and it now sits against the map that draws it. */
+.sp2-body[data-ver="v2"] .sp2-ln-row.v2{align-items:stretch;}
+.sp2-body[data-ver="v2"] .sp2-ln-row.v2 .sp2-ln-day{order:1;flex:1 1 0;min-width:0;}
+.sp2-body[data-ver="v2"] .sp2-ln-row.v2 .sp2-ln-drv.v2{order:2;
+  flex:0 0 168px;min-width:0;border-right:none;
+  border-left:1px solid var(--fp-outline-1);}
+
+/* ── the run drawn, beside the table ── */
+.sp2-v2-map{flex:0 0 152px;min-width:0;display:flex;flex-direction:column;
+  border-left:1px solid var(--fp-outline-1);}
+.sp2-v2-map-h{display:flex;align-items:baseline;gap:8px;height:32px;
+  padding:0 10px;background:var(--fp-table-header);
+  border-bottom:1px solid var(--fp-stroke-hairline);
+  font-size:12px;font-weight:500;color:var(--fp-ink-1);}
+.sp2-v2-map-n{margin-left:auto;font-size:11px;font-weight:400;
+  color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+/* the drawing sits under its head, not floated in the middle of a tall
+   column \u2014 the table beside it is what makes the card tall, not the run */
+.sp2-v2-map-svg{flex:0 0 auto;width:100%;padding:6px;}
+.sp2-v2-map-sp{flex:1;}
+.sp2-v2-map-ring{fill:none;stroke:var(--fp-stroke-hairline);}
+.sp2-v2-map-line{fill:none;stroke:var(--fp-outline-2);stroke-width:1.5;
+  stroke-dasharray:4 3;stroke-linejoin:round;}
+.sp2-v2-map-hub{fill:var(--fp-ink-1);}
+.sp2-v2-pin{cursor:default;}
+.sp2-v2-map-f{padding:0 10px 7px;font-size:11px;color:var(--fp-ink-3);
+  text-align:center;}
+.sp2-v2-map-none{flex:1;display:flex;align-items:center;justify-content:center;
+  padding:16px 10px;font-size:12px;color:var(--fp-ink-3);text-align:center;}
 .sp2-body[data-ver="v2"] .sp2-two-l .sp2-ct.v2{
-  grid-template-columns:46px minmax(0,1fr) 54px 58px 38px 54px;}
+  grid-template-columns:60px minmax(0,1fr) 46px 62px 42px 54px;}
 .sp2-two-l .sp2-ct-head>span,.sp2-two-l .sp2-ct-n,.sp2-two-l .sp2-ct-p,
 .sp2-two-l .sp2-ct-f,.sp2-two-l .sp2-cell{padding-left:7px;padding-right:7px;}
 /* … but not a select: that right-hand padding is where its caret is drawn,
@@ -10794,7 +10847,13 @@ function sp2FitRig() {
   if (!box) return;
   // beside the table the rig gets the column, not the card, and it is drawn
   // bare there — the same two things the lane builder decided
-  var col = box.closest('.sp2-two-r');
+  // V2 draws the rig in its own band above the table instead of beside it.
+  // The redraw used to look only for the old container, found nothing, and so
+  // redrew the FULL version — every compartment's gallons and percent — at
+  // twice the size, where the status line ran out of its box into the next
+  // compartment's. Bare is a property of being drawn beside/above the table,
+  // not of one container's name.
+  var col = box.closest('.sp2-two-r') || box.closest('.sp2-v2-art');
   var avail = (col ? col.clientWidth : box.clientWidth) - 2 * TK_SIDE_PAD;
   if (avail < 160 || !SP2_DRIVERS[box.dataset.k]) return;
   var had = [].slice.call(box.querySelectorAll('.sp2-sv'));
@@ -11088,16 +11147,24 @@ function sp2RouteHtml(k) {
         'ondrop="sp2RtDrop(event,\'' + k + '\',\'' + r.o.id + '\')" ' +
         'onclick="sp2StopPop(event,this,\'' + r.o.id + '\')">' +
         '<span class="sp2-rt-dot"></span>' +
-        '<span class="sp2-rt-top">' +
+        // V2 (Pavan, 2026-12-18): in a 168px column the ship-to and the ETA
+        // side by side left the name forty characters short \u2014 "South B\u2026".
+        // The name takes the line; the time drops to the one under it, where
+        // the order number was, and the order number moves to the tooltip.
+        '<span class="sp2-rt-top' + (sp2Ver === 'v2' ? ' v2' : '') + '">' +
           '<span class="sp2-rt-ship">' + r.o.ship + '</span>' +
-          '<span class="sp2-rt-eta">' + sp2Hhmm(r.eta) + '</span>' +
+          (sp2Ver === 'v2' ? '' :
+            '<span class="sp2-rt-eta">' + sp2Hhmm(r.eta) + '</span>') +
           '<button class="sp2-rt-x" title="Remove ' + r.o.id + ' from ' + SP2_DRIVERS[k].truck + '" ' +
             'onclick="sp2UnplanOrder(event,\'' + k + '\',\'' + r.o.id + '\')">' +
             '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
               'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
               '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>' +
         '</span>' +
-        '<span class="sp2-rt-note"><span class="sp2-rt-id">' + r.o.id + '</span> \u00b7 ' +
+        '<span class="sp2-rt-note">' +
+          (sp2Ver === 'v2'
+            ? '<span class="sp2-rt-eta">' + sp2Hhmm(r.eta) + '</span>'
+            : '<span class="sp2-rt-id">' + r.o.id + '</span>') + ' \u00b7 ' +
           '<span class="sp2-rt-v">' + r.note + '</span></span>' +
       '</div>';
   }).join('');
@@ -11163,6 +11230,87 @@ function sp2MaxCheer(k) {
     document.body.appendChild(layer);
     setTimeout(function () { layer.remove(); }, 1200);
   }, 30);
+}
+
+// ===== the run, drawn =====
+// THERE ARE NO COORDINATES IN THIS DATA (2026-12-18). A stop's distance is
+// derived from its hub and its name; nothing here knows where anything is on
+// the earth. So this is the RUN drawn, not a map of the world: the hub in the
+// middle, every stop at its true distance from it, joined in the order the
+// day runs them. The bearings are stable per ship-to but they are not real,
+// which is why the head says "Run map" and its tooltip says so plainly rather
+// than letting a dispatcher read a direction off it.
+function sp2MapHtml(k) {
+  var rs = sp2Route(k);
+  if (!rs.length)
+    return '<div class="sp2-v2-map">' +
+        '<div class="sp2-v2-map-h"><span>Run map</span></div>' +
+        '<div class="sp2-v2-map-none">Nothing is on this truck yet.</div>' +
+      '</div>';
+
+  var W = 240, H = 240, cx = W / 2, cy = H / 2;
+  var pts = rs.map(function (r, i) {
+    var t = sp2Trip(r.o, k);
+    var mi = t ? t.mi : 0;
+    // The ship-to fixes the bearing, so a stop sits in the same place every
+    // time the card is drawn; the index spreads them so two stops the same
+    // way out do not land on each other.
+    var a = (sp2Hash(r.o.ship) % 360) * Math.PI / 180 + i * 0.7;
+    return { r:r, mi:mi, a:a };
+  });
+  var far = Math.max.apply(null, pts.map(function (x) { return x.mi; })) || 1;
+  var R = 92;
+  pts.forEach(function (x) {
+    // root scaling, or one 400-mile haul pushes every local stop onto the hub
+    var rad = 16 + Math.sqrt(x.mi / far) * (R - 16);
+    x.x = cx + Math.cos(x.a) * rad;
+    x.y = cy + Math.sin(x.a) * rad * 0.82;     // the panel is wider than tall
+  });
+
+  var line = 'M' + cx + ' ' + cy + pts.map(function (x) {
+    return 'L' + x.x.toFixed(1) + ' ' + x.y.toFixed(1);
+  }).join('') + 'L' + cx + ' ' + cy;
+
+  var COL = { ok:'var(--status-success)', early:'var(--status-info)',
+              late:'var(--status-failed)' };
+  var pins = pts.map(function (x, i) {
+    var c = COL[x.r.kind] || 'var(--fp-ink-3)';
+    return '<g class="sp2-v2-pin">' +
+        '<title>' + (i + 1) + '. ' + x.r.o.ship + ' \u00b7 ' + x.mi.toFixed(1) +
+          ' mi \u00b7 ' + sp2Hhmm(x.r.eta) + '</title>' +
+        '<circle cx="' + x.x.toFixed(1) + '" cy="' + x.y.toFixed(1) +
+          '" r="9" fill="' + c + '"/>' +
+        '<text x="' + x.x.toFixed(1) + '" y="' + (x.y + 3.4).toFixed(1) +
+          '" text-anchor="middle" font-size="10" font-weight="600" ' +
+          'fill="#fff">' + (i + 1) + '</text>' +
+      '</g>';
+  }).join('');
+
+  var miles = pts.reduce(function (n, x) { return n + x.mi; }, 0);
+  var hub = (SP2_DRIVERS[k].hub || '').replace(' Hub', '');
+
+  return '<div class="sp2-v2-map">' +
+      '<div class="sp2-v2-map-h" title="The run drawn to scale from ' + hub +
+        '. Distances are the real ones; the directions are laid out to keep the ' +
+        'stops apart, not surveyed.">' +
+        '<span>Run map</span>' +
+      '</div>' +
+      '<svg class="sp2-v2-map-svg" viewBox="0 0 ' + W + ' ' + H + '" ' +
+        'role="img" aria-label="' + pts.length + ' stops out of ' + hub + '">' +
+        '<circle cx="' + cx + '" cy="' + cy + '" r="' + R +
+          '" class="sp2-v2-map-ring"/>' +
+        '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R * 0.55).toFixed(0) +
+          '" class="sp2-v2-map-ring"/>' +
+        '<path d="' + line + '" class="sp2-v2-map-line"/>' +
+        pins +
+        '<g><title>' + hub + '</title>' +
+          '<rect x="' + (cx - 7) + '" y="' + (cy - 7) + '" width="14" height="14" ' +
+            'rx="3" class="sp2-v2-map-hub"/></g>' +
+      '</svg>' +
+      '<div class="sp2-v2-map-sp"></div>' +
+      '<div class="sp2-v2-map-f">' + hub + ' \u00b7 ' + pts.length + ' stop' +
+        (pts.length === 1 ? '' : 's') + ' \u00b7 ' + Math.round(miles) + ' mi</div>' +
+    '</div>';
 }
 
 function sp2RigRoomFoot(k) {
@@ -12158,6 +12306,89 @@ function sp2LaneHtml(k) {
         }).join('') +
       '</div>' +
     '</div>';
+
+  // ===== V2: the open truck, re-laid (Pavan, 2026-12-18) =====
+  // Which truck and which driver is a CHOICE, not part of the work, so it
+  // leaves the left column and becomes a bar across the top. Under it the
+  // work reads top to bottom: the rig drawn, then its compartments as a
+  // table with the run drawn beside them. The route \u2014 the order of the day
+  // \u2014 moves to the right, where it sits against the map it describes.
+  // Only the open card changes; a shut lane is a shut lane in either version.
+  if (sp2Ver === 'v2' && k === sp2Driver && !shut) {
+    var ico2 = function (title, onclick, svg, cls) {
+      return '<button class="sp2-ico-sm' + (cls ? ' ' + cls : '') + '" title="' + title +
+        '" onclick="' + onclick + '">' + svg + '</button>';
+    };
+    var bar =
+      '<div class="sp2-v2-bar">' +
+        '<button class="sp2-grip" title="Move this lane to where its space puts it" ' +
+          'onclick="sp2MoveLane(event,\'' + k + '\')">' +
+          '<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor">' +
+          '<circle cx="3.5" cy="3" r="1.3"/><circle cx="8.5" cy="3" r="1.3"/>' +
+          '<circle cx="3.5" cy="8" r="1.3"/><circle cx="8.5" cy="8" r="1.3"/>' +
+          '<circle cx="3.5" cy="13" r="1.3"/><circle cx="8.5" cy="13" r="1.3"/></svg></button>' +
+        '<button class="sp2-ln-truck-id" title="Change the truck on this lane" ' +
+          'onclick="event.stopPropagation();sp2TruckPop(this,\'' + k + '\')">' +
+          d.truck + (trl ? ' + ' + d.trailer : '') +
+          '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+          'stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg></button>' +
+        '<span class="sp2-v2-bar-div" aria-hidden="true"></span>' +
+        (d.name
+          ? '<button class="sp2-v2-drv" title="Change the driver on ' + d.truck + '" ' +
+              'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
+              '<span class="sp2-av sp2-av-2xs">' + sp2Face(d.name) + '</span>' +
+              '<span class="sp2-ln-name">' + d.name + '</span>' +
+              '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+              'stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg></button>'
+          : '<button class="sp2-ln-assign" ' +
+              'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
+              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+              'stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/>' +
+              '<line x1="5" y1="12" x2="19" y2="12"/></svg>Assign driver</button>') +
+        '<span class="sp2-v2-bar-r">' +
+          ico2('Open ' + d.truck + (trl ? ' and ' + d.trailer : '') +
+               (d.name ? ', ' + d.name : ''),
+               'sp2CrewOpen(event,\'' + k + '\')',
+               '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+               'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+               '<polyline points="9 18 15 12 9 6"/></svg>') +
+        '</span>' +
+      '</div>';
+
+    return '<div class="sp2-ln on ' + d.state + '" data-k="' + k + '" ' +
+        'ondragover="sp2DragOver(event)" ondragleave="sp2DragLeave(event)" ' +
+        'ondrop="sp2Drop(event,\'auto\',-1,\'' + k + '\')" onclick="sp2LaneClick(\'' + k + '\')">' +
+      bar +
+      '<div class="sp2-ln-row v2">' +
+        '<div class="sp2-ln-day">' +
+          '<div class="sp2-ln-truck">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
+            '<span class="sp2-ln-comps">' + t.type + ' \u00b7 ' +
+              (caps.length + (trl ? trl.caps.length : 0)) + ' compartments' +
+              (mine.length ? '' : ' \u00b7 ' + cap.toLocaleString() + ' gal') + '</span>' +
+            (mine.length
+              ? '<span class="sp2-ln-orders">' + mine.length + ' order' +
+                  (mine.length === 1 ? '' : 's') + '</span>' + sp2LnCap(k, pct, q, cap)
+              : '') +
+          '</div>' +
+          '<div class="sp2-two">' +
+            // the rig drawn, across the whole card, above what it holds
+            '<div class="sp2-v2-art"><div class="sp2-rig-box">' +
+              sp2RigRatio(k) +
+              '<div class="sp2-rig-mid">' + sp2RigBareArt(k, 300) + '</div>' +
+            '</div></div>' +
+            '<div class="sp2-two-row">' +
+              '<div class="sp2-two-l">' + sp2CompTable(k) + '</div>' +
+              sp2MapHtml(k) +
+            '</div>' +
+            sp2RigRoomFoot(k) +
+          '</div>' +
+          warn +
+        '</div>' +
+        '<div class="sp2-ln-drv v2">' + sp2ShiftBlock(k) + sp2RouteHtml(k) + '</div>' +
+      '</div>' + ready +
+    '</div>';
+  }
 
   return '<div class="sp2-ln' + (k === sp2Driver ? ' on' : '') + ' ' + d.state + '" data-k="' + k + '" ' +
       'ondragover="sp2DragOver(event)" ondragleave="sp2DragLeave(event)" ' +
