@@ -2747,6 +2747,24 @@ select.sp2-dt-c{padding-right:26px;
   font:inherit;font-size:13px;color:var(--fp-ink-1);cursor:pointer;}
 .sp2-v2-drv:hover{background:var(--fp-emphasis);}
 .sp2-v2-drv svg{color:var(--fp-ink-3);}
+/* ── V3: the order ratio moved onto this bar ──────────────
+   Its card hung off the drawing's corner before; it hangs off the mark here,
+   which is what the mark is for. Same card, re-anchored. */
+.sp2-v2-bar .sp2-pie-wrap{margin-left:2px;}
+.sp2-v2-bar .sp2-pie-pop{display:none;position:absolute;right:-6px;left:auto;
+  top:calc(100% + 8px);z-index:60;align-items:center;gap:14px;width:max-content;
+  max-width:min(460px,70vw);padding:12px 14px;border:1px solid var(--fp-outline-1);
+  border-radius:var(--r-md);background:var(--fp-surface-1b);
+  box-shadow:0 8px 20px -6px rgba(3,4,5,.18);cursor:default;}
+.sp2-v2-bar .sp2-pie-pop.pinned{display:flex;}
+/* ── V3: 56px of air on all four sides of the drawing ────────
+   The band was padded 6px on top and 8px below, and the drawing kept a
+   further 48px clear of the ratio in the corner — so it sat low in a box
+   that was tight across and loose down. With the ratio gone to the bar the
+   box can be padded once, the same on every side, and the pair of drawings
+   centres in what is left. */
+.sp2-body[data-ver="v3"] .sp2-v2-art .sp2-rig-box{padding:56px;}
+.sp2-body[data-ver="v3"] .sp2-v2-art .sp2-rig-box .sp2-rig-mid{padding-top:0;}
 
 /* ── the route moves to the right ──
    It is the order of the day, and it now sits against the map that draws it. */
@@ -11731,10 +11749,20 @@ function sp2RigSvg(k, availPx) {
   var W = x0 + Math.max(span(truckW), trl ? span(trlW) : 0);
   // no name under the vehicle means no band to hold it
   var H = TK.H + (sp2RigBare ? 6 : TK_TAG);
-  var svg = function (inner) {
-    return '<svg class="sp2-sv" width="' + Math.round(W * TK.scale) +
+  // V3 CUTS EACH BOX TO WHAT IT HOLDS (Pavan, 2026-12-18). Both units were
+  // drawn into the SAME viewBox, which meant the trailer carried 185 units of
+  // empty tractor along its left edge. On screen that is a hole between the
+  // two drawings that no gap setting can close, because it is inside the
+  // picture. Each box now starts where its own vehicle starts and ends where
+  // it ends. The scale stays the same in both — side by side they shrink to
+  // the row in proportion to their widths — so the trailer still reads
+  // smaller than the truck pulling it, which is why they shared a box.
+  var tight = sp2Ver === 'v3';
+  var svg = function (inner, x, w) {
+    var vx = tight ? x : 0, vw = tight ? w : W;
+    return '<svg class="sp2-sv" width="' + Math.round(vw * TK.scale) +
         '" height="' + Math.round(H * TK.scale) +
-        '" viewBox="0 0 ' + W + ' ' + H + '">' + inner + '</svg>';
+        '" viewBox="' + vx + ' 0 ' + vw + ' ' + H + '">' + inner + '</svg>';
   };
 
   var out = svg(
@@ -11742,10 +11770,12 @@ function sp2RigSvg(k, availPx) {
       '" y="119" width="54" height="15.3"/>' +
     sp2Tractor(0) +
     sp2Unit(x0, truckCaps, truckW, d.load, k, 'truck', uid + 'a',
-            d.truck + ' · ' + t.type));
+            d.truck + ' · ' + t.type),
+    0, x0 + span(truckW));
   if (trl)
     out += svg(sp2Unit(x0, trlCaps, trlW, d.tload, k, 'trailer', uid + 'b',
-                       d.trailer + ' · ' + trl.type));
+                       d.trailer + ' · ' + trl.type),
+               x0, span(trlW));
   return out;
 }
 
@@ -13377,6 +13407,11 @@ function sp2LaneHtml(k) {
               'stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/>' +
               '<line x1="5" y1="12" x2="19" y2="12"/></svg>Assign driver</button>') +
         '<span class="sp2-v2-bar-r">' +
+          // THE ORDER RATIO RIDES THIS LINE IN V3 (Pavan, 2026-12-18). It is
+          // a reading, and the readings of this card are on the bar that names
+          // the rig. Off the drawing's corner, the drawing stops having to
+          // keep 48px clear of it and can sit in the middle of its own band.
+          (sp2Ver === 'v3' ? sp2RigRatio(k) : '') +
           // THE TWO NUMBERS THAT DECIDE THE NEXT MOVE ride the card's own bar,
           // at its right, where the eye ends up (Pavan, 2026-12-18). Free
           // first \u2014 it is what may still be added, which is the question being
@@ -13423,7 +13458,7 @@ function sp2LaneHtml(k) {
           '<div class="sp2-two">' +
             // the rig drawn, across the whole card, above what it holds
             '<div class="sp2-v2-art"><div class="sp2-rig-box">' +
-              sp2RigRatio(k) +
+              (sp2Ver === 'v3' ? '' : sp2RigRatio(k)) +
               '<div class="sp2-rig-mid">' + sp2RigBareArt(k, 300) + '</div>' +
             '</div></div>' +
             '<div class="sp2-two-row">' +

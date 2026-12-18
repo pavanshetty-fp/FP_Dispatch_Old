@@ -1556,6 +1556,16 @@
           must(Math.abs(box(svgs[0]).top - box(svgs[1]).top) < 24 &&
                box(svgs[1]).left > box(svgs[0]).right - 2,
             'the trailer is not drawn beside the truck');
+        // V2 IS NOT TOUCHED BY THE V3 WORK (Pavan, 2026-12-18): the order
+        // ratio stays in the drawing's corner here, and both vehicles stay
+        // in the one viewBox. Those two moved in V3 only.
+        must(q('#sp2V2 .sp2-ln.on .sp2-rig-box>.sp2-pie-wrap'),
+          'V2 has lost the order ratio from the drawing\u2019s corner');
+        must(!q('#sp2V2 .sp2-ln.on .sp2-v2-bar .sp2-pie-wrap'),
+          'the V3 order ratio has reached V2\u2019s bar');
+        if (svgs.length === 2)
+          must(svgs[0].getAttribute('viewBox') === svgs[1].getAttribute('viewBox'),
+            'V2\u2019s two vehicles are no longer drawn into one box');
         must(!qa('#sp2V2 .sp2-ln.on .sp2-v2-art .sp2-sv-p').length,
           'the drawing still names the products its colours already give');
         const cid = q('#sp2V2 .sp2-ln.on .sp2-v2-art .sp2-sv-c');
@@ -1799,6 +1809,57 @@
       const heads = qa('#sp2V2 .sp2-ln.on .sp2-ct-head>span').map(x => x.textContent);
       must(heads[2] === 'TM' && heads[heads.length - 1] === 'Top up comp',
         'V3 is not drawing V2\u2019s compartment table');
+
+      // THE ORDER RATIO IS A READING, SO IT RIDES THE READINGS' LINE
+      // (Pavan, 2026-12-18): the bar that names the truck and the driver, at
+      // its right-hand end with the rig's other tools \u2014 not hung off the
+      // drawing's corner, where the drawing had to keep 48px clear of it.
+      const bxr = e => e.getBoundingClientRect();
+      const pie = q('#sp2V2 .sp2-v2-bar .sp2-pie-wrap');
+      must(pie, 'the order ratio is not on the truck and driver line');
+      must(!q('#sp2V2 .sp2-rig-box>.sp2-pie-wrap'),
+        'the order ratio is still hanging off the drawing as well');
+      must(/order ratio/i.test(pie.textContent), 'the ratio no longer names itself');
+      const vbar = bxr(q('#sp2V2 .sp2-v2-bar'));
+      must(bxr(pie).left > vbar.left + vbar.width / 2,
+        'the order ratio is not at the right-hand end of the bar');
+      // pressing it still opens the breakdown, in its new home
+      pie.querySelector('.sp2-pie-btn').click(); await settle(300);
+      const pcard = q('#sp2V2 .sp2-v2-bar .sp2-pie-pop');
+      must(pcard && getComputedStyle(pcard).display === 'flex',
+        'the ratio\u2019s breakdown does not open on the bar');
+      must(bxr(pcard).top > vbar.top, 'the breakdown opens above the bar it hangs from');
+      pie.querySelector('.sp2-pie-btn').click(); await settle(200);
+
+      // 56PX ON ALL FOUR SIDES (Pavan, 2026-12-18), and the same on each.
+      const rbox = q('#sp2V2 .sp2-v2-art .sp2-rig-box');
+      const rrow = q('#sp2V2 .sp2-v2-art .sp2-rig');
+      const bb = bxr(rbox), rb = bxr(rrow);
+      const air = { l: rb.left - bb.left, r: bb.right - rb.right,
+                    t: rb.top - bb.top, b: bb.bottom - rb.bottom };
+      ['l', 'r', 't', 'b'].forEach(side => {
+        must(Math.abs(air[side] - 56) < 2,
+          'the drawing has ' + Math.round(air[side]) + 'px of air on its ' + side +
+          ' side, not 56');
+      });
+
+      // NOSE TO TAIL, NOT A HOLE IN THE MIDDLE (Pavan, 2026-12-18). Both
+      // vehicles were drawn into one viewBox, so the trailer's box opened
+      // with 185 units of empty tractor. Each box is cut to its own vehicle
+      // now; they still share a scale, or the trailer would come out looking
+      // bigger than the truck pulling it.
+      const svs = qa('#sp2V2 .sp2-v2-art .sp2-rig svg.sp2-sv');
+      must(svs.length === 2, 'the hitched rig is not drawn as two vehicles');
+      const vbs = svs.map(x => x.getAttribute('viewBox').split(/\s+/).map(Number));
+      must(vbs[0][0] === 0, 'the truck is not drawn from its own nose');
+      must(vbs[1][0] > 100,
+        'the trailer\u2019s box still carries the empty tractor on its left');
+      const sc = svs.map((x, i) => bxr(x).width / vbs[i][2]);
+      must(Math.abs(sc[0] - sc[1]) < 0.01,
+        'the truck and the trailer are drawn at different scales');
+      const hole = bxr(svs[1]).left - bxr(svs[0]).right;
+      must(hole >= 0 && hole <= 20,
+        'the truck and the trailer are ' + Math.round(hole) + 'px apart');
 
       sp2Driver = null; sp2VerPick('v1'); await settle(500);
       must(q('#sp2Body').dataset.rig === 'v1', 'V1 did not come back');
