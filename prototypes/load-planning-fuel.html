@@ -159,6 +159,12 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-col-orders{flex:0 0 40%;min-width:272px;border-right:1px solid var(--fp-stroke-hairline);transition:flex-basis .22s ease;background:var(--fp-surface-1b);}
 .sp2-body[data-view="v"] .sp2-col-orders{flex-basis:36%;}
 .sp2-body[data-view="v"] .sp2-tl-wrap{overflow-x:hidden;}
+/* V2 asks column 1 for seven columns of its own, so it takes back the room
+   the timeline did not need. Still draggable — this is only where it opens. */
+.sp2-body[data-ver="v2"] .sp2-col-orders{flex-basis:50%;}
+/* The timeline switch has nothing to offer a table: the table IS the view. */
+.sp2-body[data-ver="v2"] .sp2-vsw,
+.sp2-body[data-ver="v2"] #sp2AllBtn{display:none;}
 .sp2-col-unit{flex:1 1 60%;background:var(--fp-surface-1b);}
 
 /* ── One head for the whole planner ────────────────────────
@@ -1301,6 +1307,68 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-dt-u i{font-style:normal;font-size:14px;color:var(--fp-ink-3);padding-right:12px;}
 .sp2-dt-u:hover{background:var(--fp-emphasis-hover);}
 .sp2-dt-u:hover .sp2-dt-c{background:transparent;}
+
+/* ══ V2 — both columns as tables ══════════════════════════
+   V1 reads the day as cards on a timeline: good for seeing shape, slow for
+   comparing twenty of anything. V2 asks the same screen as a LIST, where
+   every row is the same shape and the eye runs down one column at a time.
+   Both are the DS data table (.sp2-dt) — nothing new is drawn here, only
+   what goes in the cells. (Pavan, 2026-12-18) */
+.sp2-v2t{width:100%;}
+.sp2-v2t .sp2-dt{table-layout:fixed;}
+.sp2-v2t td,.sp2-v2t th{overflow:hidden;text-overflow:ellipsis;}
+.sp2-v2t .sp2-dt thead th{position:sticky;top:0;z-index:3;
+  background:var(--fp-table-header);box-shadow:0 1px 0 var(--fp-stroke-hairline);}
+/* A row is a record you can open, so it takes the hand; its cells do not. */
+.sp2-v2t tbody tr.rec{cursor:pointer;}
+.sp2-v2t tbody tr.rec:hover{background:var(--fp-emphasis-hover);}
+.sp2-v2t tbody tr.rec.on{background:var(--fp-selected);}
+.sp2-v2t td{vertical-align:middle;}
+/* The lead cell: what the dispatcher is actually looking for. */
+.sp2-v2-ship{display:block;font-size:14px;color:var(--fp-ink-1);}
+.sp2-v2-addr{display:block;font-size:12px;color:var(--fp-ink-3);}
+.sp2-v2t tbody tr{height:auto;}
+.sp2-v2t tbody td{padding-top:9px;padding-bottom:9px;}
+/* Products and their gallons are two columns that must read ACROSS: line one
+   of Products is line one of Gallons. Same line box in both, so they do. */
+.sp2-v2-ln{display:flex;align-items:center;gap:7px;height:20px;font-size:14px;
+  color:var(--fp-ink-1);white-space:nowrap;}
+.sp2-v2-ln+.sp2-v2-ln{margin-top:4px;}
+.sp2-v2-ln i{flex:0 0 auto;width:8px;height:8px;border-radius:50%;}
+.sp2-v2-ln em{font-style:normal;font-size:12px;color:var(--fp-ink-3);}
+.sp2-v2-n{font-variant-numeric:tabular-nums;}
+.sp2-v2-sub{font-size:12px;color:var(--fp-ink-3);}
+.sp2-v2-id{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.sp2-v2-tick{width:38px;padding-left:12px;padding-right:0;}
+.sp2-v2-tick input{width:15px;height:15px;accent-color:var(--primary);cursor:pointer;}
+/* The truck leads its row the way it leads everywhere else; the driver signs. */
+.sp2-v2-tk{font-size:14px;font-weight:600;color:var(--fp-ink-1);white-space:nowrap;}
+.sp2-v2-drv{display:flex;align-items:center;gap:7px;white-space:nowrap;}
+.sp2-v2-drv .sp2-av{width:20px;height:20px;font-size:9px;}
+/* Scheduled reads as taken, free as room still going spare — the pair the
+   truck bar already colours this way. The share leads the gallons. */
+.sp2-v2-plan{color:var(--status-success);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.sp2-v2-free{color:var(--status-caution);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.sp2-v2-plan b,.sp2-v2-free b{font-weight:600;}
+/* The open row: the truck's own view, whole, under the row that opened it. */
+.sp2-v2t td.open{padding:0;background:var(--fp-surface-1a);
+  border-bottom:1px solid var(--fp-stroke-hairline);}
+.sp2-v2t td.open .sp2-ln{margin:0;border:none;border-radius:0;background:transparent;}
+.sp2-v2-caret{display:inline-flex;width:16px;color:var(--fp-ink-3);}
+.sp2-v2-caret svg{transition:transform .16s ease;}
+tr.rec.on .sp2-v2-caret svg{transform:rotate(90deg);}
+
+/* The version switch: which design of this screen you are reading. It is not
+   a saved view and not a filter, so it sits apart from both, at the end of
+   the row with the other screen-level controls. */
+.sp2-vr-ver{display:inline-flex;align-items:center;align-self:flex-end;
+  margin-bottom:4px;margin-left:auto;padding:2px;border-radius:var(--r-sm);
+  background:var(--muted);}
+.sp2-vr-ver button{height:22px;padding:0 10px;border:none;border-radius:calc(var(--r-sm) - 1px);
+  background:none;font:inherit;font-size:12px;font-weight:500;color:var(--fp-ink-3);
+  cursor:pointer;}
+.sp2-vr-ver button.on{background:var(--fp-surface-1b);color:var(--fp-ink-1);
+  box-shadow:0 1px 2px rgba(0,0,0,.06);}
 
 /* ── the add, hanging off the table ──────────────────────
    DS ui §10f (UV HangingAdd): a tab on the card's bottom-left corner, filled
@@ -6406,11 +6474,149 @@ function sp2BnDraw() {
         'every one with room is holding another product.') + '</span>';
 }
 
+// ══ V2 — the same day, read as two lists ══════════════════
+//  V1 is this screen as it stands: orders as cards on a timeline, trucks as
+//  lanes. It shows the SHAPE of a day well and makes you compare badly —
+//  twenty cards are twenty different outlines. V2 asks the same two questions
+//  as lists, where every row is the same shape and the eye runs down one
+//  column at a time. The data, the filters, the picking and the loading are
+//  the same underneath; only the drawing changes. (Pavan, 2026-12-18)
+var sp2Ver = 'v1';
+function sp2VerPick(v) {
+  if (sp2Ver === v) return;
+  sp2Ver = v;
+  sp2Render();
+}
+
+// ── column 1, as a list ─────────────────────────────
+//  THE SHIP-TO LEADS (Pavan, 2026-12-18). At this point in the day the
+//  dispatcher is asking WHERE they are delivering, not which number the
+//  order was filed under. So the columns run: where, when, what, how much —
+//  and the order number comes after all four, present but never the thing
+//  the eye lands on first.
+function sp2OrdTableHtml(orders) {
+  if (!orders.length)
+    return sp2ProdNone() ? ''
+      : '<div class="sp2-empty">Nothing here — try another status or shift.</div>';
+
+  var cols = '<colgroup><col style="width:39px"><col><col style="width:142px">' +
+    '<col style="width:124px"><col style="width:92px"><col style="width:96px"></colgroup>';
+  var head = '<tr>' +
+    '<th class="sp2-v2-tick"></th>' +
+    '<th>Ship-to</th><th>Delivery window</th><th>Products</th>' +
+    '<th>Gallons</th><th>Order</th></tr>';
+
+  var body = orders.map(function (o) {
+    var lines = sp2Lines(o);
+    var w = sp2Win(o), clash = sp2WinClash(o, sp2Driver);
+    var prod = lines.map(function (pr) {
+      var col = SP2_PROD_COLORS[pr.p] || 'var(--fp-ink-3)';
+      return '<span class="sp2-v2-ln"><i style="background:' + col + ';"></i>' + pr.p + '</span>';
+    }).join('');
+    var gals = lines.map(function (pr) {
+      return '<span class="sp2-v2-ln sp2-v2-n">' + pr.q.toLocaleString() + '</span>';
+    }).join('');
+    // The count is the headline the products cell carries; the names are the
+    // detail under it, so a one-product order costs one line and no count.
+    var n = lines.length;
+    var cnt = n > 1 ? '<span class="sp2-v2-sub">' + n + ' products</span>' : '';
+    var tot = n > 1
+      ? '<span class="sp2-v2-sub sp2-v2-n">' + sp2Gal(o).toLocaleString() + ' total</span>' : '';
+    return '<tr class="rec' + (sp2Picked[o.id] ? ' on' : '') + '" ' +
+        'onclick="sp2PickOrder(\'' + o.id + '\')">' +
+      '<td class="sp2-v2-tick" onclick="event.stopPropagation()">' +
+        '<input type="checkbox" ' + (sp2Picked[o.id] ? 'checked ' : '') +
+        'aria-label="Pick ' + o.id + '" onclick="sp2TogglePick(event,\'' + o.id + '\')"></td>' +
+      '<td><span class="sp2-v2-ship">' + o.ship + '</span></td>' +
+      '<td class="num"><span class="sp2-when' + (clash ? ' clash' : '') + '">' +
+          sp2Hhmm(w.from) + '\u2013' + sp2Hhmm(w.to) + '</span>' +
+          (clash ? '<span class="sp2-v2-sub">' + clash + '</span>' : '') + '</td>' +
+      '<td>' + prod + cnt + '</td>' +
+      '<td class="num">' + gals + tot + '</td>' +
+      '<td><button class="sp2-link sp2-v2-id" title="Open this order" ' +
+          'onclick="sp2OrderOpen(event,\'' + o.id + '\')">' + o.id + '</button></td>' +
+    '</tr>';
+  }).join('');
+
+  return '<div class="sp2-v2t"><table class="sp2-dt">' + cols + '<thead>' + head +
+    '</thead><tbody>' + body + '</tbody></table></div>';
+}
+
+// ── column 2, as a list that opens ────────────────────
+//  Twenty rigs read as twenty rows, which is the whole point of a list. Open
+//  one and the screen we already have — the truck drawn, its compartments,
+//  its route, what is on it — unfolds under that row. The list stays the
+//  spine; the detail is a drawer in it.
+function sp2RigTableHtml(keys) {
+  var cols = '<colgroup><col style="width:30px"><col style="width:146px"><col>' +
+    '<col style="width:72px"><col style="width:152px">' +
+    '<col style="width:152px"></colgroup>';
+  var head = '<tr><th></th><th>Truck</th><th>Driver</th>' +
+    '<th>Orders</th><th>Scheduled</th><th>Free</th></tr>';
+
+  var body = keys.map(function (k) {
+    var d = SP2_DRIVERS[k];
+    var r = sp2RigRoom(k);
+    var t = SP2_TRUCKS[d.truck] || { type:'', comps:[] };
+    var cells = sp2Cells(k);
+    var freeComps = cells.filter(function (c) { return !c.l.q; }).length;
+    var mine = SP2_ORDERS.filter(function (o) { return o.driver === k; }).length;
+    var open = k === sp2Driver;
+    // READ OFF THE BAR, NEVER COMPUTED BESIDE IT (M-072). The truck bar in
+    // the open view already says what share is scheduled and what is free;
+    // the row says the same numbers from the same place, so the list and
+    // the lane can never disagree. Working them out here a second way is
+    // what put 227% in this column the first time.
+    var row = '<tr class="rec' + (open ? ' on' : '') + '" ' +
+        'onclick="sp2V2Open(\'' + k + '\')">' +
+      '<td><span class="sp2-v2-caret"><svg width="14" height="14" viewBox="0 0 24 24" ' +
+        'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+        'stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></span></td>' +
+      '<td><span class="sp2-v2-tk">' + d.truck +
+          (d.trailer ? ' + ' + d.trailer : '') + '</span></td>' +
+      '<td><span class="sp2-v2-drv"><span class="sp2-av">' + sp2Face(d.name) + '</span>' +
+          d.name + '</span></td>' +
+      '<td class="num">' + mine + '</td>' +
+      '<td><span class="sp2-v2-plan"><b>' + r.planPct + '%</b> \u00b7 ' +
+          r.plan.toLocaleString() + ' gal</span></td>' +
+      '<td>' + (r.over
+        ? '<span class="sp2-v2-sub">' + r.over.toLocaleString() + ' gal on load ' +
+            sp2Loads(k).n + '</span>'
+        : '<span class="sp2-v2-free"><b>' + r.freePct + '%</b> \u00b7 ' +
+            r.free.toLocaleString() + ' gal</span>') + '</td>' +
+    '</tr>';
+    // THE CURRENT VIEW, UNDER THE ROW (Pavan, 2026-12-18): opening a truck
+    // gives you the screen we already have, whole — nothing is rebuilt.
+    if (open) row += '<tr><td class="open" colspan="6">' + sp2LaneHtml(k) + '</td></tr>';
+    return row;
+  }).join('');
+
+  return '<div class="sp2-v2t"><table class="sp2-dt">' + cols + '<thead>' + head +
+    '</thead><tbody>' + body + '</tbody></table></div>';
+}
+// Opening a row IS choosing the rig — the same choice a lane click makes in
+// V1, so it goes through the same gate and the same leave-check.
+function sp2V2Open(k) {
+  if (sp2Driver === k) { sp2Driver = null; sp2Render(); return; }
+  sp2LeaveRig(k, function () { sp2Driver = k; sp2Render(); });
+}
+
 function sp2RenderTimeline() {
   sp2PoolBtn();
   var orders = sp2Visible();
   var tl = document.getElementById('sp2Tl');
   tl.classList.toggle('pooled', !!sp2ShowPool);
+
+  // V2 reads the orders as a list. The timeline's own view switch has nothing
+  // to offer here — the table IS the view — so it stands down.
+  if (sp2Ver === 'v2') {
+    tl.classList.add('sp2-flow');
+    tl.style.padding = '0';
+    tl.innerHTML = sp2OrdTableHtml(orders);
+    sp2Counts();
+    sp2BnDraw();
+    return;
+  }
 
   if (sp2View !== 'h') {
     tl.classList.add('sp2-flow');
@@ -7496,6 +7702,18 @@ function sp2VrDraw() {
       '<path d="M19 12S21.9 7.6 26.2 7.6 33.5 12 33.5 12s-2.9 4.4-7.3 4.4S19 12 19 12Z"/>' +
       '<circle cx="26.2" cy="12" r="1.9"/></svg>' +
       '<span>Show applied filters</span></button>';
+
+  // WHICH DESIGN OF THIS SCREEN YOU ARE READING (Pavan, 2026-12-18). Not a
+  // saved view and not a filter — it changes how both columns are drawn, not
+  // what is in them — so it stands apart from both, at the end of the row.
+  html += '<span class="sp2-vr-ver" role="group" aria-label="Version">' +
+    ['v1', 'v2'].map(function (v) {
+      return '<button class="' + (sp2Ver === v ? 'on' : '') + '" ' +
+        'aria-pressed="' + (sp2Ver === v ? 'true' : 'false') + '" ' +
+        'title="' + (v === 'v1' ? 'Cards on a timeline, trucks as lanes'
+                                : 'Both columns as tables') + '" ' +
+        'onclick="sp2VerPick(\'' + v + '\')">' + v.toUpperCase() + '</button>';
+    }).join('') + '</span>';
 
   // The planner does not live alone — it takes the slot the shift planner
   // had on the dispatch page. This opens that page, so the screen can be
@@ -12069,6 +12287,14 @@ function sp2RenderLanes() {
     sp2FoldSync();
     return;
   }
+  if (sp2Ver === 'v2') {
+    host.classList.remove('focus');
+    host.style.paddingBottom = '';
+    host.innerHTML = sp2RigTableHtml(keys);
+    sp2FoldSync();
+    return;
+  }
+
   var w = sp2Window();
   var body = keys.map(sp2LaneHtml).join('');
 
@@ -12400,6 +12626,8 @@ function sp2ViewDriver() { sp2Toast(SP2_DRIVERS[sp2Driver].name + ' — driver d
 //  Shell
 // ══════════════════════════════════════════════════════════
 function sp2Render(){
+  var bd = document.getElementById('sp2Body');
+  if (bd) bd.dataset.ver = sp2Ver;
   sp2OutsideMap = null;         // the runs changed, so what is outside did too
   sp2DrawMap = null;            // and so did what the tanks cover
   sp2RecsCache = null;          // and so did what the board recommends
