@@ -1754,8 +1754,13 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-rt-row.early .sp2-rt-dot{border-color:var(--status-info);}
 .sp2-rt-row.late .sp2-rt-dot{border-color:var(--status-failed);}
 .sp2-rt-top{display:flex;align-items:baseline;gap:8px;}
-/* V2: the ship-to has the line to itself, so the delete sits at its end */
+/* V2: the ship-to has the line to itself, and the delete comes OUT of that
+   line. Invisible it still held 20px of it, which is a fifth of a name in a
+   212px column; it floats over the row's end now and appears on hover. */
 .sp2-rt-top.v2 .sp2-rt-ship{flex:1;min-width:0;}
+.sp2-rt-top.v2{position:relative;}
+.sp2-rt-top.v2 .sp2-rt-x{position:absolute;right:0;top:-1px;margin:0;
+  background:var(--fp-surface-1b);}
 .sp2-rt-ship{flex:1;min-width:0;font-size:12px;font-weight:600;color:var(--fp-ink-1);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .sp2-rt-eta{flex-shrink:0;font-size:12px;color:var(--fp-ink-2);font-variant-numeric:tabular-nums;}
@@ -2574,24 +2579,61 @@ select.sp2-dt-c{padding-right:26px;
 /* ── the route moves to the right ──
    It is the order of the day, and it now sits against the map that draws it. */
 .sp2-body[data-ver="v2"] .sp2-ln-row.v2{align-items:stretch;}
-.sp2-body[data-ver="v2"] .sp2-ln-row.v2 .sp2-ln-day{order:1;flex:1 1 0;min-width:0;}
+.sp2-body[data-ver="v2"] .sp2-ln-row.v2 .sp2-ln-day{order:1;flex:0 0 70%;min-width:0;}
+/* The third column is the RUN: the map above, the stops in time order under
+   it. 70/30 \u2014 what is being loaded is the bigger job and carries a table and
+   a drawing; where it goes is read, not edited. */
 .sp2-body[data-ver="v2"] .sp2-ln-row.v2 .sp2-ln-drv.v2{order:2;
-  flex:0 0 168px;min-width:0;border-right:none;
-  border-left:1px solid var(--fp-outline-1);}
+  flex:0 0 30%;min-width:0;display:flex;flex-direction:column;
+  border-right:none;border-left:1px solid var(--fp-outline-1);}
+.sp2-v2-rt{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
 
 /* ── the run drawn, beside the table ── */
-.sp2-v2-map{flex:0 0 152px;min-width:0;display:flex;flex-direction:column;
-  border-left:1px solid var(--fp-outline-1);}
+/* a third of the column is enough to read the shape of the run; the rest is
+   the stops, which is what gets worked on */
+.sp2-v2-map{flex:0 0 33%;min-height:148px;min-width:0;display:flex;
+  flex-direction:column;border-bottom:1px solid var(--fp-outline-1);}
 .sp2-v2-map-h{display:flex;align-items:baseline;gap:8px;height:32px;
   padding:0 10px;background:var(--fp-table-header);
   border-bottom:1px solid var(--fp-stroke-hairline);
   font-size:12px;font-weight:500;color:var(--fp-ink-1);}
-.sp2-v2-map-n{margin-left:auto;font-size:11px;font-weight:400;
+.sp2-v2-map-n{font-size:11px;font-weight:400;
   color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+
+/* \u2500\u2500 the map, expanded \u2500\u2500 */
+#sp2HosSheet[data-size="mapx"]{width:900px;}
+.sp2-mapx{display:flex;align-items:stretch;gap:20px;}
+.sp2-mapx-art{flex:0 0 380px;display:flex;align-items:flex-start;
+  justify-content:center;padding:4px 0;}
+.sp2-mapx-svg{width:100%;height:auto;}
+/* the run's lines pass straight through where the hub's name sits, so the
+   name carries the card's own colour as a halo and stays readable over them */
+.sp2-mapx-hub-t{fill:var(--fp-ink-3);stroke:var(--fp-surface-1b);stroke-width:3.5;
+  paint-order:stroke;}
+.sp2-mapx-list{flex:1;min-width:0;}
+.sp2-mapx-row{display:flex;align-items:baseline;gap:10px;padding:9px 0;
+  border-bottom:1px solid var(--fp-stroke-hairline);}
+.sp2-mapx-row:last-child{border-bottom:none;}
+.sp2-mapx-n{flex:0 0 20px;height:20px;display:inline-flex;align-items:center;
+  justify-content:center;border-radius:50%;background:var(--fp-ink-3);
+  color:#fff;font-size:11px;font-weight:600;}
+.sp2-mapx-row.ok .sp2-mapx-n{background:var(--status-success);}
+.sp2-mapx-row.early .sp2-mapx-n{background:var(--status-info);}
+.sp2-mapx-row.late .sp2-mapx-n{background:var(--status-failed);}
+.sp2-mapx-s{flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--fp-ink-1);}
+.sp2-mapx-id{display:block;font-size:11px;font-weight:400;color:var(--fp-ink-3);
+  font-variant-numeric:tabular-nums;}
+.sp2-mapx-mi,.sp2-mapx-t{flex:0 0 auto;font-size:12px;color:var(--fp-ink-2);
+  font-variant-numeric:tabular-nums;}
+.sp2-mapx-v{flex:0 0 96px;font-size:11px;color:var(--fp-ink-3);text-align:right;}
 /* the drawing sits under its head, not floated in the middle of a tall
    column \u2014 the table beside it is what makes the card tall, not the run */
-.sp2-v2-map-svg{flex:0 0 auto;width:100%;padding:6px;}
-.sp2-v2-map-sp{flex:1;}
+.sp2-v2-map-svg{flex:1 1 auto;width:100%;min-height:0;padding:6px;}
+.sp2-v2-map-sp{display:none;}
+.sp2-v2-map-x{margin-left:auto;width:22px;height:22px;display:inline-flex;
+  align-items:center;justify-content:center;border:none;border-radius:var(--r-sm);
+  background:none;color:var(--fp-ink-3);cursor:pointer;}
+.sp2-v2-map-x:hover{background:var(--fp-emphasis);color:var(--fp-ink-1);}
 .sp2-v2-map-ring{fill:none;stroke:var(--fp-stroke-hairline);}
 .sp2-v2-map-line{fill:none;stroke:var(--fp-outline-2);stroke-width:1.5;
   stroke-dasharray:4 3;stroke-linejoin:round;}
@@ -11240,7 +11282,7 @@ function sp2MaxCheer(k) {
 // day runs them. The bearings are stable per ship-to but they are not real,
 // which is why the head says "Run map" and its tooltip says so plainly rather
 // than letting a dispatcher read a direction off it.
-function sp2MapHtml(k) {
+function sp2MapHtml(k, big) {
   var rs = sp2Route(k);
   if (!rs.length)
     return '<div class="sp2-v2-map">' +
@@ -11248,7 +11290,7 @@ function sp2MapHtml(k) {
         '<div class="sp2-v2-map-none">Nothing is on this truck yet.</div>' +
       '</div>';
 
-  var W = 240, H = 240, cx = W / 2, cy = H / 2;
+  var W = 240, H = big ? 300 : 240, cx = W / 2, cy = H / 2;
   var pts = rs.map(function (r, i) {
     var t = sp2Trip(r.o, k);
     var mi = t ? t.mi : 0;
@@ -11259,7 +11301,7 @@ function sp2MapHtml(k) {
     return { r:r, mi:mi, a:a };
   });
   var far = Math.max.apply(null, pts.map(function (x) { return x.mi; })) || 1;
-  var R = 92;
+  var R = big ? 112 : 92;
   pts.forEach(function (x) {
     // root scaling, or one 400-mile haul pushes every local stop onto the hub
     var rad = 16 + Math.sqrt(x.mi / far) * (R - 16);
@@ -11289,11 +11331,35 @@ function sp2MapHtml(k) {
   var miles = pts.reduce(function (n, x) { return n + x.mi; }, 0);
   var hub = (SP2_DRIVERS[k].hub || '').replace(' Hub', '');
 
+  if (big)
+    return '<svg class="sp2-mapx-svg" viewBox="0 0 ' + W + ' ' + H + '" ' +
+        'role="img" aria-label="' + pts.length + ' stops out of ' + hub + '">' +
+        '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" class="sp2-v2-map-ring"/>' +
+        '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R * 0.55).toFixed(0) +
+          '" class="sp2-v2-map-ring"/>' +
+        '<path d="' + line + '" class="sp2-v2-map-line"/>' +
+        pins +
+        '<g><title>' + hub + '</title>' +
+          '<rect x="' + (cx - 8) + '" y="' + (cy - 8) + '" width="16" height="16" ' +
+            'rx="3" class="sp2-v2-map-hub"/>' +
+          '<text x="' + cx + '" y="' + (cy + 26) + '" text-anchor="middle" ' +
+            'font-size="10" class="sp2-mapx-hub-t">' + hub + '</text></g>' +
+      '</svg>';
+
   return '<div class="sp2-v2-map">' +
       '<div class="sp2-v2-map-h" title="The run drawn to scale from ' + hub +
         '. Distances are the real ones; the directions are laid out to keep the ' +
         'stops apart, not surveyed.">' +
         '<span>Run map</span>' +
+        // Small is right here \u2014 it is a glance at the shape of the run. The
+        // whole of it, with the stops named, is one press away.
+        '<button class="sp2-v2-map-x" title="See the run bigger" ' +
+          'onclick="event.stopPropagation();sp2MapOpen(\'' + k + '\')">' +
+          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" ' +
+            'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+            'stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/>' +
+            '<polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/>' +
+            '<line x1="3" y1="21" x2="10" y2="14"/></svg></button>' +
       '</div>' +
       '<svg class="sp2-v2-map-svg" viewBox="0 0 ' + W + ' ' + H + '" ' +
         'role="img" aria-label="' + pts.length + ' stops out of ' + hub + '">' +
@@ -11311,6 +11377,30 @@ function sp2MapHtml(k) {
       '<div class="sp2-v2-map-f">' + hub + ' \u00b7 ' + pts.length + ' stop' +
         (pts.length === 1 ? '' : 's') + ' \u00b7 ' + Math.round(miles) + ' mi</div>' +
     '</div>';
+}
+
+// Expanded, the map has room to name the stops, so it does \u2014 the small one
+// can only number them. Same drawing, same scale, same bearings.
+function sp2MapOpen(k) {
+  var d = SP2_DRIVERS[k]; if (!d) return;
+  var rs = sp2Route(k);
+  var list = rs.map(function (r, i) {
+    var t = sp2Trip(r.o, k);
+    return '<div class="sp2-mapx-row ' + r.kind + '">' +
+        '<span class="sp2-mapx-n">' + (i + 1) + '</span>' +
+        '<span class="sp2-mapx-s">' + r.o.ship +
+          '<span class="sp2-mapx-id">' + r.o.id + '</span></span>' +
+        '<span class="sp2-mapx-mi">' + (t ? t.mi.toFixed(1) + ' mi' : '\u2014') + '</span>' +
+        '<span class="sp2-mapx-t">' + sp2Hhmm(r.eta) + '</span>' +
+        '<span class="sp2-mapx-v">' + r.note + '</span>' +
+      '</div>';
+  }).join('');
+  sp2SheetShow('Run map \u00b7 ' + d.truck, 'mapx',
+    '<div class="sp2-mapx">' +
+      '<div class="sp2-mapx-art">' + sp2MapHtml(k, true) + '</div>' +
+      '<div class="sp2-mapx-list">' + (list ||
+        '<div class="sp2-v2-map-none">Nothing is on this truck yet.</div>') + '</div>' +
+    '</div>', '');
 }
 
 function sp2RigRoomFoot(k) {
@@ -12379,13 +12469,18 @@ function sp2LaneHtml(k) {
             '</div></div>' +
             '<div class="sp2-two-row">' +
               '<div class="sp2-two-l">' + sp2CompTable(k) + '</div>' +
-              sp2MapHtml(k) +
             '</div>' +
             sp2RigRoomFoot(k) +
           '</div>' +
           warn +
         '</div>' +
-        '<div class="sp2-ln-drv v2">' + sp2ShiftBlock(k) + sp2RouteHtml(k) + '</div>' +
+        // THE THIRD COLUMN (Pavan, 2026-12-18): where the run is read \u2014 the
+        // map above, the stops in time order below it. Beside them, in the
+        // 70% to the left, is what is being loaded.
+        '<div class="sp2-ln-drv v2">' +
+          sp2MapHtml(k) +
+          '<div class="sp2-v2-rt">' + sp2ShiftBlock(k) + sp2RouteHtml(k) + '</div>' +
+        '</div>' +
       '</div>' + ready +
     '</div>';
   }

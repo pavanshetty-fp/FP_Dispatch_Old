@@ -1444,10 +1444,31 @@
         must(art && tbl && map && rt, 'the open truck is missing one of its four parts');
         must(box(art).bottom <= box(tbl).top + 1,
           'the truck drawing is not above the table');
+        // THE THIRD COLUMN (Pavan, 2026-12-18): the map and the route are one
+        // column on the right, map above route, and it takes 30% of the card.
+        must(map.parentElement === rt || rt.contains(map),
+          'the run map is not inside the third column');
+        must(box(map).bottom <= box(q('#sp2V2 .sp2-ln.on .sp2-v2-rt')).top + 1,
+          'the map is not above the route');
         must(box(map).left >= box(tbl).right - 1,
-          'the run map is not to the right of the table');
-        must(box(rt).left >= box(map).right - 1,
-          'the route is not to the right of the card');
+          'the third column is not to the right of the table');
+        const share = box(rt).width / box(card).width;
+        must(share > 0.26 && share < 0.34,
+          'the third column is not about 30% of the card: ' + Math.round(share * 100) + '%');
+        const mapShare = box(map).height / box(rt).height;
+        must(mapShare > 0.27 && mapShare < 0.40,
+          'the map is not 30-35% of its column: ' + Math.round(mapShare * 100) + '%');
+
+        // small, and expandable
+        const xb = q('#sp2V2 .sp2-ln.on .sp2-v2-map-x');
+        must(xb, 'the map cannot be expanded');
+        xb.click(); await settle(500);
+        must(q('#sp2HosSheet.on'), 'expanding the map opened nothing');
+        must(q('#sp2HosSheet .sp2-mapx-svg'), 'the expanded map has no drawing');
+        must(qa('#sp2HosSheet .sp2-mapx-row').length === qa('#sp2V2 .sp2-ln.on .sp2-rt-row').length,
+          'the expanded map does not name every stop');
+        q('#sp2HosScrim').click(); await settle(400);
+        must(!q('#sp2HosSheet.on'), 'the expanded map would not close');
         must(q('#sp2V2 .sp2-ln.on .sp2-v2-map svg .sp2-v2-pin'),
           'the run map has no stops on it');
         // the drawing is the BARE one here, as it is beside the table in V1:
