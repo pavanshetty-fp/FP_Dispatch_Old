@@ -179,7 +179,8 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-body[data-ver="v2"] .sp2-col-orders{flex-basis:49%;min-width:820px;}
 /* The timeline switch has nothing to offer a table: the table IS the view. */
 .sp2-body[data-ver="v2"] .sp2-vsw,
-.sp2-body[data-ver="v2"] #sp2AllBtn{display:none;}
+/* Only V1's cards open, so only V1 carries the expand-every-order tool. */
+.sp2-body:not([data-ver="v1"]) #sp2AllBtn{display:none;}
 .sp2-col-unit{flex:1 1 60%;background:var(--fp-surface-1b);}
 
 /* ── One head for the whole planner ────────────────────────
@@ -1924,10 +1925,9 @@ select.sp2-dt-c{padding-right:26px;
   -webkit-mask-image:radial-gradient(circle 13px at -5px 50%,transparent 13px,#000 13.5px);
   mask-image:radial-gradient(circle 13px at -5px 50%,transparent 13px,#000 13.5px);}
 /* the rest of the products, reachable rather than merely counted */
-.sp2-pq-more{height:24px;padding:0 10px;border:1px dashed var(--fp-outline-2);
-  border-radius:9999px;background:none;font-family:inherit;font-size:12px;
-  color:var(--fp-ink-2);cursor:pointer;}
-.sp2-pq-more:hover{background:var(--fp-emphasis-hover);color:var(--fp-ink-1);}
+.sp2-pq-more{display:inline-flex;align-items:center;height:24px;padding:0 10px;
+  border:1px dashed var(--fp-outline-2);border-radius:9999px;background:none;
+  font-family:inherit;font-size:12px;color:var(--fp-ink-2);}
 
 /* Secondary: where it goes and when, on one line, in one weight below the
    chips. The name gives way before the window does — a half-read ship-to is
@@ -1943,9 +1943,11 @@ select.sp2-dt-c{padding-right:26px;
    foot — the band that also opens the table. The pill leads, since it is the
    fact that decides whether the card is yours to plan at all; the number
    follows it, present for the record. */
-.sp2-c3-id{margin-left:2px;font-size:12px;color:var(--fp-ink-3);
+.sp2-c3-id{font-size:12px;color:var(--fp-ink-3);
   font-variant-numeric:tabular-nums;white-space:nowrap;}
-.sp2-c3-foot{gap:8px;}
+.sp2-c3-foot{gap:6px;cursor:default;}
+/* the number holds the left margin, the state the right */
+.sp2-c3-state{display:flex;align-items:center;gap:6px;margin-left:auto;}
 .sp2-c3-foot .sp2-kind{width:16px;height:16px;font-size:8px;color:var(--fp-ink-3);}
 /* What the order comes to, named, at the head of the card: the number a
    dispatcher is matching against the room on a truck. The label is the quiet
@@ -3151,6 +3153,8 @@ select.sp2-dt-c{padding-right:26px;
    carries the card's bottom edge — and the table grows below it */
 .sp2-lsum.open{margin-bottom:0;border-radius:0;}
 .sp2-lsum:hover{background:var(--fp-emphasis-hover);}
+/* V3's foot opens nothing, so it does not light up under the pointer */
+.sp2-c3-foot:hover{background:none;}
 .sp2-lsum-n{font-size:14px;color:var(--fp-ink-1);white-space:nowrap;}
 .sp2-lsum-q{margin-left:auto;font-size:14px;font-weight:600;color:var(--fp-ink-1);
   font-variant-numeric:tabular-nums;white-space:nowrap;}
@@ -6673,13 +6677,17 @@ function sp2CardChips(o, style) {
   var scheduled = sp2Planned(o);
   var picked = sp2Picked[o.id] ? ' picked' : '';
   var w = sp2Win(o);
-  var open = !!sp2CardOpen[o.id];
 
+  // THE CARD DOES NOT OPEN (Pavan, 2026-12-18). What is on it closed is the
+  // whole of it: the gallons, the grades, where and when. A card that grows
+  // under the pointer makes the column jump and buys a table a dispatcher
+  // reads on the truck side anyway, so there is nothing here to expand.
+  //
   // WHAT WAS ORDERED, not what the rack mixes it from. A blend is a product
   // the customer asked for by name; its constituents are the terminal's
-  // business, and they are in the table under the foot.
+  // business, and they are not a fact of the load plan.
   var prods = o.prods;
-  var shown = open ? prods : prods.slice(0, SP2_CHIP_CAP);
+  var shown = prods.slice(0, SP2_CHIP_CAP);
   var rest = prods.length - shown.length;
 
   var chips = shown.map(function (pr) {
@@ -6699,12 +6707,12 @@ function sp2CardChips(o, style) {
         '<span class="sp2-pq-q">' + pr.q.toLocaleString() + ' ' + u + '</span>' +
       '</span>';
   }).join('');
-  // The rest are not hidden behind a number you cannot reach: the same press
-  // that opens the card's own table shows them, because that is where they
-  // are said in full.
-  if (rest > 0) chips += '<button class="sp2-pq-more" ' +
-      'onclick="sp2CardToggle(event,\'' + o.id + '\')" ' +
-      'title="Show the other ' + rest + ' on this order">+' + rest + '</button>';
+  // With nothing to open, the count is a count: it says how many more grades
+  // are on the order, and names them with their gallons on hover.
+  if (rest > 0) chips += '<span class="sp2-pq-more" title="' +
+      prods.slice(SP2_CHIP_CAP).map(function (pr) {
+        return pr.q.toLocaleString() + ' ' + sp2LineUnit(pr) + ' of ' + pr.p;
+      }).join('\n') + '">+' + rest + '</span>';
 
   return '<div class="sp2-card sp2-v3 sp2-c3 ' + (scheduled ? 'scheduled' : 'unassigned') +
       (sp2SelOrder === o.id ? ' sel' : '') + picked + '" ' + (style ? 'style="' + style + '" ' : '') +
@@ -6756,20 +6764,21 @@ function sp2CardChips(o, style) {
     sp2ShortLine(o) +
     sp2NearLine(o) +
 
-    // \u2500\u2500 last \u00b7 whether it is spoken for, and which order it was filed as \u2500\u2500
-    //  The pair of facts about the ORDER rather than about the delivery, said
-    //  together on one line at the foot \u2014 which is also the way into the
-    //  table. (Pavan, 2026-12-18)
-    '<button class="sp2-lsum sp2-c3-foot' + (open ? ' open' : '') + '" ' +
-      'onclick="sp2CardToggle(event,\'' + o.id + '\')" ' +
-      'title="' + (open ? 'Hide what is on this order' : 'Show what is on this order') + '">' +
-      '<span class="sp2-pill ' + (scheduled ? 'sp2-pill-planned' : 'sp2-pill-unplanned') + '">' +
-        (scheduled ? 'Scheduled' : 'Unassigned') + '</span>' +
-      (o.split ? '<span class="sp2-pill sp2-pill-split">Split</span>' : '') +
+    // \u2500\u2500 last \u00b7 which order it was filed as, and whether it is spoken for \u2500\u2500
+    //  The two facts about the ORDER rather than about the delivery, on one
+    //  line at the foot and pushed to its two ends: the number at the left
+    //  margin, where a column of cards can be read straight down, and the
+    //  pill at the right, where the eye picks the state off the edge without
+    //  reading anything in between. (Pavan, 2026-12-18)
+    '<div class="sp2-lsum sp2-c3-foot">' +
       '<span class="sp2-c3-id">' + o.id + '</span>' +
       '<span class="sp2-kind" title="' + o.type + '">' + o.type.charAt(0) + '</span>' +
-    '</button>' +
-    (open ? sp2CardLines(o) : '') +
+      '<span class="sp2-c3-state">' +
+        (o.split ? '<span class="sp2-pill sp2-pill-split">Split</span>' : '') +
+        '<span class="sp2-pill ' + (scheduled ? 'sp2-pill-planned' : 'sp2-pill-unplanned') + '">' +
+          (scheduled ? 'Scheduled' : 'Unassigned') + '</span>' +
+      '</span>' +
+    '</div>' +
   '</div>';
 }
 

@@ -1715,6 +1715,14 @@
       must(pill, 'the assigned/unassigned pill is not on the foot line');
       must(Math.abs(bx(pill).top - bx(card.querySelector('.sp2-c3-id')).top) < 12,
         'the pill and the order number are not on one line');
+      // and they hold the two ends of it (Pavan, 2026-12-18)
+      const foot = card.querySelector('.sp2-c3-foot');
+      must(bx(card.querySelector('.sp2-c3-id')).left - bx(foot).left < 16,
+        'the order number does not hold the left end of the foot line');
+      must(bx(foot).right - bx(pill).right < 16,
+        'the pill does not hold the right end of the foot line');
+      must(bx(card.querySelector('.sp2-c3-id')).right < bx(pill).left,
+        'the order number is not to the left of the pill');
       must(!card.querySelector('.sp2-card-top .sp2-pill'),
         'the pill is still up in the head as well');
       // and the menu is at the far end of the total's row
@@ -1754,22 +1762,33 @@
         'the menu heading is still the 10px unit heading, not the DS menu label');
       pop.classList.remove('on'); await settle(150);
 
-      // a long order folds the rest behind a "+N" that OPENS the card, and
-      // open means every chip is out and the table is under them
+      // NOTHING ON A V3 CARD OPENS (Pavan, 2026-12-18): the closed card is the
+      // whole card. A long order counts the rest it cannot show and names
+      // them on hover; the count is not a control, and the column keeps no
+      // expand-every-order tool.
       const many = SP2_ORDERS.filter(o => o.prods.length > SP2_CHIP_CAP)[0];
       if (many) {
         const c2 = q('#sp2Tl .sp2-card[data-id="' + many.id + '"]');
         if (c2) {
-          must(c2.querySelector('.sp2-pq-more'),
-            many.id + ' shows every product instead of folding the rest away');
-          c2.querySelector('.sp2-pq-more').click(); await settle(450);
+          const more = c2.querySelector('.sp2-pq-more');
+          must(more, many.id + ' shows every product instead of counting the rest');
+          must(more.tagName !== 'BUTTON', 'the +N count is still a button');
+          must((more.title.match(/\n/g) || []).length ===
+                many.prods.length - SP2_CHIP_CAP - 1,
+            'the +N count does not name every product it is standing in for');
+          const before = c2.getBoundingClientRect().height;
+          more.click(); await settle(400);
           const c3 = q('#sp2Tl .sp2-card[data-id="' + many.id + '"]');
-          must(c3.querySelectorAll('.sp2-pq').length === many.prods.length,
-            'opening the card did not show the rest of the products');
-          must(c3.querySelector('.sp2-lt'), 'the open card has no lines table');
-          sp2CardToggle(null, many.id); await settle(350);
+          must(c3.querySelectorAll('.sp2-pq').length === SP2_CHIP_CAP,
+            'pressing the count opened the card');
+          must(Math.abs(c3.getBoundingClientRect().height - before) < 2,
+            'the card changed height when the count was pressed');
+          must(!c3.querySelector('.sp2-lt'), 'a V3 card is still carrying a lines table');
         }
       }
+      must(!q('.sp2-c3 .sp2-lsum[onclick]'), 'the card foot still opens something');
+      must(getComputedStyle(q('#sp2AllBtn')).display === 'none',
+        'V3 still offers the expand-every-order tool');
 
       // and the truck column is V2's, not V1's
       const k = Object.keys(SP2_DRIVERS).find(x =>
