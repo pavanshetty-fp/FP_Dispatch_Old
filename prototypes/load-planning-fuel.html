@@ -177,6 +177,13 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    floor is the sum of what each column actually needs, measured, not guessed.
    Below it something gets cut, and the splitter must not be able to go there. */
 .sp2-body[data-ver="v2"] .sp2-col-orders{flex-basis:49%;min-width:820px;}
+/* V2 NOW HAS A TABLE ON BOTH SIDES (Pavan, 2026-12-21), so the truck column
+   needs the same kind of floor the orders column has: 632px is what its six
+   columns render at their widest — 28 for the caret, 158 for "HV-28 + TR-660",
+   179 for "Owen Fitzgerald" with a face and a chevron, 72 for Orders and 96
+   each for the two stacked readings. Dragged below that the driver is the
+   column that gives, so this is where the dragging stops. */
+.sp2-body[data-ver="v2"] .sp2-col-unit{min-width:632px;}
 /* The timeline switch has nothing to offer a table: the table IS the view. */
 .sp2-body[data-ver="v2"] .sp2-vsw,
 /* Only V1's cards open, so only V1 carries the expand-every-order tool. */
@@ -1408,6 +1415,67 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-v2-id{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 .sp2-v2-tick{width:38px;padding-left:12px;padding-right:0;}
 .sp2-v2-tick input{width:15px;height:15px;accent-color:var(--primary);cursor:pointer;}
+
+/* ── V2, column 2: the rigs as a list that opens ────────────
+   The truck leads its row the way it leads everywhere else; the driver signs.
+   Both are the same pickers the open view's bar carried, because the row IS
+   that bar now — so they keep the arrow, not the hand: they are controls, and
+   only the rest of the row navigates. */
+.sp2-v2-rigs tbody tr.rec{cursor:pointer;}
+/* the caret's column is the caret and nothing else: the table cell's own
+   12px either side is wider than the mark it holds */
+.sp2-v2-rigs td:first-child,.sp2-v2-rigs th:first-child{padding-left:7px;padding-right:7px;}
+.sp2-v2-tk{display:inline-flex;align-items:center;gap:5px;max-width:100%;
+  height:26px;padding:0 5px;border:none;border-radius:var(--r-sm);background:none;
+  font:inherit;font-size:14px;font-weight:600;color:var(--fp-ink-1);
+  white-space:nowrap;cursor:pointer;}
+.sp2-v2-rdrv{display:inline-flex;align-items:center;gap:7px;max-width:100%;
+  height:26px;padding:0 5px 0 3px;border:none;border-radius:var(--r-sm);
+  background:none;font:inherit;font-size:14px;color:var(--fp-ink-1);
+  white-space:nowrap;cursor:pointer;}
+.sp2-v2-tk:hover,.sp2-v2-rdrv:hover{background:var(--fp-emphasis);}
+.sp2-v2-tk svg,.sp2-v2-rdrv svg{flex:0 0 auto;color:var(--fp-ink-3);}
+.sp2-v2-rdrv .sp2-av{width:20px;height:20px;font-size:9px;flex:0 0 auto;}
+.sp2-v2-rdrv-n{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+/* Scheduled reads as taken, free as room still going spare — the pair the
+   open view already colours this way. The share leads the gallons. */
+/* The share leads, because that is the reading taken at a glance; the
+   quantity answers it on the line below. */
+.sp2-v2-plan,.sp2-v2-free{display:flex;flex-direction:column;gap:2px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;}
+.sp2-v2-plan b,.sp2-v2-free b{font-size:14px;font-weight:600;}
+.sp2-v2-plan b{color:var(--status-success);}
+.sp2-v2-free b{color:var(--status-caution);}
+.sp2-v2-free.over b{color:var(--status-failed);}
+.sp2-v2-plan i,.sp2-v2-free i{font-style:normal;font-size:12px;color:var(--fp-ink-3);}
+/* what can be done to the rig, at the end of the row that names it — in the
+   room the three readings leave when the row becomes the open view's panel */
+.sp2-v2-rigs td.sp2-v2-tools{overflow:visible;cursor:default;
+  text-align:right;white-space:nowrap;}
+.sp2-v2-rigs td.sp2-v2-tools>*{display:inline-flex;align-items:center;
+  vertical-align:middle;}
+.sp2-v2-rigs .sp2-v2-tools .sp2-rig-t,
+.sp2-v2-rigs .sp2-v2-tools .sp2-rig-more{width:26px;height:26px;}
+/* THE OPEN ROW IS THE PANEL THE VIEW UNDER IT READS FROM, so it holds under
+   the head instead of scrolling away. A sticky cell paints its own ground:
+   the row's selected fill has to be set on the cells, or the rows beneath
+   show through it. */
+.sp2-v2-rigs tbody tr.rec.on>td{position:sticky;top:var(--sp2-rowtop,38px);z-index:2;
+  background:var(--fp-selected);
+  box-shadow:inset 0 -1px 0 var(--fp-stroke-hairline);}
+/* The open row: the truck's own view, whole, under the row that opened it.
+   A TABLE CELL IS NOT A NEUTRAL BOX (M-058 again): .sp2-dt td sets nowrap,
+   hidden and ellipsis, and nowrap is INHERITED — so every line inside the
+   open view stopped wrapping and the ready bar's own text pushed its button
+   19px out of the card. The cell that holds a whole screen gives all three
+   back before the screen is drawn into it. */
+.sp2-v2-rigs td.open{padding:0;background:var(--fp-surface-1a);
+  border-bottom:1px solid var(--fp-stroke-hairline);
+  white-space:normal;overflow:visible;text-overflow:clip;}
+.sp2-v2-rigs td.open .sp2-ln{margin:0;border:none;border-radius:0;background:transparent;}
+.sp2-v2-caret{display:inline-flex;width:16px;color:var(--fp-ink-3);}
+.sp2-v2-caret svg{transition:transform .16s ease;}
+.sp2-v2-rigs tr.rec.on .sp2-v2-caret svg{transform:rotate(90deg);}
 
 /* The version switch: which design of this screen you are reading. It is not
    a saved view and not a filter, so it sits apart from both, at the end of
@@ -7513,6 +7581,108 @@ function sp2OrdTableHtml(orders) {
     '</thead><tbody>' + body + '</tbody></table></div>';
 }
 
+// ── V2, column 2: the rigs as a list that opens ───────────
+// Twenty rigs read as twenty rows, which is what a list is for: the day's
+// trucks compared down one set of columns. Open one and the view we already
+// have unfolds under that row — the truck drawn with its compartments, the
+// map and the route, the bar that says whether it can go.
+// THE ROW IS THE OPEN VIEW'S TOP PANEL (Pavan, 2026-12-21). The open card
+// carried a bar naming the truck and the driver, which is what the row the
+// press landed on already says. So the bar stands down in V2 and the row
+// takes its place — the truck and the driver are still pickers there, and
+// the rig's own tools move onto the row's last cell while it is open.
+function sp2RigTableHtml(keys) {
+  // Measured off the widest cell each column actually renders: the longest
+  // rig reads "HV-28 + TR-660" at 158, the longest name "Owen Fitzgerald"
+  // with a face and a chevron at 179. The two readings stack \u2014 the share
+  // over the gallons, as the orders table stacks its own pairs \u2014 because
+  // "100% \u00b7 10,500 gal" on one line costs 137 a column, and two columns of
+  // that leave the driver 26px short of its own longest name. The driver
+  // takes the slack, so the table fills the column at any width above its
+  // minimum.
+  var cols = '<colgroup><col style="width:30px"><col style="width:158px"><col>' +
+    '<col style="width:72px"><col style="width:96px">' +
+    '<col style="width:96px"></colgroup>';
+  var head = '<tr><th></th><th>Truck</th><th>Driver</th>' +
+    '<th>Orders</th><th>Scheduled</th><th>Free</th></tr>';
+  var chev = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" ' +
+    'stroke="currentColor" stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg>';
+
+  var body = keys.map(function (k) {
+    var d = SP2_DRIVERS[k];
+    var r = sp2RigRoom(k);
+    var trl = d.trailer ? SP2_TRAILERS[d.trailer] : null;
+    var mine = SP2_ORDERS.filter(function (o) { return o.driver === k; }).length;
+    var open = k === sp2Driver;
+    // READ OFF THE BAR, NEVER COMPUTED BESIDE IT (M-072). The open view
+    // already says what share is scheduled and what is free; the row says the
+    // same numbers from the same place, so the list and the rig can never
+    // disagree. Working them out here a second way is what put 227% in this
+    // column the first time.
+    var row = '<tr class="rec' + (open ? ' on' : '') + '" ' +
+        'onclick="sp2V2Open(\'' + k + '\')">' +
+      '<td><span class="sp2-v2-caret"><svg width="14" height="14" viewBox="0 0 24 24" ' +
+        'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+        'stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></span></td>' +
+      // The truck and the driver are the two CHOICES on this row, as they
+      // were on the bar: the same two pickers, in the cells that name them.
+      '<td><button class="sp2-v2-tk" title="Change the truck on this lane" ' +
+          'onclick="event.stopPropagation();sp2TruckPop(this,\'' + k + '\')">' +
+          d.truck + (trl ? ' + ' + d.trailer : '') + chev + '</button></td>' +
+      '<td>' + (d.name
+        ? '<button class="sp2-v2-rdrv" title="Change the driver on ' + d.truck + '" ' +
+            'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
+            '<span class="sp2-av">' + sp2Face(d.name) + '</span>' +
+            '<span class="sp2-v2-rdrv-n">' + d.name + '</span>' + chev + '</button>'
+        : '<button class="sp2-ln-assign" ' +
+            'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
+            'Assign driver</button>') + '</td>' +
+      // WHILE THE ROW IS THE OPEN VIEW'S TOP PANEL IT CARRIES THE RIG'S TOOLS
+      // (Pavan, 2026-12-21), and they take the three cells of readings \u2014
+      // orders, scheduled, free \u2014 because the truck unit directly under the
+      // row says all three again in its own head. The same number twice, a
+      // row apart, is two numbers to keep in step; what cannot be read
+      // anywhere else is what the rig can be told to do.
+      (open
+        ? '<td class="sp2-v2-tools" colspan="3" onclick="event.stopPropagation()">' +
+            sp2RigTools(k) +
+            '<button class="sp2-ico-sm" title="Open ' + d.truck +
+              (trl ? ' and ' + d.trailer : '') + (d.name ? ', ' + d.name : '') +
+              '" onclick="sp2CrewOpen(event,\'' + k + '\')">' +
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" ' +
+              'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+              'stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>' +
+            '</button>' +
+          '</td>'
+        : '<td class="num">' + mine + '</td>' +
+          '<td><span class="sp2-v2-plan"><b>' + r.planPct + '%</b>' +
+              '<i>' + r.plan.toLocaleString() + ' gal</i></span></td>' +
+          '<td>' + (r.over
+            ? '<span class="sp2-v2-free over" title="' + r.over.toLocaleString() +
+                ' gal more is scheduled than ' + d.truck + ' carries in one go, ' +
+                'so the run goes back to the rack and loads again \u2014 load ' +
+                sp2Loads(k).n + '"><b>Over</b><i>' + r.over.toLocaleString() +
+                ' gal</i></span>'
+            : '<span class="sp2-v2-free"><b>' + r.freePct + '%</b>' +
+                '<i>' + r.free.toLocaleString() + ' gal</i></span>') + '</td>') +
+    '</tr>';
+    // THE CURRENT VIEW, UNDER THE ROW (Pavan, 2026-12-21): opening a truck
+    // gives the screen we already have, whole — nothing is rebuilt, and the
+    // row above it stands in for the bar it used to carry.
+    if (open) row += '<tr class="sp2-v2-oc"><td class="open" colspan="6">' +
+      sp2LaneHtml(k) + '</td></tr>';
+    return row;
+  }).join('');
+
+  return '<div class="sp2-v2t sp2-v2-rigs"><table class="sp2-dt">' + cols +
+    '<thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+}
+// Opening a row IS choosing the rig — the same choice a lane click makes in
+// V1, so it goes through the same gate and the same leave-check.
+function sp2V2Open(k) {
+  if (sp2Driver === k) { sp2Driver = null; sp2FitTo = null; sp2Render(); return; }
+  sp2LeaveRig(k, function () { sp2Driver = k; sp2Render(); });
+}
 
 function sp2RenderTimeline() {
   sp2PoolBtn();
@@ -13441,10 +13611,14 @@ function sp2LaneHtml(k) {
         '</span>' +
       '</div>';
 
+    // IN V2 THE ROW IS THE BAR (Pavan, 2026-12-21). The open view sits under
+    // the row that opened it, and that row already names the truck and the
+    // driver and carries the rig's tools — so the bar would be the same panel
+    // twice, one line apart. V3 has no row over it and keeps its own.
     return '<div class="sp2-ln on ' + d.state + '" data-k="' + k + '" ' +
         'ondragover="sp2DragOver(event)" ondragleave="sp2DragLeave(event)" ' +
         'ondrop="sp2Drop(event,\'auto\',-1,\'' + k + '\')" onclick="sp2LaneClick(\'' + k + '\')">' +
-      bar +
+      (sp2Ver === 'v2' ? '' : bar) +
       '<div class="sp2-ln-row v2">' +
         '<div class="sp2-ln-day">' +
           '<div class="sp2-ln-truck">' +
@@ -13643,6 +13817,39 @@ function sp2RenderLanes() {
   sp2DrvCounts(keys.length);
   sp2RecsCount();
   if (!keys.length) { host.innerHTML = '<div class="sp2-empty">No driver matches that.</div>'; return; }
+
+  // V2 READS THE RIGS AS A LIST (Pavan, 2026-12-21). The table is also how a
+  // truck is chosen, so it comes before the empty state below: there is no
+  // "pick a truck" to show when the picking is the screen.
+  if (sp2Ver === 'v2') {
+    host.classList.remove('focus');
+    host.style.paddingBottom = '';
+    host.innerHTML = sp2RigTableHtml(keys);
+    sp2FitRig();
+    sp2MapFit();
+    var oc = host.querySelector('.sp2-ln.on');
+    var orow = host.querySelector('.sp2-v2-rigs tbody tr.rec.on');
+    var ohead = host.querySelector('.sp2-v2-rigs thead');
+    if (oc && orow) {
+      // The head holds at the top of the column and the open row holds under
+      // it, so the panel the open view reads from never scrolls away. Its
+      // height is measured, not guessed, and handed to the rule as a value.
+      var headH = Math.round(ohead ? ohead.getBoundingClientRect().height : 0);
+      host.style.setProperty('--sp2-rowtop', headH + 'px');
+      var rowH = Math.round(orow.getBoundingClientRect().height);
+      // the open view takes the column, less the two bands standing over it
+      oc.style.height = Math.max(320, host.clientHeight - headH - rowH) + 'px';
+      if (sp2FitTo !== sp2Driver) {
+        sp2FitTo = sp2Driver;
+        var mv = orow.getBoundingClientRect().top -
+                 host.getBoundingClientRect().top - headH;
+        host.scrollTop += mv;
+      }
+    }
+    sp2FoldSync();
+    return;
+  }
+
   // Nothing is being loaded here, so nothing is picked: the column asks for a
   // driver rather than showing twenty rigs with no part to play.
   if (!sp2UnassignedOnly() && !SP2_DRIVERS[sp2Driver]) {

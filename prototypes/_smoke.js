@@ -1348,18 +1348,41 @@
     });
 
     await astep('V2 reads the orders as a list, beside the truck planning', async () => {
-      // (Pavan, 2026-12-18) V2 changes ONE column. The orders become a list,
-      // because comparing sixty cards is what a table is for. The truck
-      // column keeps the design it had — planning a rig is reading a drawing
-      // and a route, not comparing rows.
+      // (Pavan, 2026-12-21) V2 is a table on BOTH sides now. The orders
+      // become a list because comparing sixty cards is what a table is for,
+      // and the rigs become one for the same reason: twenty trucks compared
+      // down one set of columns. Opening a rig unfolds the view we already
+      // have under its row, and that row stands in for the bar the view used
+      // to carry.
       await resetDay(); await home();
       sp2Driver = null; sp2VerPick('v1'); await settle(350);
       must(!q('#sp2Tl table'), 'V1 is drawing the orders as a table');
+      must(!q('#sp2V2 table.sp2-dt'), 'V1 is drawing the rigs as a table');
 
       sp2VerPick('v2'); await settle(500);
       must(q('#sp2Tl table'), 'V2 did not draw the orders as a table');
-      must(q('#sp2V2 .sp2-ln'), 'V2 took the lanes away from truck planning');
-      must(!q('#sp2V2 table.sp2-dt'), 'truck planning came back as a table');
+      must(q('#sp2V2 .sp2-v2-rigs table.sp2-dt'),
+        'V2 did not draw truck planning as a table');
+      const rigH = qa('#sp2V2 .sp2-v2-rigs thead th').map(x => x.textContent.trim());
+      must(rigH[1] === 'Truck' && rigH[2] === 'Driver' && rigH[3] === 'Orders' &&
+           rigH[4] === 'Scheduled' && rigH[5] === 'Free',
+        'the rig table is not Truck \u00b7 Driver \u00b7 Orders \u00b7 Scheduled \u00b7 Free');
+      must(qa('#sp2V2 .sp2-v2-rigs tbody tr.rec').length === sp2DriverKeys().length,
+        'the rig table is not one row to a rig the column is showing');
+      // EVERY COLUMN FITS WHAT IT RENDERS. The two readings stack for this
+      // reason: on one line "100% \u00b7 10,500 gal" took the width the driver
+      // needs, and the longest name was cut to make room.
+      const tight = [];
+      qa('#sp2V2 .sp2-v2-rigs tbody tr.rec>td, #sp2V2 .sp2-v2-rigs thead th')
+        .forEach(td => {
+          if (td.scrollWidth > td.clientWidth + 1)
+            tight.push('"' + td.textContent.trim().slice(0, 20) + '"');
+          [].slice.call(td.querySelectorAll('*')).forEach(e => {
+            if (e.clientWidth && e.scrollWidth > e.clientWidth + 1)
+              tight.push('"' + e.textContent.trim().slice(0, 20) + '"');
+          });
+        });
+      must(!tight.length, 'the rig table cuts ' + tight.slice(0, 3).join(', '));
 
       // Four columns, in the order Pavan set them.
       const h = qa('#sp2Tl th').map(t => t.textContent.trim());
@@ -1403,7 +1426,41 @@
         return SP2_DRIVERS[x].trailer && SP2_ORDERS.some(function (o) { return o.driver === x; });
       })[0];
       if (rig) {
-        sp2Driver = rig; sp2Render(); await settle(500);
+        sp2Driver = rig; sp2FitTo = null; sp2Render(); await settle(900);
+
+        // THE ROW IS THE OPEN VIEW'S TOP PANEL (Pavan, 2026-12-21). The view
+        // unfolds in a cell of the same table, directly under the row that
+        // opened it, and the bar that used to name the truck and the driver
+        // over it is gone \u2014 the row says both already. The row keeps the two
+        // pickers and takes on the rig's tools, and it holds under the head
+        // while the view is open, or it would not be a panel at all.
+        const orow = q('#sp2V2 .sp2-v2-rigs tbody tr.rec.on');
+        must(orow, 'no row is marked as the open one');
+        must(qa('#sp2V2 .sp2-v2-rigs tbody tr.rec.on').length === 1,
+          'more than one rig row reads as open');
+        const ocell = q('#sp2V2 .sp2-v2-rigs td.open');
+        must(ocell, 'the open view is not in a cell of the rig table');
+        must(ocell.querySelector('.sp2-ln.on'), 'the open cell holds no rig view');
+        must(ocell.getBoundingClientRect().top >= orow.getBoundingClientRect().bottom - 1,
+          'the open view is not under the row that opened it');
+        must(!q('#sp2V2 .sp2-v2-bar'),
+          'the open view still carries its own bar over the row that names it');
+        must(orow.querySelector('.sp2-v2-tk') && orow.querySelector('.sp2-v2-rdrv'),
+          'the row lost the truck or the driver picker');
+        must(orow.querySelector('.sp2-v2-tools .sp2-rig-t'),
+          'the rig\u2019s tools are not on the row that stands for its bar');
+        // the three readings give their cells to the tools, because the unit
+        // directly below says all three again in its own head
+        must(orow.querySelectorAll(':scope>td').length === 4,
+          'the open row still carries its readings beside the tools');
+        must(q('#sp2V2 .sp2-ln.on .sp2-ln-truck .sp2-v2-room'),
+          'the truck unit no longer reads free and scheduled');
+        const ost = getComputedStyle(orow.querySelector('td'));
+        must(ost.position === 'sticky', 'the open row does not hold as a panel');
+        // and the pickers are controls, so they keep the arrow
+        must(getComputedStyle(orow.querySelector('.sp2-v2-tk')).cursor === 'pointer',
+          'the truck picker is not offering itself as a control');
+
         const ctab = q('#sp2V2 .sp2-ln.on .sp2-ct');
         must(ctab, 'the open truck has no compartments table');
         const ch = qa('#sp2V2 .sp2-ln.on .sp2-ct-head>span')
@@ -1464,17 +1521,13 @@
           'the arrow beside gal is showing when nothing is hovered');
 
         // THE CARD IS RE-LAID (Pavan, 2026-12-18): which truck and which
-        // driver is a bar on top; under it the rig drawn, then the table with
-        // the run beside it; the route is on the right.
+        // driver reads over it \u2014 on the row, in V2 \u2014 and under that the rig
+        // drawn, then the table with the run beside it; the route is on the
+        // right.
         const card = q('#sp2V2 .sp2-ln.on');
-        const bar = q('#sp2V2 .sp2-ln.on .sp2-v2-bar');
-        must(bar, 'the open truck has no bar on top');
-        must(bar.querySelector('.sp2-ln-truck-id'), 'the truck is not picked from the bar');
-        must(bar.querySelector('.sp2-v2-drv') || bar.querySelector('.sp2-ln-assign'),
-          'the driver is not picked from the bar');
         const box = e => e.getBoundingClientRect();
-        must(box(bar).bottom <= box(q('#sp2V2 .sp2-ln.on .sp2-ln-row')).top + 1,
-          'the bar is not above the rest of the card');
+        must(box(orow).bottom <= box(q('#sp2V2 .sp2-ln.on .sp2-ln-row')).top + 1,
+          'the panel is not above the rest of the view');
 
         const art = q('#sp2V2 .sp2-ln.on .sp2-v2-art');
         const tbl = q('#sp2V2 .sp2-ln.on .sp2-two-l');
@@ -1591,33 +1644,33 @@
              qa('#sp2Tl tbody tr:first-child .sp2-v2-p').length,
           'an order names a different number of tanks than products');
 
-        // THE OPEN CARD FITS THE COLUMN, with the same gap top and bottom as
-        // left and right, and nothing but the table scrolls (Pavan, 2026-12-18)
+        // THE OPEN VIEW FILLS WHAT THE COLUMN LEAVES under the head and the
+        // row standing over it, and nothing but the table scrolls (Pavan,
+        // 2026-12-18; re-measured for the row, 2026-12-21).
         const host = q('#sp2V2'), hb = box(host);
-        const barB = box(q('#sp2V2 .sp2-ln.on .sp2-v2-bar'));
-        const tail = q('#sp2V2 .sp2-ln.on .sp2-ln-ready') ||
-                     q('#sp2V2 .sp2-ln.on .sp2-ln-row.v2');
-        const gap = { t: barB.top - hb.top, l: barB.left - hb.left,
-                      b: hb.bottom - box(tail).bottom, r: hb.right - box(tail).right };
-        must(Math.abs(gap.t - gap.l) < 2 && Math.abs(gap.b - gap.l) < 2 &&
-             Math.abs(gap.r - gap.l) < 2,
-          'the open card does not keep the same gap all round: ' +
-            JSON.stringify({ t: Math.round(gap.t), r: Math.round(gap.r),
-                             b: Math.round(gap.b), l: Math.round(gap.l) }));
+        const vTop = box(q('#sp2V2 .sp2-ln.on'));
+        // re-read: everything above has re-rendered the column more than once
+        const orow2 = q('#sp2V2 .sp2-v2-rigs tbody tr.rec.on');
+        must(Math.abs(vTop.top - box(orow2).bottom) < 2,
+          'the open view does not start where its row ends');
+        must(vTop.bottom <= hb.bottom + 2,
+          'the open view runs past the foot of the column');
+        must(hb.bottom - vTop.bottom < 24,
+          'the open view leaves ' + Math.round(hb.bottom - vTop.bottom) +
+          'px of the column unused under it');
         const two = q('#sp2V2 .sp2-ln.on .sp2-two-l');
         must(getComputedStyle(two).overflowY === 'auto',
           'the compartments table is not the thing that scrolls');
-        ['.sp2-v2-art', '.sp2-v2-map', '.sp2-v2-bar'].forEach(function (sel) {
+        ['.sp2-v2-art', '.sp2-v2-map'].forEach(function (sel) {
           const e = q('#sp2V2 .sp2-ln.on ' + sel);
           must(e && e.scrollHeight <= e.clientHeight + 1,
             sel + ' scrolls, and only the table should');
         });
 
-        // the bar reads as a card, and carries what can be DONE to the rig
-        const barCs = getComputedStyle(q('#sp2V2 .sp2-ln.on .sp2-v2-bar'));
-        must(barCs.borderTopWidth !== '0px', 'the top bar has no rim, so it is not a card');
-        must(qa('#sp2V2 .sp2-ln.on .sp2-v2-bar .sp2-rig-t').length >= 3,
-          'what can be done to the rig is not on the card that names it');
+        // what can be DONE to the rig is on the row that names it, and in
+        // one place only
+        must(qa('#sp2V2 .sp2-v2-rigs tr.rec.on .sp2-v2-tools .sp2-rig-t').length >= 3,
+          'what can be done to the rig is not on the row that names it');
         must(!qa('#sp2V2 .sp2-ln.on .sp2-rig-foot .sp2-rig-t').length,
           'the rig buttons are still under the table as well');
 
@@ -1632,7 +1685,7 @@
         const qs = qa('#sp2V2 .sp2-ln.on .sp2-ln-truck .sp2-v2-room .sp2-bq');
         must(qs.length === 2 && /free|over/.test(qs[0].className) &&
              /plan/.test(qs[1].className),
-          'free does not come before scheduled on the bar');
+          'free does not come before scheduled on the head');
       }
 
       // What was REQUESTED, not what the rack mixes it from.
