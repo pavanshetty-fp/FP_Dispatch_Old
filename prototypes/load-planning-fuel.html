@@ -2794,6 +2794,28 @@ select.sp2-dt-c{padding-right:26px;
    say it. Short, small and once: a head-shake, not an alarm. The ring is what
    makes it readable on a row, where a few pixels of travel on their own would
    look like a repaint. */
+/* ── a second load, in two beats ───────────────────────
+   First the unit the order went into draws a blue ring round itself — blue,
+   not green or red, because nothing went right or wrong: something is being
+   pointed at. It fades in and out rather than snapping, so it reads as the
+   screen speaking and not as an error. Then, and only then, the mark where
+   the run breaks blinks. */
+@keyframes sp2-ld-ring{0%{outline-color:transparent;}
+  14%{outline-color:var(--status-info);}76%{outline-color:var(--status-info);}
+  100%{outline-color:transparent;}}
+.sp2-ld-ring{outline:2px solid var(--status-info);outline-offset:-1px;
+  animation:sp2-ld-ring .9s ease-in-out both;}
+@keyframes sp2-ld-blink{0%,100%{background:var(--fp-table-header);
+    box-shadow:inset 0 0 0 1px var(--fp-outline-1);}
+  50%{background:color-mix(in oklab,var(--status-info) 18%,transparent);
+    box-shadow:inset 0 0 0 1px var(--status-info),
+      0 0 0 2px color-mix(in oklab,var(--status-info) 34%,transparent);}}
+.sp2-ld-blink{animation:sp2-ld-blink .42s ease-in-out 3;}
+.sp2-ld-blink .sp2-rt-load-t,.sp2-ld-blink>svg{color:var(--status-info);}
+@media (prefers-reduced-motion: reduce){
+  .sp2-ld-ring{animation:none;}
+  .sp2-ld-blink{animation:none;box-shadow:inset 0 0 0 1px var(--status-info);}}
+
 @keyframes sp2-refuse{
   0%,100%{transform:translateX(0);}
   15%{transform:translateX(-6px);}
@@ -5827,6 +5849,40 @@ function sp2NewLoad(k, o, alsoN) {
   sp2Render();
   sp2Toast('Creating a new load · ' + o.id + ' rides load ' + ln + ' on ' +
     d.truck + (alsoN ? ' · ' + alsoN + ' more waiting' : ''));
+  if (sp2Ver === 'v3') sp2FlashNewLoad(k, ln);
+}
+
+// \u2500\u2500 a second load, said in two beats \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+// TWO THINGS HAPPENED, SO SAY THEM ONE AT A TIME (Pavan, 2026-12-21). The
+// truck took the order, AND the day it is having just became two trips. Said
+// together they are a flicker nobody reads. So: the unit the order went into
+// outlines itself in blue first, and only once that is done does the mark
+// where the run breaks blink, a few times, to say that is the new part.
+var SP2_LD_RING = 900, SP2_LD_BLINK = 1300;
+function sp2FlashNewLoad(k, n) {
+  requestAnimationFrame(function () {
+    var ln = document.querySelector('#sp2V2 .sp2-ln.on[data-k="' + k + '"]');
+    var unit = ln && ln.querySelector('.sp2-ln-day');
+    if (!unit) return;
+    unit.classList.remove('sp2-ld-ring');
+    void unit.offsetWidth;                     // start the run, do not resume it
+    unit.classList.add('sp2-ld-ring');
+    setTimeout(function () { unit.classList.remove('sp2-ld-ring'); }, SP2_LD_RING);
+
+    // \u2500\u2500 beat two \u2500\u2500
+    setTimeout(function () {
+      var ln2 = document.querySelector('#sp2V2 .sp2-ln.on[data-k="' + k + '"]');
+      if (!ln2) return;
+      var mark = ln2.querySelector('.sp2-rt-load[data-ld="' + n + '"]') ||
+                 ln2.querySelector('.sp2-rt-load');
+      if (!mark) return;
+      mark.scrollIntoView({ block:'nearest', behavior:'smooth' });
+      mark.classList.remove('sp2-ld-blink');
+      void mark.offsetWidth;
+      mark.classList.add('sp2-ld-blink');
+      setTimeout(function () { mark.classList.remove('sp2-ld-blink'); }, SP2_LD_BLINK);
+    }, SP2_LD_RING);
+  });
 }
 // SPLITTING IS NOT A THING LOAD PLANNING DOES (Pavan, 2026-12-16) — fuel or
 // lubes. An order is a whole thing: it goes on this load or it rides the next
@@ -12663,7 +12719,7 @@ function sp2RouteHtml(k) {
   var lds = sp2Loads(k), brk = {};
   lds.breaks.forEach(function (b) { brk[b.id] = b.n; });
   var mark = function (n) {
-    return '<div class="sp2-rt-load">' +
+    return '<div class="sp2-rt-load" data-ld="' + n + '">' +
         '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
           'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
           '<path d="M3 12h7"/><path d="M7 8l-4 4 4 4"/><rect x="12" y="6" width="9" height="12" rx="2"/>' +

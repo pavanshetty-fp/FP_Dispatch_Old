@@ -2225,6 +2225,76 @@
       sp2ThemeFlip(); await settle(600);
     });
 
+    // A SECOND LOAD, SAID IN TWO BEATS (Pavan, 2026-12-21). The unit rings
+    // blue first; only once that is over does the mark where the run breaks
+    // blink. V3 only \u2014 V1 and V2 are not being worked on.
+    await astep('a new load rings the unit, then blinks its mark', async () => {
+      sp2VerPick('v3'); await settle(700);
+
+      // a rig and two orders of the same grades that together overflow it
+      const key = o => o.prods.map(pr => pr.p).sort().join('|');
+      const free = SP2_ORDERS.filter(o => !o.driver);
+      const by = {};
+      free.forEach(o => { (by[key(o)] = by[key(o)] || []).push(o); });
+      let pick = null;
+      Object.keys(SP2_DRIVERS).some(k => {
+        const cap = sp2RigRoom(k).free;
+        return Object.keys(by).some(g => {
+          const os = by[g];
+          if (os.length < 2) return false;
+          if (!os[0].prods.every(pr => sp2RigTakes(k, pr.p))) return false;
+          for (let i = 0; i < os.length; i++) for (let j = i + 1; j < os.length; j++)
+            if (sp2Gal(os[i]) <= cap && sp2Gal(os[i]) + sp2Gal(os[j]) > cap) {
+              pick = { k, a:os[i].id, b:os[j].id }; return true;
+            }
+          return false;
+        });
+      });
+      must(pick, 'no rig and pair of orders in the day would make a second load');
+
+      const ev = id => ({ preventDefault(){}, stopPropagation(){},
+        dataTransfer:{ getData(){ return id; } } });
+      sp2Driver = pick.k; sp2Render(); await settle(700);
+      sp2Drop(ev(pick.a), 'auto', -1, pick.k); await settle(900);
+      must(sp2Loads(pick.k).n === 1, 'the first order did not simply ride load 1');
+
+      // \u2500\u2500 the drop that makes it two \u2500\u2500
+      sp2Drop(ev(pick.b), 'auto', -1, pick.k);
+      await settle(320);
+      const ring = q('.sp2-ld-ring');
+      must(ring, 'the unit did not ring when the second load was made');
+      must(ring.classList.contains('sp2-ln-day'),
+        'the ring is not on the unit, it is on .' + String(ring.className).split(' ')[0]);
+      const col = getComputedStyle(ring).outlineColor;
+      const rgb = col.match(/\d+/g).map(Number);
+      must(rgb[2] > rgb[0] + 40 && rgb[2] > rgb[1] + 40,
+        'the ring is not blue \u2014 ' + col);
+      must(parseFloat(getComputedStyle(ring).outlineWidth) >= 1.5, 'the ring is too fine to see');
+      must(!q('.sp2-ld-blink'), 'the mark is blinking while the unit is still ringing');
+
+      // \u2500\u2500 and only then, beat two \u2500\u2500
+      await settle(700);
+      must(!q('.sp2-ld-ring'), 'the ring is still up after its 0.9s');
+      must(sp2Loads(pick.k).n === 2, 'the second order did not make a second load');
+      const mk = q('.sp2-ld-blink');
+      must(mk, 'the mark did not blink once the ring was done');
+      must(mk.classList.contains('sp2-rt-load'),
+        'what blinked is not the load mark');
+      must(mk.dataset.ld === '2', 'the mark that blinked is load ' + mk.dataset.ld + ', not load 2');
+      const an = getComputedStyle(mk);
+      must(parseFloat(an.animationIterationCount) >= 2 && parseFloat(an.animationIterationCount) <= 5,
+        'the mark blinks ' + an.animationIterationCount + ' times, not a few');
+
+      // and it ends: neither beat is left on the screen
+      await settle(1500);
+      must(!q('.sp2-ld-ring') && !q('.sp2-ld-blink'), 'a beat was left running');
+
+      // the other versions are not given this
+      must(/sp2Ver === 'v3'/.test(String(sp2NewLoad)),
+        'the two beats are not held to V3');
+      await home();
+    });
+
     // TWO CARD DESIGNS INSIDE V3 (Pavan, 2026-12-21), to try against each
     // other. Design 2 leads with the order number and its state, then where
     // and when, then the whole delivery as a table with the gallons due into
