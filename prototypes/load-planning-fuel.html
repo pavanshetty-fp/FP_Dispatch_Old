@@ -3097,15 +3097,19 @@ select.sp2-dt-c{padding-right:26px;
    right, and the cursor walks it. */
 #sp2HosSheet[data-size="dep"]{width:980px;}
 .sp2-dep{padding:4px 2px 2px;}
-/* ONE BLOCK PER LOAD, STACKED IN THE ORDER THEY RUN (Pavan, 2026-12-21):
-   the rig comes back to the rack and starts again full, so each load gets
-   its own truck, its own read-out and its own rail. The head is the panel's
-   own section head \u2014 the same one the map and the route wear. */
-.sp2-dep-ld+.sp2-dep-ld{margin-top:26px;padding-top:22px;
-  border-top:1px solid var(--fp-outline-1);}
+/* ONE TRUCK, ONE RUN (Pavan, 2026-12-21). Drawn once per load, the same rig
+   stood on the sheet three times and the day read as three separate things.
+   It is one truck and one day: a single rail carries the whole run, and
+   where the rig turns back to the rack the rail says so and the tanks fill
+   again. The head is the panel's own section head \u2014 the same one the map
+   and the route wear. */
 .sp2-dep-hd{display:flex;align-items:baseline;gap:8px;
   font-size:12px;font-weight:400;color:var(--fp-ink-3);margin-bottom:4px;}
 .sp2-dep-hd-n{margin-left:auto;font-variant-numeric:tabular-nums;}
+/* which load the cursor is standing in, said once, beside where it is */
+.sp2-dep-r-l{align-self:center;padding:2px 9px;border-radius:9999px;
+  background:var(--chip);font-size:12px;font-weight:600;color:var(--fp-ink-1);
+  white-space:nowrap;}
 .sp2-dep-art{display:flex;justify-content:center;align-items:center;
   min-height:216px;padding:14px 0 6px;}
 .sp2-dep-art .sp2-rig{flex-wrap:wrap;justify-content:center;gap:10px 18px;max-width:100%;}
@@ -3142,6 +3146,18 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-dep-s.late.on .sp2-dep-s-d{background:var(--status-failed);border-color:var(--status-failed);}
 /* a stop the truck cannot fill: the figure says so, and so does its colour */
 .sp2-dep-s.short .sp2-dep-s-u{color:var(--status-caution);}
+/* THE RACK IS NOT A STOP. It is where the run begins and, on a day with
+   more than one load, where it begins again \u2014 so it takes only the width
+   its words need and wears a square mark instead of a round one, and a
+   turn-back is ruled off on both sides to read as a break in the run. */
+.sp2-dep-s.rack{flex:0 0 auto;min-width:0;padding-left:14px;padding-right:14px;
+  justify-content:flex-start;}
+.sp2-dep-s.rack .sp2-dep-s-d{border-radius:3px;background:var(--fp-ink-1);
+  border-color:var(--fp-ink-1);}
+.sp2-dep-s.reload{background:var(--fp-surface-1a);}
+.sp2-dep-s.reload+.sp2-dep-s{border-left-color:var(--fp-outline-1);}
+.sp2-dep-s.reload{border-left:1px solid var(--fp-outline-1);}
+.sp2-dep-s.rack .sp2-dep-s-t,.sp2-dep-s.rack.past .sp2-dep-s-t{color:var(--fp-ink-1);}
 .sp2-dep-note{margin:8px 0 2px;padding:10px 13px;border-radius:var(--r-md);
   background:var(--fp-surface-1a);font-size:12px;line-height:1.5;color:var(--fp-ink-3);}
 .sp2-mapx{display:flex;align-items:stretch;gap:20px;height:520px;}
@@ -13420,87 +13436,120 @@ function sp2DepOff(k, li, i) {
   return q;
 }
 
-var sp2DepK = null, sp2DepN = {};
+var sp2DepK = null, sp2DepN = 0;
+
+// ONE TRUCK, ONE RUN (Pavan, 2026-12-21). Drawing the rig once per load put
+// the same truck on the sheet three times and made the day read as three
+// separate things. It is one truck and one day: the run goes along a single
+// rail, and where the rig turns back to the rack the rail says so and the
+// tanks fill again for the load that follows. The drawing never moves; only
+// what is in it does.
+function sp2DepFlat(k) {
+  var out = [];
+  sp2DepSets(k).forEach(function (st, li) {
+    // THE RACK MARK EARNS ITS WIDTH (Pavan, 2026-12-21). "Back at the rack"
+    // took as much of the rail as a stop did, and the stop names \u2014 the one
+    // thing on the rail that is hard to guess \u2014 were cut to "Morris Group
+    // \u2014 U\u2026". The mark is the load number and nothing else; what it means
+    // is in its tooltip, and in the read-out when the cursor is on it.
+    out.push({ li:li, n:0, load:st.n, rack:true, lab:'Load ' + st.n,
+      tip:li ? SP2_DRIVERS[k].truck + ' turns back to the rack and loads again'
+             : SP2_DRIVERS[k].truck + ' leaves the rack with load 1' });
+    st.stops.forEach(function (r, i) {
+      var off = sp2DepOff(k, li, i), asked = sp2Gal(r.o);
+      out.push({ li:li, n:i + 1, load:st.n, kind:r.kind, short:off < asked,
+        lab:r.o.ship,
+        // a long ship-to ellipses on the rail; the whole name is a hover away
+        tip:r.o.ship + ' \u00b7 ' + r.o.id + (off < asked
+          ? ' \u2014 ' + off.toLocaleString() + ' gal aboard of the ' +
+            asked.toLocaleString() + ' it asked for' : ''),
+        sub:sp2Hhmm(r.eta) + ' \u00b7 ' + off.toLocaleString() +
+            (off < asked ? ' of ' + asked.toLocaleString() : '') + ' gal off' });
+    });
+  });
+  return out;
+}
+
 function sp2DepOpen(k) {
   sp2DepK = k;
-  sp2DepN = {};
+  sp2DepN = 0;
   sp2SheetShow('Run depletion \u00b7 ' + SP2_DRIVERS[k].truck, 'dep', sp2DepHtml(k));
-  sp2DepSets(k).forEach(function (st, li) { sp2DepDraw(li); });
+  sp2DepDraw();
 }
 function sp2DepHtml(k) {
-  var sets = sp2DepSets(k), d = SP2_DRIVERS[k];
+  var d = SP2_DRIVERS[k], steps = sp2DepFlat(k), sets = sp2DepSets(k);
   var hub = (d.hub || '').replace(' Hub', '');
-  var step = function (li, n, lab, sub, kind) {
-    return '<button class="sp2-dep-s' + (kind ? ' ' + kind : '') + '" data-n="' + n + '" ' +
-        'onmouseenter="sp2DepTo(' + li + ',' + n + ')" ' +
-        'onfocus="sp2DepTo(' + li + ',' + n + ')" ' +
-        'onclick="sp2DepTo(' + li + ',' + n + ')">' +
-        '<span class="sp2-dep-s-d"></span>' +
-        '<span class="sp2-dep-s-t">' + lab + '</span>' +
-        '<span class="sp2-dep-s-u">' + sub + '</span>' +
-      '</button>';
-  };
-  return '<div class="sp2-dep">' + sets.map(function (st, li) {
-    var gal = st.stops.reduce(function (a, r, i) { return a + sp2DepOff(k, li, i); }, 0);
-    var want = st.stops.reduce(function (a, r) { return a + sp2Gal(r.o); }, 0);
-    return '<section class="sp2-dep-ld" data-li="' + li + '">' +
-        '<div class="sp2-dep-hd">' +
-          '<span>Load ' + st.n + (li ? '' : ' \u00b7 out of ' + hub) + '</span>' +
-          '<span class="sp2-dep-hd-n">' + st.stops.length + ' stop' +
-            (st.stops.length === 1 ? '' : 's') + ' \u00b7 ' +
-            gal.toLocaleString() + ' gal to drop' +
-            (want > gal ? ' \u00b7 ' + (want - gal).toLocaleString() + ' gal short' : '') +
-            '</span>' +
-        '</div>' +
-        (li ? '<div class="sp2-dep-note">' + d.truck + ' is back at the rack for this one. ' +
-              'Nobody has racked it yet, so these are the bays the planner would fill \u2014 ' +
-              'the same rule, the same order, and only bays this rig is placarded for.' +
-            '</div>' : '') +
-        '<div class="sp2-dep-art" id="sp2DepArt' + li + '"></div>' +
-        '<div class="sp2-dep-read" id="sp2DepRead' + li + '"></div>' +
-        '<div class="sp2-dep-rail">' +
-          step(li, 0, 'Out of the rack', 'Fully loaded', 'rack') +
-          st.stops.map(function (r, i) {
-            var off = sp2DepOff(k, li, i), asked = sp2Gal(r.o);
-            return step(li, i + 1, r.o.ship,
-              sp2Hhmm(r.eta) + ' \u00b7 ' + off.toLocaleString() +
-                (off < asked ? ' of ' + asked.toLocaleString() : '') + ' gal off',
-              r.kind + (off < asked ? ' short' : ''));
-          }).join('') +
-        '</div>' +
-      '</section>';
-  }).join('') + '</div>';
+  var gal = 0, want = 0;
+  sets.forEach(function (st, li) {
+    st.stops.forEach(function (r, i) { gal += sp2DepOff(k, li, i); want += sp2Gal(r.o); });
+  });
+  var stops = sets.reduce(function (a, st) { return a + st.stops.length; }, 0);
+  return '<div class="sp2-dep">' +
+      '<div class="sp2-dep-hd">' +
+        '<span>Out of ' + hub + (sets.length > 1 ? ' \u00b7 ' + sets.length + ' loads' : '') + '</span>' +
+        '<span class="sp2-dep-hd-n">' + stops + ' stop' + (stops === 1 ? '' : 's') +
+          ' \u00b7 ' + gal.toLocaleString() + ' gal to drop' +
+          (want > gal ? ' \u00b7 ' + (want - gal).toLocaleString() + ' gal short' : '') +
+        '</span>' +
+      '</div>' +
+      '<div class="sp2-dep-art" id="sp2DepArt"></div>' +
+      '<div class="sp2-dep-read" id="sp2DepRead"></div>' +
+      '<div class="sp2-dep-rail">' +
+        steps.map(function (st, j) {
+          return '<button class="sp2-dep-s' +
+              (st.rack ? ' rack' + (st.li ? ' reload' : '') : ' ' + st.kind) +
+              (st.short ? ' short' : '') + '" data-j="' + j + '" ' +
+              (st.tip ? 'title="' + st.tip + '" ' : '') +
+              'onmouseenter="sp2DepTo(' + j + ')" onfocus="sp2DepTo(' + j + ')" ' +
+              'onclick="sp2DepTo(' + j + ')">' +
+              '<span class="sp2-dep-s-d"></span>' +
+              '<span class="sp2-dep-s-t">' + st.lab + '</span>' +
+              (st.sub ? '<span class="sp2-dep-s-u">' + st.sub + '</span>' : '') +
+            '</button>';
+        }).join('') +
+      '</div>' +
+      (sets.length > 1
+        ? '<div class="sp2-dep-note">' + d.truck + ' turns back to the rack ' +
+            (sets.length === 2 ? 'once'
+              : sets.length === 3 ? 'twice' : (sets.length - 1) + ' times') +
+            '. Only the first load is racked \u2014 the rig is still out on it when ' +
+            'the others are due \u2014 so the loads after it are filled the way the ' +
+            'planner would fill them: the same rule, the same order, and only ' +
+            'bays this rig is placarded for.</div>'
+        : '') +
+    '</div>';
 }
-function sp2DepTo(li, n) {
-  if (sp2DepK === null || sp2DepN[li] === n) return;
-  sp2DepN[li] = n;
-  sp2DepDraw(li);
+function sp2DepTo(j) {
+  if (sp2DepK === null || j === sp2DepN) return;
+  sp2DepN = j;
+  sp2DepDraw();
 }
-function sp2DepDraw(li) {
+function sp2DepDraw() {
   var k = sp2DepK;
   if (k === null) return;
-  var n = sp2DepN[li] || 0;
-  var st = sp2DepSets(k)[li];
-  var art = document.getElementById('sp2DepArt' + li);
+  var steps = sp2DepFlat(k), st = steps[sp2DepN];
+  var art = document.getElementById('sp2DepArt');
   if (!st || !art) return;
   // The width is PER UNIT, not for the pair: a hitched rig draws a truck and
   // a trailer side by side, and 560 each ran the trailer off the sheet.
-  art.innerHTML = sp2DepArt(k, li, n, SP2_DRIVERS[k].trailer ? 400 : 620);
-  var sum = sp2DepSum(k, li, n), bays = sum.bays - sum.empty;
-  document.getElementById('sp2DepRead' + li).innerHTML =
+  art.innerHTML = sp2DepArt(k, st.li, st.n, SP2_DRIVERS[k].trailer ? 400 : 620);
+  var sum = sp2DepSum(k, st.li, st.n), bays = sum.bays - sum.empty;
+  var many = sp2DepSets(k).length > 1;
+  document.getElementById('sp2DepRead').innerHTML =
+    (many ? '<span class="sp2-dep-r-l">Load ' + st.load + '</span>' : '') +
     '<span class="sp2-dep-r-w">' +
-      (n === 0 ? 'As it leaves the rack' : 'After ' + st.stops[n - 1].o.ship) + '</span>' +
+      (st.rack ? (st.li ? 'Racked again' : 'As it leaves the rack')
+               : 'After ' + st.lab) + '</span>' +
     '<span class="sp2-dep-r-n"><b>' + sum.q.toLocaleString() + '</b> gal aboard</span>' +
     '<span class="sp2-dep-r-n"><b>' + bays + '</b> of ' + sum.bays +
       ' bay' + (sum.bays === 1 ? '' : 's') + ' still holding</span>' +
     (sum.cap ? '<span class="sp2-dep-r-n"><b>' +
         Math.round(sum.q / sum.cap * 100) + '%</b> of the rig</span>' : '');
-  document.querySelectorAll('.sp2-dep-ld[data-li="' + li + '"] .sp2-dep-s')
-    .forEach(function (b) {
-      var bn = Number(b.dataset.n);
-      b.classList.toggle('on', bn === n);
-      b.classList.toggle('past', bn < n);
-    });
+  document.querySelectorAll('.sp2-dep-s').forEach(function (b) {
+    var bj = Number(b.dataset.j);
+    b.classList.toggle('on', bj === sp2DepN);
+    b.classList.toggle('past', bj < sp2DepN);
+  });
 }
 
 var SP2_PIN_COL = { ok:'var(--status-success)', early:'var(--status-info)',
