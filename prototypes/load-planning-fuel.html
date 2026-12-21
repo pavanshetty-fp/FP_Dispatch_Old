@@ -646,6 +646,20 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 /* the order card — board card's shape and stack levels */
 .sp2-card{position:absolute;top:0;height:auto;background:var(--fp-surface-1b);border:1px solid var(--fp-outline-1);border-radius:var(--r-lg);padding:10px 12px;display:flex;flex-direction:column;gap:0;cursor:pointer;overflow:hidden;box-shadow:0 1px 2px 0 rgba(3,4,5,.06);transition:border-color .12s,box-shadow .12s,background .12s;}
 .sp2-card:hover{border-color:var(--fp-outline-2);box-shadow:0 4px 8px -2px rgba(3,4,5,.12),0 2px 4px -2px rgba(3,4,5,.08);}
+/* THE CARD STAYS WHITE (Pavan, 2026-12-21). Picking one washed the whole
+   card over in the table-header grey, which reads as a card going dead
+   rather than a card being chosen — and on a card that holds its own table,
+   the grey it took was the same grey as that table's head. So the surface
+   never changes: hovering lifts the card off the column, and picking it
+   draws a ring in the ink colour round the edge it already has. */
+.sp2-body[data-ver="v3"] .sp2-card:hover{transform:translateY(-1px);
+  border-color:var(--fp-outline-2);
+  box-shadow:0 6px 12px -3px rgba(3,4,5,.14),0 3px 6px -3px rgba(3,4,5,.10);}
+.sp2-body[data-ver="v3"] .sp2-card.sel{background:var(--fp-surface-1b);
+  border-color:var(--fp-ink-1);box-shadow:inset 0 0 0 1px var(--fp-ink-1);}
+.sp2-body[data-ver="v3"] .sp2-card.sel:hover{transform:translateY(-1px);
+  box-shadow:inset 0 0 0 1px var(--fp-ink-1),
+    0 6px 12px -3px rgba(3,4,5,.14),0 3px 6px -3px rgba(3,4,5,.10);}
 /* A card you have chosen is the DS's selected card: the grey the board card
    wears when it is open, and the rim that beats a card's own rim. The brand
    wash (--fp-selected) is for a ticked row or a chosen preset, not for the
@@ -1658,6 +1672,39 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-pop-item:hover{background:var(--fp-emphasis);}
 .sp2-pop-item-id{font-size:14px;font-weight:600;color:var(--fp-ink-1);}
 .sp2-pop-item-sub{font-size:12px;color:var(--fp-ink-3);}
+.sp2-pop-item-id .sp2-dot{margin-right:7px;vertical-align:baseline;}
+/* a heading inside a menu, for a list that comes in two halves */
+.sp2-pop-sec{font-size:11px;font-weight:600;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--fp-ink-3);margin:8px 2px 6px;}
+.sp2-pop.menu .sp2-pop-sec:first-of-type{margin-top:2px;}
+.sp2-pop-sub{font-size:12px;color:var(--fp-ink-3);padding:4px 2px 2px;}
+
+/* THE UNIT IS A MENU, NOT AN OPERATING-SYSTEM BOX (Pavan, 2026-12-21). It
+   reads as the plain word it holds until the row is under the cursor, when
+   it shows the caret that says it can be changed. */
+.sp2-u-btn{display:inline-flex;align-items:center;gap:3px;height:28px;padding:0 5px 0 6px;
+  border:1px solid transparent;border-radius:var(--r-sm);background:none;
+  font-family:inherit;font-size:13px;color:var(--fp-ink-1);cursor:pointer;
+  font-variant-numeric:tabular-nums;}
+.sp2-u-btn svg{opacity:0;color:var(--fp-ink-3);transition:opacity .12s;}
+.sp2-ct-row:hover .sp2-u-btn svg,.sp2-u-btn:focus-visible svg{opacity:1;}
+.sp2-u-btn:hover{background:var(--fp-emphasis);border-color:var(--fp-stroke-field);}
+.sp2-u-btn:hover svg{opacity:1;}
+
+/* AN EMPTY BAY SAYS IT CAN BE FILLED (Pavan, 2026-12-21): the word "Empty"
+   as it always read, with the way to change that beside it — quiet until
+   the row is hovered, so a rig with six empty bays is not six invitations. */
+.sp2-ct-add{display:inline-flex;align-items:center;gap:7px;min-width:0;
+  height:30px;padding:0 8px 0 0;border:1px solid transparent;
+  border-radius:var(--r-sm);background:none;font-family:inherit;cursor:pointer;
+  color:var(--fp-ink-3);}
+.sp2-ct-add>svg{flex:0 0 auto;opacity:0;transition:opacity .12s;}
+.sp2-ct-add-t{font-size:12px;color:var(--fp-ink-3);opacity:0;
+  white-space:nowrap;transition:opacity .12s;}
+.sp2-ct-row:hover .sp2-ct-add>svg,.sp2-ct-row:hover .sp2-ct-add-t,
+.sp2-ct-add:focus-visible>svg,.sp2-ct-add:focus-visible .sp2-ct-add-t{opacity:1;}
+.sp2-ct-add:hover{background:var(--fp-emphasis);border-color:var(--fp-stroke-field);}
+.sp2-ct-add:hover>svg,.sp2-ct-add:hover .sp2-ct-add-t{opacity:1;}
 .sp2-link{border:none;background:none;padding:0;font-family:inherit;font-size:13px;color:var(--fp-ink-3);text-decoration:underline;cursor:pointer;}
 .sp2-link:hover{color:var(--fp-ink-1);}
 
@@ -2184,6 +2231,12 @@ select.sp2-dt-c{padding-right:26px;
    Only the box that says it is a menu takes any of this: the same popover
    also carries the compartment move slider. */
 .sp2-pop.menu{padding:4px;border-radius:var(--r-md);min-width:320px;}
+/* A LIST THE WHOLE CATALOGUE CAN FILL (Pavan, 2026-12-21) has to stop at the
+   screen's edge: a bay is placarded for thirty-odd grades, and the ones the
+   day actually asks for are at the top where they belong. */
+.sp2-pop.menu{max-height:min(62vh,460px);overflow:auto;overscroll-behavior:contain;}
+.sp2-pop.menu .sp2-pop-ttl{position:sticky;top:0;z-index:1;
+  background:var(--fp-surface-1b);padding:8px 4px 7px;margin:0 0 2px;}
 .sp2-pop.menu .sp2-pop-ttl{padding:6px 8px;margin:0;font-size:14px;font-weight:500;
   color:var(--fp-ink-1);text-transform:none;letter-spacing:0;}
 .sp2-pop.menu .sp2-pop-item{gap:2px;margin:0;padding:8px;border:none;
@@ -8344,7 +8397,13 @@ function sp2PopAt(id, btn) {
   if (!open) return false;
   p.classList.add('on');
   var r = btn.getBoundingClientRect();
-  p.style.top  = (r.bottom + SP2_POP_GAP) + 'px';
+  // A TALL MENU HAS TO STAY ON THE SCREEN. Hung off the button alone, a list
+  // the length of the grade catalogue ran off the bottom; pushed up to fit,
+  // it used to run off the top instead. Both edges are held. (2026-12-21)
+  var top = r.bottom + SP2_POP_GAP;
+  if (top + p.offsetHeight > window.innerHeight - 8)
+    top = window.innerHeight - 8 - p.offsetHeight;
+  p.style.top  = Math.max(8, top) + 'px';
   p.style.left = Math.max(8, Math.min(window.innerWidth - p.offsetWidth - 8,
                                       r.right - p.offsetWidth)) + 'px';
   return true;
@@ -11202,12 +11261,118 @@ function sp2PendPlace(e, k) {
 // in it carries its own type, exactly as an order line does — one control,
 // one list of types, both tables on this screen. (Pavan, 2026-12-10)
 function sp2CompUnit(l) { return (l && l.unit) || 'gal'; }
-function sp2SetCompUnit(e, k, u, i) {
-  e.stopPropagation();
+// A bay is pumped, so it is measured in volume. The counted units belong to
+// packaged goods and are not offered here. (Pavan, 2026-12-21)
+var SP2_COMP_UNITS = ['gal', 'L'];
+function sp2CompUnitMenu(e, btn, k, u, i) {
+  if (e) e.stopPropagation();
   var cell = sp2Cell(k, u, i);
   if (!cell) return;
-  cell.l.unit = e.target.value;
+  var now = sp2CompUnit(cell.l), nm = sp2CompName(u, i);
+  var pop = document.getElementById('sp2TrlPop');
+  pop.classList.add('menu');
+  pop.innerHTML = '<div class="sp2-pop-ttl">' + nm + ' is measured in</div>' +
+    SP2_COMP_UNITS.map(function (uu) {
+      return '<button class="sp2-pop-item' + (uu === now ? ' on' : '') + '" ' +
+          'onclick="sp2PickCompUnit(\'' + k + '\',\'' + u + '\',' + i + ',\'' + uu + '\')">' +
+          '<span class="sp2-pop-item-id">' + uu + '</span>' +
+          '<span class="sp2-pop-item-sub">' +
+            (uu === 'gal' ? 'US gallons' : 'Litres') + '</span></button>';
+    }).join('');
+  sp2PopAt('sp2TrlPop', btn);
+}
+function sp2PickCompUnit(k, u, i, uu) {
+  document.getElementById('sp2TrlPop').classList.remove('on');
+  var cell = sp2Cell(k, u, i);
+  if (!cell || sp2CompUnit(cell.l) === uu) return;
+  cell.l.unit = uu;
   sp2Render();
+}
+
+// \u2500\u2500 putting a product into an empty bay by hand \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+// THE SPECIAL CASE (Pavan, 2026-12-21). Normally fuel reaches a compartment
+// because an order was dropped on the truck. This is the other way round: a
+// dispatcher filling a spare bay on purpose \u2014 a grade the day already wants
+// more of, or one nobody has ordered at all. The second is worth stopping
+// for, because that fuel rides out and comes back unless an order turns up
+// for it, so it is asked about by name before it goes in. Either way it is
+// carried as extra, the same as a top-off: it is fuel on the truck, not an
+// order on the plan.
+function sp2OrderedOn(k) {
+  var out = [];
+  SP2_ORDERS.forEach(function (o) {
+    if (o.driver !== k) return;
+    o.prods.forEach(function (pr) { if (out.indexOf(pr.p) < 0) out.push(pr.p); });
+  });
+  return out;
+}
+function sp2CompAddMenu(e, btn, k, u, i) {
+  if (e) e.stopPropagation();
+  var cell = sp2Cell(k, u, i);
+  if (!cell || cell.l.p) return;
+  var nm = sp2CompName(u, i);
+  var takes = sp2CompTakes(k, u, i);
+  var want = sp2OrderedOn(k);
+  var asked = takes.filter(function (x) { return want.indexOf(x) >= 0; });
+  var rest = takes.filter(function (x) { return want.indexOf(x) < 0; });
+  var item = function (x, sub) {
+    return '<button class="sp2-pop-item" ' +
+        'onclick="sp2CompAdd(\'' + k + '\',\'' + u + '\',' + i + ',\'' +
+          String(x).replace(/'/g, "\\'") + '\')">' +
+        '<span class="sp2-pop-item-id">' +
+          '<i class="sp2-dot" style="background:' + (SP2_PROD_COLORS[x] || 'var(--fp-ink-3)') +
+          ';"></i>' + x + '</span>' +
+        '<span class="sp2-pop-item-sub">' + sub + '</span></button>';
+  };
+  var pop = document.getElementById('sp2TrlPop');
+  pop.classList.add('menu');
+  pop.innerHTML = '<div class="sp2-pop-ttl">Put a product in ' + nm + ' \u00b7 ' +
+      cell.cap.toLocaleString() + ' gal</div>' +
+    (asked.length
+      ? '<div class="sp2-pop-sec">The day asks for</div>' +
+        asked.map(function (x) { return item(x, 'On an order already on this truck'); }).join('')
+      : '') +
+    (rest.length
+      ? '<div class="sp2-pop-sec">' + nm + ' is also placarded for</div>' +
+        rest.map(function (x) { return item(x, 'Nobody has ordered it \u2014 it will ask first'); }).join('')
+      : '') +
+    (takes.length ? '' : '<div class="sp2-pop-sub">' + nm +
+      ' is not placarded for anything this rig carries.</div>');
+  sp2PopAt('sp2TrlPop', btn);
+}
+function sp2CompAdd(k, u, i, prod) {
+  document.getElementById('sp2TrlPop').classList.remove('on');
+  var cell = sp2Cell(k, u, i), d = SP2_DRIVERS[k];
+  if (!cell || cell.l.p) return;
+  var nm = sp2CompName(u, i);
+  var wanted = sp2OrderedOn(k).indexOf(prod) >= 0;
+  var go = function () {
+    if (!sp2Undo || sp2Undo.k !== k) sp2Undo = sp2LoadSnap(k);
+    cell.l.p = prod;
+    cell.l.q = cell.cap;
+    sp2ByAdd(cell.l, SP2_TOPOFF, cell.cap);
+    sp2Render();
+    sp2CompDraw();
+    sp2Toast(cell.cap.toLocaleString() + ' gal of ' + prod + ' put in ' + nm +
+      ' on ' + d.truck + (wanted ? '' : ' \u00b7 nothing on the truck has ordered it'),
+      wanted ? 'ok' : 'warn');
+  };
+  if (wanted) return go();
+  sp2Confirm(
+    'No order asks for ' + prod,
+    { lead: 'Nothing on ' + d.truck + ' today is for ' + prod + ', so filling ' + nm +
+        ' with it puts ' + cell.cap.toLocaleString() + ' gal on the truck that no ' +
+        'stop is expecting. It rides out and comes back unless an order for it ' +
+        'turns up before the run.',
+      parts: [
+        { k:'Goes in', v:nm + ' on ' + d.truck },
+        { k:'Product', v:prod },
+        { k:'Gallons', v:cell.cap.toLocaleString() + ' gal' }
+      ] },
+    'Yes, load it anyway',
+    go,
+    { cancel:'No' }
+  );
 }
 // WHAT A TANK MONITOR MEANS (Pavan, 2026-12-18): full is fine, low needs a
 // truck. 80% and over is green, 30% to 80% amber, under 30% red. One rule,
@@ -11267,8 +11432,20 @@ function sp2CompTable(k) {
         '<span class="sp2-ct-pn"><span class="sp2-ct-pnm">' + c.l.p + '</span>' +
           (ids.length ? '<span class="sp2-ct-who">' + ids.join(' \u00b7 ') + '</span>' : '') +
         '</span>'
-      : '<span class="sp2-lt-none">Empty' +
-        (sp2Pend && sp2Pend.k === k ? ' \u2014 takes ' + sp2Pend.p : '') + '</span>';
+      : (sp2Pend && sp2Pend.k === k
+          ? '<span class="sp2-lt-none">Empty \u2014 takes ' + sp2Pend.p + '</span>'
+          // AN EMPTY BAY IS A PLACE TO PUT FUEL (Pavan, 2026-12-21), so it
+          // says so and opens the list of what it may hold. Everything the
+          // day asks for comes first; anything else the bay is placarded
+          // for is under it, and is asked about before it goes in.
+          : '<button class="sp2-ct-add" ' +
+              'title="Put a product in ' + nm + '" aria-haspopup="menu" ' +
+              'onclick="sp2CompAddMenu(event,this,\'' + k + '\',\'' + c.u + '\',' + c.i + ')">' +
+              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+                'stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>' +
+              '<span class="sp2-lt-none">Empty</span>' +
+              '<span class="sp2-ct-add-t">Add a product</span>' +
+            '</button>');
 
     var comp = '<span class="sp2-lt-c sp2-ct-n">' + nm + '</span>';
 
@@ -11287,16 +11464,21 @@ function sp2CompTable(k) {
           'onchange="sp2SetComp(event,\'' + k + '\',\'' + c.u + '\',' + c.i + ')">' +
       '</span>';
 
-    var unit = '<span class="sp2-lt-c sp2-lt-edit">' +
-        '<select class="sp2-cell sp2-cell-u" ' +
-          'aria-label="Type in ' + nm + '" ' +
-          'onclick="event.stopPropagation()" ' +
-          'onchange="sp2SetCompUnit(event,\'' + k + '\',\'' + c.u + '\',' + c.i + ')">' +
-          SP2_UNITS.map(function (uu) {
-            return '<option value="' + uu + '"' +
-                   (uu === sp2CompUnit(c.l) ? ' selected' : '') + '>' + uu + '</option>';
-          }).join('') +
-        '</select>' +
+    // A NATIVE SELECT IS NOT A CLEAN INTERACTION (Pavan, 2026-12-21). Six
+    // options in an operating-system box, on a column that is "gal" on
+    // almost every row — and four of the six (each, case, drum, pail) are
+    // lubes units a tank wagon's bay cannot be measured in at all. It is the
+    // screen's own menu now, with the two units a pumped compartment has.
+    var unit = '<span class="sp2-lt-c sp2-ct-u">' +
+        '<button class="sp2-u-btn" aria-haspopup="menu" ' +
+          'aria-label="Unit for ' + nm + ' \u2014 ' + sp2CompUnit(c.l) + '" ' +
+          'title="What ' + nm + ' is measured in" ' +
+          'onclick="sp2CompUnitMenu(event,this,\'' + k + '\',\'' + c.u + '\',' + c.i + ')">' +
+          '<span>' + sp2CompUnit(c.l) + '</span>' +
+          '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+            'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
+            '<polyline points="6 9 12 15 18 9"/></svg>' +
+        '</button>' +
       '</span>';
 
     // V2 reads the CUSTOMER'S tank here; V1 keeps the compartment's own fill.

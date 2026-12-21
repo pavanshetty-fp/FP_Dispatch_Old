@@ -2225,6 +2225,118 @@
       sp2ThemeFlip(); await settle(600);
     });
 
+    // THE COMPARTMENT TABLE IS WORKED IN, NOT JUST READ (Pavan, 2026-12-21):
+    // the unit is the screen's own menu rather than an operating-system box,
+    // and an empty bay can be filled by hand \u2014 with a question first when
+    // nothing on the truck has ordered that grade.
+    await astep('a bay\u2019s unit and an empty bay\u2019s product are set from the table', async () => {
+      sp2VerPick('v3'); await settle(650);
+      let k = null;
+      Object.keys(SP2_DRIVERS).some(x => {
+        const cs = sp2Cells(x);
+        if (cs.some(c => !c.l.p) && cs.some(c => c.l.p)) { k = x; return true; }
+        return false;
+      });
+      must(k, 'no rig has both a full bay and an empty one');
+      sp2Driver = k; sp2Render(); await settle(900);
+
+      // \u2500\u2500 no native select anywhere in the table \u2500\u2500
+      must(!qa('#sp2V2 .sp2-ct select').length,
+        'the compartment table still uses an operating-system dropdown');
+      const ub = q('#sp2V2 .sp2-u-btn');
+      must(ub, 'the unit is not a button');
+      must(/^(gal|L)$/.test(ub.textContent.trim()),
+        'the unit reads "' + ub.textContent.trim() + '"');
+      ub.click(); await settle(350);
+      const pop = q('#sp2TrlPop');
+      must(pop.classList.contains('on'), 'the unit menu did not open');
+      const us = qa('#sp2TrlPop .sp2-pop-item');
+      must(us.length === 2,
+        'the unit menu offers ' + us.length + ' units, not the two a pumped bay has');
+      must(!/each|case|drum|pail/i.test(pop.textContent),
+        'a packaged-goods unit is offered on a fuel compartment');
+      us[1].click(); await settle(500);
+      must(q('#sp2V2 .sp2-u-btn').textContent.trim() === 'L', 'picking a unit did nothing');
+      q('#sp2V2 .sp2-u-btn').click(); await settle(300);
+      qa('#sp2TrlPop .sp2-pop-item')[0].click(); await settle(400);
+      must(q('#sp2V2 .sp2-u-btn').textContent.trim() === 'gal', 'it will not go back');
+
+      // \u2500\u2500 an empty bay offers what it may hold \u2500\u2500
+      const add = q('#sp2V2 .sp2-ct-add');
+      must(add, 'an empty bay offers no way to put something in it');
+      add.click(); await settle(400);
+      must(q('#sp2TrlPop').classList.contains('on'), 'the product menu did not open');
+      const secs = qa('#sp2TrlPop .sp2-pop-sec').map(x => x.textContent);
+      must(secs.length && /asks for/.test(secs[0]),
+        'what the day asks for is not the first half of the list');
+      const want = qa('#sp2TrlPop .sp2-pop-item')
+        .filter(x => /On an order already/.test(x.textContent));
+      const other = qa('#sp2TrlPop .sp2-pop-item')
+        .filter(x => /Nobody has ordered/.test(x.textContent));
+      must(want.length && other.length, 'the list does not come in two halves');
+      must(want[0].getBoundingClientRect().top < other[0].getBoundingClientRect().top,
+        'an unordered grade is listed above one the day asks for');
+      const pb = q('#sp2TrlPop').getBoundingClientRect();
+      must(pb.top >= 0 && pb.bottom <= window.innerHeight + 1,
+        'the product menu runs off the screen \u2014 ' + Math.round(pb.height) + 'px');
+
+      // \u2500\u2500 a grade nobody ordered is asked about \u2500\u2500
+      other[0].click(); await settle(420);
+      must(q('#sp2CfmScrim').classList.contains('on'),
+        'an unordered grade went in without asking');
+      must(/^No order asks for /.test(q('#sp2CfmT').textContent),
+        'the question does not name what is wrong \u2014 "' + q('#sp2CfmT').textContent + '"');
+      must(/rides out and comes back/.test(q('#sp2CfmP').textContent),
+        'the question does not say what loading it costs');
+      const cell = sp2Cells(k).filter(c => !c.l.p)[0];
+      q('#sp2CfmNo').click(); await settle(400);
+      must(!sp2Cells(k).filter(c => c.u === cell.u && c.i === cell.i)[0].l.p,
+        'the bay was filled after "No"');
+
+      // \u2500\u2500 and a grade the day asks for goes straight in \u2500\u2500
+      q('#sp2V2 .sp2-ct-add').click(); await settle(350);
+      const w2 = qa('#sp2TrlPop .sp2-pop-item')
+        .filter(x => /On an order already/.test(x.textContent))[0];
+      const nm = w2.querySelector('.sp2-pop-item-id').textContent;
+      w2.click(); await settle(650);
+      must(!q('#sp2CfmScrim').classList.contains('on'),
+        'a grade the day asks for was asked about anyway');
+      const filled = sp2Cells(k).filter(c => c.l.p === nm && c.l.q === c.cap);
+      must(filled.length, nm + ' did not go into the bay');
+      must((filled[0].l.by || []).some(x => x.id === SP2_TOPOFF),
+        'fuel put in by hand is not carried as extra');
+      must(q('#sp2Toast').classList.contains('t-ok'),
+        'putting in a grade the day asks for is not reported as a plain success');
+      await home();
+    });
+
+    // THE CARD STAYS WHITE (Pavan, 2026-12-21): picking one used to wash it
+    // over in the table-header grey.
+    await astep('an order card never turns grey', async () => {
+      sp2VerPick('v3'); await settle(650);
+      const c = q('#sp2Tl .sp2-card');
+      must(c, 'no cards on the column');
+      const plain = getComputedStyle(c).backgroundColor;
+      sp2SelOrder = c.dataset.id; sp2Render(); await settle(500);
+      const sel = q('#sp2Tl .sp2-card.sel');
+      must(sel, 'picking an order marks no card');
+      must(getComputedStyle(sel).backgroundColor === plain,
+        'the picked card changed colour to ' + getComputedStyle(sel).backgroundColor);
+      must(getComputedStyle(sel).boxShadow.indexOf('inset') >= 0,
+        'the picked card is not ringed');
+      // and the hover does something a card can be seen to do
+      const hov = [...document.styleSheets].some(ss => {
+        try {
+          return [...ss.cssRules].some(r => r.selectorText &&
+            /\[data-ver="v3"\] \.sp2-card:hover/.test(r.selectorText) &&
+            /transform|box-shadow/.test(r.style.cssText));
+        } catch (e) { return false; }
+      });
+      must(hov, 'the card has no hover of its own in V3');
+      sp2SelOrder = null; sp2Render(); await settle(400);
+      await home();
+    });
+
     // A SECOND LOAD IS ASKED FOR, NOT ANNOUNCED (Pavan, 2026-12-21). It sends
     // the truck back to the rack mid-day, so the dispatcher agrees to it
     // first \u2014 once per truck per day if they say so.
