@@ -3082,6 +3082,50 @@ select.sp2-dt-c{padding-right:26px;
 
 /* \u2500\u2500 the map, expanded \u2500\u2500 */
 #sp2HosSheet[data-size="mapx"]{width:900px;}
+
+/* \u2550\u2550 the run, drained \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+   The rig stands still and the run moves under it: the drawing holds one
+   place on the sheet and only its fuel changes, so the eye stays on the bays
+   instead of chasing a picture that jumps. The rail below is the run left to
+   right, and the cursor walks it. */
+#sp2HosSheet[data-size="dep"]{width:980px;}
+.sp2-dep{padding:4px 2px 2px;}
+.sp2-dep-art{display:flex;justify-content:center;align-items:center;
+  min-height:216px;padding:14px 0 6px;}
+.sp2-dep-art .sp2-rig{flex-wrap:wrap;justify-content:center;gap:10px 18px;max-width:100%;}
+.sp2-dep-art .sp2-sv{max-width:100%;height:auto;}
+.sp2-dep-read{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 22px;
+  padding:12px 16px;margin-bottom:18px;border:1px solid var(--fp-outline-1);
+  border-radius:var(--r-md);background:var(--fp-surface-1a);}
+.sp2-dep-r-w{font-size:15px;font-weight:600;color:var(--fp-ink-1);margin-right:auto;}
+.sp2-dep-r-n{font-size:13px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.sp2-dep-r-n b{font-size:15px;font-weight:600;color:var(--fp-ink-1);margin-right:4px;}
+.sp2-dep-rail{display:flex;align-items:stretch;gap:0;
+  border-top:1px solid var(--fp-stroke-hairline);}
+.sp2-dep-s{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:3px;
+  padding:16px 12px 14px;border:none;border-radius:0;background:none;
+  font-family:inherit;text-align:left;cursor:pointer;position:relative;}
+.sp2-dep-s+.sp2-dep-s{border-left:1px solid var(--fp-stroke-hairline);}
+.sp2-dep-s-d{width:9px;height:9px;border-radius:50%;margin-bottom:3px;
+  background:var(--fp-surface-1b);border:1.5px solid var(--fp-outline-2);}
+.sp2-dep-s-t{font-size:13px;font-weight:600;color:var(--fp-ink-2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sp2-dep-s-u{font-size:12px;color:var(--fp-ink-3);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-variant-numeric:tabular-nums;}
+.sp2-dep-s:hover{background:var(--fp-emphasis);}
+/* where the run has already been: the dot is filled, the words step back */
+.sp2-dep-s.past .sp2-dep-s-d{background:var(--fp-outline-2);border-color:var(--fp-outline-2);}
+.sp2-dep-s.past .sp2-dep-s-t{color:var(--fp-ink-3);font-weight:500;}
+.sp2-dep-s.on{background:var(--fp-surface-1a);}
+.sp2-dep-s.on::before{content:'';position:absolute;left:0;right:0;top:-1px;height:2px;
+  background:var(--fp-ink-1);}
+.sp2-dep-s.on .sp2-dep-s-d{background:var(--fp-ink-1);border-color:var(--fp-ink-1);}
+.sp2-dep-s.on .sp2-dep-s-t{color:var(--fp-ink-1);}
+.sp2-dep-s.late.on::before{background:var(--status-failed);}
+.sp2-dep-s.late.on .sp2-dep-s-d{background:var(--status-failed);border-color:var(--status-failed);}
+.sp2-dep-note{margin-top:16px;padding:12px 14px;border-radius:var(--r-md);
+  background:var(--fp-surface-1a);font-size:13px;line-height:1.5;color:var(--fp-ink-3);}
 .sp2-mapx{display:flex;align-items:stretch;gap:20px;height:520px;}
 .sp2-mapx-art{flex:1 1 auto;min-width:0;display:flex;border-radius:var(--r-md);
   overflow:hidden;border:1px solid var(--fp-outline-1);}
@@ -13196,6 +13240,16 @@ function sp2MapHtml(k, big) {
       '<div class="sp2-v2-map-h" title="' + rs.length + ' stops out of ' + hub +
         ', on the road route between them">' +
         '<span>Run map</span>' +
+        (sp2DepStops(k).length
+          ? '<button class="sp2-v2-map-x" ' +
+              'title="See how the truck empties over the run" ' +
+              'onclick="event.stopPropagation();sp2DepOpen(\'' + k + '\')">' +
+              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" ' +
+                'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+                'stroke-linejoin="round">' +
+                '<path d="M12 2.7 6.9 8.4a7.2 7.2 0 1 0 10.2 0z"/>' +
+                '<path d="M5.6 14.6h12.8"/></svg></button>'
+          : '') +
         '<button class="sp2-v2-map-x" title="See the run bigger" ' +
           'onclick="event.stopPropagation();sp2MapOpen(\'' + k + '\')">' +
           '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" ' +
@@ -13206,6 +13260,129 @@ function sp2MapHtml(k, big) {
       '</div>' +
       canvas +
     '</div>';
+}
+
+// \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+//  The run, drained \u2014 how the truck empties, stop by stop
+// \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+// WHAT THE TRUCK PLANNING SCREEN NEVER SHOWED (Pavan, 2026-12-21): the rig
+// as it leaves the rack, and nothing after. A load that fits is not the same
+// as a load that works \u2014 a bay can be empty by the second stop while the
+// ones behind it ride all day, and nothing on the screen said so.
+//
+// This is exact, not modelled. Every gallon in a compartment already knows
+// which order put it there (`l.by`), so delivering a stop means taking that
+// order's entries out of the bays they sit in. Gallons nobody ordered \u2014 a
+// top-off, fuel put in by hand \u2014 have no stop to leave at, so they ride the
+// whole run and are still there at the end, which is the truth about them.
+//
+// The run stops at the first reload. Past that the rig is back at the rack
+// with a fresh load, and this prototype carries ONE set of tank contents, so
+// there is nothing honest to draw for those stops. The sheet says so instead
+// of guessing.
+function sp2DepStops(k) {
+  var later = {};
+  sp2LaterLoads(k).forEach(function (o) { later[o.id] = true; });
+  return sp2Route(k).filter(function (r) { return !later[r.o.id]; });
+}
+function sp2DepLoads(k, n) {
+  var stops = sp2DepStops(k), gone = {};
+  stops.slice(0, n).forEach(function (r) { gone[r.o.id] = true; });
+  var drain = function (l) {
+    var by = (l.by || []).filter(function (x) { return !gone[x.id]; })
+      .map(function (x) { return { id:x.id, q:x.q }; });
+    // a heel nobody claimed stays put, the same as a top-off does
+    var named = (l.by || []).reduce(function (a, x) { return a + x.q; }, 0);
+    var loose = Math.max(0, (l.q || 0) - named);
+    return { p:l.p, q:loose + by.reduce(function (a, x) { return a + x.q; }, 0),
+             unit:l.unit, by:by };
+  };
+  var d = SP2_DRIVERS[k];
+  return { load:(d.load || []).map(drain), tload:(d.tload || []).map(drain) };
+}
+// The rig is drawn by the one function that draws it everywhere else; it
+// reads the driver's load, so the depleted load stands in for a moment and
+// is put back whatever happens.
+function sp2DepArt(k, n, wide) {
+  var d = SP2_DRIVERS[k], keep = d.load, keepT = d.tload, dl = sp2DepLoads(k, n);
+  d.load = dl.load; d.tload = dl.tload;
+  try { return sp2RigBareArt(k, wide || 520); }
+  finally { d.load = keep; d.tload = keepT; }
+}
+function sp2DepSum(k, n) {
+  var dl = sp2DepLoads(k, n), ls = dl.load.concat(dl.tload);
+  var q = 0, empty = 0;
+  ls.forEach(function (l) { q += l.q || 0; if (!l.q) empty++; });
+  return { q:q, empty:empty, bays:ls.length, cap:sp2RigCap(k) };
+}
+
+var sp2DepK = null, sp2DepN = 0;
+function sp2DepOpen(k) {
+  sp2DepK = k;
+  sp2DepN = 0;
+  sp2SheetShow('Run depletion \u00b7 ' + SP2_DRIVERS[k].truck, 'dep', sp2DepHtml(k));
+  sp2DepDraw();
+}
+function sp2DepHtml(k) {
+  var stops = sp2DepStops(k), later = sp2LaterLoads(k);
+  var step = function (n, lab, sub, kind) {
+    return '<button class="sp2-dep-s' + (kind ? ' ' + kind : '') + '" data-n="' + n + '" ' +
+        'onmouseenter="sp2DepTo(' + n + ')" onfocus="sp2DepTo(' + n + ')" ' +
+        'onclick="sp2DepTo(' + n + ')">' +
+        '<span class="sp2-dep-s-d"></span>' +
+        '<span class="sp2-dep-s-t">' + lab + '</span>' +
+        '<span class="sp2-dep-s-u">' + sub + '</span>' +
+      '</button>';
+  };
+  return '<div class="sp2-dep">' +
+      '<div class="sp2-dep-art" id="sp2DepArt"></div>' +
+      '<div class="sp2-dep-read" id="sp2DepRead"></div>' +
+      '<div class="sp2-dep-rail">' +
+        step(0, 'Out of the rack', 'Fully loaded', 'rack') +
+        stops.map(function (r, i) {
+          return step(i + 1, r.o.ship,
+            sp2Hhmm(r.eta) + ' \u00b7 ' + sp2Gal(r.o).toLocaleString() + ' gal off',
+            r.kind);
+        }).join('') +
+      '</div>' +
+      (later.length
+        ? '<div class="sp2-dep-note">' + SP2_DRIVERS[k].truck + ' goes back to the rack after ' +
+            stops[stops.length - 1].o.ship + '. The ' + later.length + ' stop' +
+            (later.length > 1 ? 's' : '') + ' after that ride a load this run has not ' +
+            'drawn yet, so they are not in here.</div>'
+        : '') +
+    '</div>';
+}
+function sp2DepTo(n) {
+  if (sp2DepK === null || n === sp2DepN) return;
+  sp2DepN = n;
+  sp2DepDraw();
+}
+function sp2DepDraw() {
+  var k = sp2DepK;
+  if (k === null) return;
+  var n = sp2DepN, stops = sp2DepStops(k), sum = sp2DepSum(k, n);
+  var art = document.getElementById('sp2DepArt');
+  if (!art) return;
+  // The width is PER UNIT, not for the pair: a hitched rig draws a truck and
+  // a trailer side by side, and 560 each ran the trailer off the sheet.
+  art.innerHTML = sp2DepArt(k, n, SP2_DRIVERS[k].trailer ? 400 : 620);
+  var where = n === 0
+    ? 'As it leaves the rack'
+    : 'After ' + stops[n - 1].o.ship;
+  var bays = sum.bays - sum.empty;
+  document.getElementById('sp2DepRead').innerHTML =
+    '<span class="sp2-dep-r-w">' + where + '</span>' +
+    '<span class="sp2-dep-r-n"><b>' + sum.q.toLocaleString() + '</b> gal aboard</span>' +
+    '<span class="sp2-dep-r-n"><b>' + bays + '</b> of ' + sum.bays +
+      ' bay' + (sum.bays === 1 ? '' : 's') + ' still holding</span>' +
+    (sum.cap ? '<span class="sp2-dep-r-n"><b>' +
+        Math.round(sum.q / sum.cap * 100) + '%</b> of the rig</span>' : '');
+  document.querySelectorAll('.sp2-dep-s').forEach(function (b) {
+    var bn = Number(b.dataset.n);
+    b.classList.toggle('on', bn === n);
+    b.classList.toggle('past', bn < n);
+  });
 }
 
 var SP2_PIN_COL = { ok:'var(--status-success)', early:'var(--status-info)',

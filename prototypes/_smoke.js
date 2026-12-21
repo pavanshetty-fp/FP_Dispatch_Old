@@ -2310,6 +2310,81 @@
       await home();
     });
 
+    // HOW THE TRUCK EMPTIES OVER THE RUN (Pavan, 2026-12-21): an icon on the
+    // route and map unit, a sheet with the rig in it, and a rail the cursor
+    // walks stop by stop.
+    await astep('the run drains the truck, stop by stop', async () => {
+      sp2VerPick('v3'); await settle(650);
+      let k = null;
+      Object.keys(SP2_DRIVERS).some(x => {
+        if (sp2DepStops(x).length >= 2 && sp2Cells(x).some(c => c.l.q)) { k = x; return true; }
+        return false;
+      });
+      must(k, 'no rig has a loaded run to drain');
+      sp2Driver = k; sp2Render(); await settle(900);
+
+      const ico = qa('.sp2-v2-map-h .sp2-v2-map-x')
+        .filter(b => /empties over the run/.test(b.title));
+      must(ico.length === 1, 'the depletion icon is not on the route and map unit');
+      ico[0].click(); await settle(800);
+      must(q('#sp2HosSheet').classList.contains('on'), 'the sheet did not open');
+      must(q('#sp2HosSheet').dataset.size === 'dep', 'the sheet is not the depletion size');
+      must(/^Run depletion/.test(q('#sp2SheetTtl').textContent),
+        'the sheet is not named for what it shows');
+      must(q('#sp2DepArt svg'), 'the sheet holds no truck');
+
+      const stops = sp2DepStops(k);
+      const steps = qa('.sp2-dep-s');
+      must(steps.length === stops.length + 1,
+        steps.length + ' steps for ' + stops.length + ' stops \u2014 the rack is missing');
+      must(/rack/i.test(steps[0].textContent), 'the run does not start at the rack');
+
+      // the cursor walks it, and the truck follows
+      const seen = [];
+      for (let n = 0; n < steps.length; n++) {
+        steps[n].dispatchEvent(new MouseEvent('mouseenter', { bubbles:false }));
+        await settle(240);
+        must(steps[n].classList.contains('on'),
+          'step ' + n + ' did not take the cursor');
+        must(q('#sp2DepArt svg'), 'the truck went away at step ' + n);
+        seen.push(sp2DepSum(k, n).q);
+      }
+      for (let i = 1; i < seen.length; i++)
+        must(seen[i] <= seen[i - 1],
+          'the truck gained fuel between stop ' + i + ' and ' + (i + 1) +
+          ': ' + seen[i - 1] + ' \u2192 ' + seen[i]);
+      must(seen[0] > seen[seen.length - 1],
+        'nothing came off the truck across the whole run');
+
+      // the arithmetic is the orders', not an estimate
+      const off = stops.map(r => sp2Gal(r.o)).reduce((a, b) => a + b, 0);
+      must(seen[0] - seen[seen.length - 1] === off,
+        'what left the truck (' + (seen[0] - seen[seen.length - 1]) +
+        ') is not what the stops asked for (' + off + ')');
+
+      // and the real load is never touched by the drawing
+      const before = JSON.stringify(SP2_DRIVERS[k].load) +
+        '|' + JSON.stringify(SP2_DRIVERS[k].tload);
+      sp2DepTo(0); sp2DepTo(steps.length - 1); sp2DepTo(1);
+      await settle(400);
+      must(before === JSON.stringify(SP2_DRIVERS[k].load) +
+        '|' + JSON.stringify(SP2_DRIVERS[k].tload),
+        'walking the run changed what is actually on the truck');
+
+      // a rig that reloads says the later stops are not in here
+      const multi = Object.keys(SP2_DRIVERS).filter(x => sp2LaterLoads(x).length)[0];
+      if (multi) {
+        sp2DepOpen(multi); await settle(700);
+        const note = q('.sp2-dep-note');
+        must(note && /back to the rack/.test(note.textContent),
+          'a reloading rig does not say its later stops are missing');
+        must(qa('.sp2-dep-s').length === sp2DepStops(multi).length + 1,
+          'the rail runs past the reload');
+      }
+      sp2HosClose(); await settle(400);
+      await home();
+    });
+
     // A COLUMN OPENS IN A TAB, NOT A POPUP (Pavan, 2026-12-21), carrying
     // the column and nothing that narrows the whole planner.
     await astep('each column opens in its own browser tab', async () => {
