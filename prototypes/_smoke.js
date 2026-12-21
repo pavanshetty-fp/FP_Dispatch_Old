@@ -2353,47 +2353,78 @@
         'the sheet is not named for what it shows');
       must(q('#sp2DepArt svg'), 'the sheet holds no truck');
 
-      // ONE TRUCK, ONE RUN: the rig is drawn once and the whole day runs
-      // along a single rail, with a mark where it turns back to the rack.
-      must(qa('.sp2-dep-art').length === 1 && qa('.sp2-dep-read').length === 1 &&
-           qa('.sp2-dep-rail').length === 1,
-        'the sheet draws the truck or the rail more than once');
+      // ONE TRUCK, ONE RUN, READ DOWN: the rig is drawn once, the stops run
+      // down a route list, the load unit divides them, the map rides right.
+      must(qa('.sp2-dep-art').length === 1 && qa('.sp2-dep-read').length === 1,
+        'the sheet draws the truck or the read-out more than once');
+      must(!q('.sp2-dep-rail'), 'the old horizontal rail is still here');
       const sets = sp2DepSets(k), flat = sp2DepFlat(k);
-      const steps = qa('.sp2-dep-s');
+      const rows = qa('.sp2-dep-r,.sp2-dep-ld');
       const stops = sets.reduce((a2, st) => a2 + st.stops.length, 0);
-      must(steps.length === stops + sets.length,
-        steps.length + ' steps for ' + stops + ' stops and ' + sets.length + ' loads');
-      must(steps[0].classList.contains('rack'),
-        'the run does not start at the rack');
-      const marks = steps.filter(b2 => b2.classList.contains('reload'));
-      must(marks.length === sets.length - 1,
-        marks.length + ' turn-back marks for ' + (sets.length - 1) + ' reloads');
-      marks.forEach(m => {
-        must(/^Load \d+$/.test(m.querySelector('.sp2-dep-s-t').textContent.trim()),
-          'a turn-back mark says more than which load it starts');
-        must(/rack/i.test(m.title || ''), 'a turn-back mark has no tooltip');
-        must(m.getBoundingClientRect().width <
-             steps.find(x => !x.classList.contains('rack'))
-               .getBoundingClientRect().width,
-          'the rack mark takes as much of the rail as a stop');
+      must(rows.length === stops + sets.length,
+        rows.length + ' rows for ' + stops + ' stops and ' + sets.length + ' loads');
+      must(rows[0].classList.contains('sp2-dep-ld') &&
+           rows[0].classList.contains('first'),
+        'the run does not open on the load it leaves the rack with');
+
+      // down, not across: every row is under the one before it, and no
+      // ship-to is cut off the way it was on the rail
+      for (let i = 1; i < rows.length; i++)
+        must(rows[i].getBoundingClientRect().top >=
+             rows[i - 1].getBoundingClientRect().bottom - 2,
+          'row ' + i + ' is not below the one before it');
+      qa('.sp2-dep-r-ship').forEach(sh =>
+        must(sh.scrollWidth <= sh.clientWidth + 1,
+          'a ship-to is cut off the list: ' + sh.textContent));
+      qa('.sp2-dep-r-dot').forEach((d2, i) =>
+        must(d2.textContent.trim() === String(i + 1),
+          'the stops are not numbered in the order they run'));
+
+      // the load unit is the route list's own mark, and it divides the loads
+      const lds = rows.filter(b2 => b2.classList.contains('sp2-dep-ld'));
+      must(lds.length === sets.length,
+        lds.length + ' load units for ' + sets.length + ' loads');
+      lds.slice(1).forEach(m => {
+        must(/Load order/.test(m.textContent),
+          'a turn-back is not marked with the route list\u2019s load unit');
+        must(/Load \d+/.test(m.querySelector('.sp2-dep-ld-n').textContent),
+          'a load unit does not say which load it starts');
+        must(m.querySelector('svg'), 'a load unit has lost its mark');
       });
+      if (sets.length > 1) {
+        const i1 = rows.indexOf(lds[1]);
+        must(i1 > 0 && rows[i1 - 1].classList.contains('sp2-dep-r'),
+          'the second load does not come after a stop');
+      }
+
+      // the map rides on the right, live, the same one the panel draws
+      const mp = q('.sp2-dep-map .sp2-map-live');
+      must(mp, 'the sheet has no map');
+      must(mp.getBoundingClientRect().left >
+           q('.sp2-dep-list').getBoundingClientRect().right - 2,
+        'the map is not to the right of the stops');
+      await settle(1400);
+      must(mp.classList.contains('leaflet-container'),
+        'the map never came up');
+      must(mp.querySelectorAll('.leaflet-marker-icon').length >= 2,
+        'the map drew no stops');
 
       // the cursor walks the whole day, the one truck follows, and the tanks
-      // fill again at each turn-back instead of carrying on empty
+      // fill again at each load unit instead of carrying on empty
       const seen = [];
-      for (let j = 0; j < steps.length; j++) {
-        steps[j].dispatchEvent(new MouseEvent('mouseenter', { bubbles:false }));
+      for (let j = 0; j < rows.length; j++) {
+        rows[j].dispatchEvent(new MouseEvent('mouseenter', { bubbles:false }));
         await settle(220);
-        must(steps[j].classList.contains('on'), 'step ' + j + ' did not take the cursor');
-        must(q('.sp2-dep-art svg'), 'the truck went away at step ' + j);
+        must(rows[j].classList.contains('on'), 'row ' + j + ' did not take the cursor');
+        must(q('.sp2-dep-art svg'), 'the truck went away at row ' + j);
         seen.push(sp2DepSum(k, flat[j].li, flat[j].n).q);
       }
       for (let j = 1; j < seen.length; j++) {
-        if (steps[j].classList.contains('rack'))
+        if (rows[j].classList.contains('sp2-dep-ld'))
           must(seen[j] > seen[j - 1],
             'the rig came back to the rack and did not fill up');
         else
-          must(seen[j] <= seen[j - 1], 'the truck gained fuel at step ' + j);
+          must(seen[j] <= seen[j - 1], 'the truck gained fuel at row ' + j);
       }
       // the arithmetic closes inside each load, on what is ABOARD
       sets.forEach((st, li) => {
@@ -2406,25 +2437,21 @@
       });
 
       if (sets.length > 1) {
-        const note = q('.sp2-dep-note');
-        must(note && /racked it yet|first load is racked/.test(note.textContent),
+        must(/racked it yet|first load is racked/.test((q('.sp2-dep-note') || {}).textContent || ''),
           'a day with more than one load does not say whose racking the later ones are');
         must(/Load \d+/.test(q('.sp2-dep-r-l').textContent),
           'the read-out does not say which load the cursor is in');
       } else {
-        must(!q('.sp2-dep-note'),
-          'a single-load run is being apologised for');
+        must(!q('.sp2-dep-note'), 'a single-load run is being apologised for');
       }
-      // a stop the truck is short for says what it wanted
-      qa('.sp2-dep-s.short').forEach(b2 => {
-        must(/ of /.test(b2.querySelector('.sp2-dep-s-u').textContent),
-          'a short stop does not say what it wanted');
-      });
+      qa('.sp2-dep-r.short').forEach(b2 =>
+        must(/ of /.test(b2.querySelector('.sp2-dep-r-sub').textContent),
+          'a short stop does not say what it wanted'));
 
       // and the real load is never touched by the drawing
       const before = JSON.stringify(SP2_DRIVERS[k].load) +
         '|' + JSON.stringify(SP2_DRIVERS[k].tload);
-      sp2DepTo(0); sp2DepTo(steps.length - 1); sp2DepTo(1);
+      sp2DepTo(0); sp2DepTo(rows.length - 1); sp2DepTo(1);
       await settle(400);
       must(before === JSON.stringify(SP2_DRIVERS[k].load) +
         '|' + JSON.stringify(SP2_DRIVERS[k].tload),

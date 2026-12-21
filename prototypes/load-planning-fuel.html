@@ -3120,44 +3120,71 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-dep-r-w{font-size:15px;font-weight:600;color:var(--fp-ink-1);margin-right:auto;}
 .sp2-dep-r-n{font-size:13px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 .sp2-dep-r-n b{font-size:15px;font-weight:600;color:var(--fp-ink-1);margin-right:4px;}
-.sp2-dep-rail{display:flex;align-items:stretch;gap:0;
-  border-top:1px solid var(--fp-stroke-hairline);}
-.sp2-dep-s{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:3px;
-  padding:16px 12px 14px;border:none;border-radius:0;background:none;
-  font-family:inherit;text-align:left;cursor:pointer;position:relative;}
-.sp2-dep-s+.sp2-dep-s{border-left:1px solid var(--fp-stroke-hairline);}
-.sp2-dep-s-d{width:9px;height:9px;border-radius:50%;margin-bottom:3px;
-  background:var(--fp-surface-1b);border:1.5px solid var(--fp-outline-2);}
-.sp2-dep-s-t{font-size:13px;font-weight:600;color:var(--fp-ink-2);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sp2-dep-s-u{font-size:12px;color:var(--fp-ink-3);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+/* THE RUN READS DOWN, NOT ACROSS (Pavan, 2026-12-21). Across a rail, a
+   ship-to had 184px and ellipsed to "Morris Group \u2014 U\u2026". Down a column it
+   has the room the route list gives it, and it IS the route list: the same
+   numbered points, the same thread between them, the same "Load order"
+   unit dividing one load from the next. The map rides on the right, as it
+   does in the planning panel, so a stop can be read and placed at once. */
+.sp2-dep-body{display:flex;align-items:stretch;gap:20px;
+  border-top:1px solid var(--fp-stroke-hairline);padding-top:14px;}
+.sp2-dep-list{flex:1 1 auto;min-width:0;max-height:330px;overflow:auto;
+  overscroll-behavior:contain;padding-right:4px;}
+.sp2-dep-map{flex:0 0 332px;display:flex;flex-direction:column;min-width:0;
+  border:1px solid var(--fp-outline-1);border-radius:var(--r-md);overflow:hidden;}
+.sp2-dep-map-h{display:flex;align-items:center;gap:8px;min-height:22px;
+  padding:7px 10px 6px;font-size:12px;color:var(--fp-ink-3);}
+.sp2-dep-map-n{margin-left:auto;font-variant-numeric:tabular-nums;}
+.sp2-dep-map .sp2-map-live{min-height:286px;}
+
+/* a stop: the point carries its place in the run, the thread carries the run */
+.sp2-dep-r{position:relative;display:block;width:100%;text-align:left;
+  padding:7px 8px 8px 30px;border:none;background:none;font-family:inherit;
+  border-radius:var(--r-sm);cursor:pointer;}
+.sp2-dep-r::before{content:'';position:absolute;left:10.5px;top:26px;bottom:-4px;
+  width:1px;background:var(--fp-outline-1);}
+.sp2-dep-r:last-child::before{display:none;}
+.sp2-dep-r-dot{position:absolute;left:3px;top:8px;width:16px;height:16px;
+  border-radius:50%;background:var(--fp-surface-1b);
+  border:1.5px solid var(--fp-outline-2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:600;color:var(--fp-ink-3);
   font-variant-numeric:tabular-nums;}
-.sp2-dep-s:hover{background:var(--fp-emphasis);}
-/* where the run has already been: the dot is filled, the words step back */
-.sp2-dep-s.past .sp2-dep-s-d{background:var(--fp-outline-2);border-color:var(--fp-outline-2);}
-.sp2-dep-s.past .sp2-dep-s-t{color:var(--fp-ink-3);font-weight:500;}
-.sp2-dep-s.on{background:var(--fp-surface-1a);}
-.sp2-dep-s.on::before{content:'';position:absolute;left:0;right:0;top:-1px;height:2px;
-  background:var(--fp-ink-1);}
-.sp2-dep-s.on .sp2-dep-s-d{background:var(--fp-ink-1);border-color:var(--fp-ink-1);}
-.sp2-dep-s.on .sp2-dep-s-t{color:var(--fp-ink-1);}
-.sp2-dep-s.late.on::before{background:var(--status-failed);}
-.sp2-dep-s.late.on .sp2-dep-s-d{background:var(--status-failed);border-color:var(--status-failed);}
+.sp2-dep-r-ship{display:block;font-size:13px;font-weight:600;color:var(--fp-ink-1);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sp2-dep-r-sub{display:block;margin-top:1px;font-size:12px;color:var(--fp-ink-3);
+  font-variant-numeric:tabular-nums;}
+.sp2-dep-r.ok .sp2-dep-r-dot{border-color:var(--status-success);}
+.sp2-dep-r.early .sp2-dep-r-dot{border-color:var(--status-info);}
+.sp2-dep-r.late .sp2-dep-r-dot{border-color:var(--status-failed);}
+.sp2-dep-r:hover,.sp2-dep-ld:hover{background:var(--fp-emphasis);}
+.sp2-dep-r.past .sp2-dep-r-ship{color:var(--fp-ink-3);font-weight:500;}
+.sp2-dep-r.past .sp2-dep-r-dot{background:var(--fp-outline-2);
+  border-color:var(--fp-outline-2);color:var(--fp-surface-1b);}
+.sp2-dep-r.on{background:var(--fp-surface-1a);
+  box-shadow:inset 2px 0 0 var(--fp-ink-1);}
+.sp2-dep-r.on .sp2-dep-r-dot{background:var(--fp-ink-1);border-color:var(--fp-ink-1);
+  color:var(--fp-surface-1b);}
+.sp2-dep-r.late.on{box-shadow:inset 2px 0 0 var(--status-failed);}
+.sp2-dep-r.late.on .sp2-dep-r-dot{background:var(--status-failed);
+  border-color:var(--status-failed);}
+
+/* the load unit \u2014 the route list's own mark, made to answer the cursor */
+.sp2-dep-ld{display:flex;align-items:center;gap:7px;
+  width:calc(100% - 30px);min-height:28px;margin:7px 0 7px 30px;padding:0 10px;
+  border:none;border-radius:var(--r-md);background:var(--fp-table-header);
+  box-shadow:inset 0 0 0 1px var(--fp-outline-1);font-family:inherit;
+  font-size:12px;font-variant-numeric:tabular-nums;color:var(--fp-ink-3);
+  cursor:pointer;text-align:left;}
+.sp2-dep-ld.first{margin-top:0;margin-left:0;width:100%;}
+.sp2-dep-ld>svg{flex-shrink:0;}
+.sp2-dep-ld-t{font-weight:600;color:var(--fp-ink-1);}
+.sp2-dep-ld-n{margin-left:auto;}
+.sp2-dep-ld.on{background:var(--fp-selected);
+  box-shadow:inset 0 0 0 1px var(--fp-selected-border);}
+.sp2-dep-ld.past{opacity:.62;}
 /* a stop the truck cannot fill: the figure says so, and so does its colour */
-.sp2-dep-s.short .sp2-dep-s-u{color:var(--status-caution);}
-/* THE RACK IS NOT A STOP. It is where the run begins and, on a day with
-   more than one load, where it begins again \u2014 so it takes only the width
-   its words need and wears a square mark instead of a round one, and a
-   turn-back is ruled off on both sides to read as a break in the run. */
-.sp2-dep-s.rack{flex:0 0 auto;min-width:0;padding-left:14px;padding-right:14px;
-  justify-content:flex-start;}
-.sp2-dep-s.rack .sp2-dep-s-d{border-radius:3px;background:var(--fp-ink-1);
-  border-color:var(--fp-ink-1);}
-.sp2-dep-s.reload{background:var(--fp-surface-1a);}
-.sp2-dep-s.reload+.sp2-dep-s{border-left-color:var(--fp-outline-1);}
-.sp2-dep-s.reload{border-left:1px solid var(--fp-outline-1);}
-.sp2-dep-s.rack .sp2-dep-s-t,.sp2-dep-s.rack.past .sp2-dep-s-t{color:var(--fp-ink-1);}
+.sp2-dep-r.short .sp2-dep-r-sub{color:var(--status-caution);}
 .sp2-dep-note{margin:8px 0 2px;padding:10px 13px;border-radius:var(--r-md);
   background:var(--fp-surface-1a);font-size:12px;line-height:1.5;color:var(--fp-ink-3);}
 .sp2-mapx{display:flex;align-items:stretch;gap:20px;height:520px;}
@@ -13475,6 +13502,9 @@ function sp2DepOpen(k) {
   sp2DepN = 0;
   sp2SheetShow('Run depletion \u00b7 ' + SP2_DRIVERS[k].truck, 'dep', sp2DepHtml(k));
   sp2DepDraw();
+  // Leaflet wants a laid-out box, and the sheet has only just been put in
+  // the page \u2014 one frame is enough for it to have a height.
+  requestAnimationFrame(function () { sp2MapFit(); });
 }
 function sp2DepHtml(k) {
   var d = SP2_DRIVERS[k], steps = sp2DepFlat(k), sets = sp2DepSets(k);
@@ -13484,6 +13514,34 @@ function sp2DepHtml(k) {
     st.stops.forEach(function (r, i) { gal += sp2DepOff(k, li, i); want += sp2Gal(r.o); });
   });
   var stops = sets.reduce(function (a, st) { return a + st.stops.length; }, 0);
+  var no = 0;
+  var row = function (st, j) {
+    var on = 'onmouseenter="sp2DepTo(' + j + ')" onfocus="sp2DepTo(' + j + ')" ' +
+      'onclick="sp2DepTo(' + j + ')" data-j="' + j + '" ' +
+      (st.tip ? 'title="' + st.tip + '" ' : '');
+    // THE RACK IS THE LOAD UNIT (Pavan, 2026-12-21). The run already marks a
+    // turn-back in the route list with "Load order \u00b7 Load 2"; the same mark
+    // divides this list, so the two read as one run. Here it is a button, so
+    // resting on it fills the tanks for the load it starts.
+    if (st.rack)
+      return '<button class="sp2-dep-ld' + (st.li ? '' : ' first') + '" ' + on + '>' +
+          '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" ' +
+            'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+            'stroke-linejoin="round">' +
+            '<path d="M3 12h7"/><path d="M7 8l-4 4 4 4"/>' +
+            '<rect x="12" y="6" width="9" height="12" rx="2"/></svg>' +
+          '<span class="sp2-dep-ld-t">' +
+            (st.li ? 'Load order' : 'Out of ' + hub) + '</span>' +
+          '<span class="sp2-dep-ld-n">Load ' + st.load + '</span>' +
+        '</button>';
+    no++;
+    return '<button class="sp2-dep-r ' + st.kind + (st.short ? ' short' : '') +
+        '" ' + on + '>' +
+        '<span class="sp2-dep-r-dot">' + no + '</span>' +
+        '<span class="sp2-dep-r-ship">' + st.lab + '</span>' +
+        '<span class="sp2-dep-r-sub">' + st.sub + '</span>' +
+      '</button>';
+  };
   return '<div class="sp2-dep">' +
       '<div class="sp2-dep-hd">' +
         '<span>Out of ' + hub + (sets.length > 1 ? ' \u00b7 ' + sets.length + ' loads' : '') + '</span>' +
@@ -13494,19 +13552,17 @@ function sp2DepHtml(k) {
       '</div>' +
       '<div class="sp2-dep-art" id="sp2DepArt"></div>' +
       '<div class="sp2-dep-read" id="sp2DepRead"></div>' +
-      '<div class="sp2-dep-rail">' +
-        steps.map(function (st, j) {
-          return '<button class="sp2-dep-s' +
-              (st.rack ? ' rack' + (st.li ? ' reload' : '') : ' ' + st.kind) +
-              (st.short ? ' short' : '') + '" data-j="' + j + '" ' +
-              (st.tip ? 'title="' + st.tip + '" ' : '') +
-              'onmouseenter="sp2DepTo(' + j + ')" onfocus="sp2DepTo(' + j + ')" ' +
-              'onclick="sp2DepTo(' + j + ')">' +
-              '<span class="sp2-dep-s-d"></span>' +
-              '<span class="sp2-dep-s-t">' + st.lab + '</span>' +
-              (st.sub ? '<span class="sp2-dep-s-u">' + st.sub + '</span>' : '') +
-            '</button>';
-        }).join('') +
+      '<div class="sp2-dep-body">' +
+        '<div class="sp2-dep-list">' + steps.map(row).join('') + '</div>' +
+        // the same live map the panel draws, at the size the sheet has room
+        // for: sp2MapFit() finds it by its class and mounts it like the rest
+        '<div class="sp2-dep-map">' +
+          '<div class="sp2-dep-map-h"><span>Run map</span>' +
+            '<span class="sp2-dep-map-n">' + stops + ' stop' +
+              (stops === 1 ? '' : 's') + '</span></div>' +
+          '<div class="sp2-map-live" id="sp2MapD' + k + '" data-k="' + k + '" ' +
+            'onclick="event.stopPropagation()"></div>' +
+        '</div>' +
       '</div>' +
       (sets.length > 1
         ? '<div class="sp2-dep-note">' + d.truck + ' turns back to the rack ' +
@@ -13545,7 +13601,7 @@ function sp2DepDraw() {
       ' bay' + (sum.bays === 1 ? '' : 's') + ' still holding</span>' +
     (sum.cap ? '<span class="sp2-dep-r-n"><b>' +
         Math.round(sum.q / sum.cap * 100) + '%</b> of the rig</span>' : '');
-  document.querySelectorAll('.sp2-dep-s').forEach(function (b) {
+  document.querySelectorAll('.sp2-dep-r,.sp2-dep-ld').forEach(function (b) {
     var bj = Number(b.dataset.j);
     b.classList.toggle('on', bj === sp2DepN);
     b.classList.toggle('past', bj < sp2DepN);
