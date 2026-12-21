@@ -2391,6 +2391,14 @@
       must(k, 'no rig has anything loaded');
       sp2Driver = k; sp2Render(); await settle(900);
 
+      // THE ORDER NUMBERS ARE OUT OF IT (Pavan, 2026-12-21), V2 and V3 only
+      must(!q('#sp2V2 .sp2-ct .sp2-ct-who'),
+        'the order ids are still printed under the product names');
+      must(!/D-\d/.test(q('#sp2V2 .sp2-ct').textContent),
+        'an order number is still shown somewhere in the compartment table');
+      must(/D-\d/.test(q('#sp2V2 .sp2-ct .sp2-ct-p').getAttribute('title') || ''),
+        'the orders are not even a hover away');
+
       const head = qa('#sp2V2 .sp2-ct-head>span').map(x => x.textContent.trim());
       must(head.indexOf('TM') < 0, 'the table still says TM');
       must(!/\bTM\b|Tank monitor/.test(q('#sp2V2 .sp2-ct-head').textContent),

@@ -3301,15 +3301,21 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-ct-n{padding:0 12px;font-size:13px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 .sp2-ct-p{gap:8px;padding:0 12px;font-size:13px;color:var(--fp-ink-1);overflow:hidden;
   white-space:nowrap;text-overflow:ellipsis;}
-/* the product, and under it the orders whose gallons are in this compartment */
+/* THE ORDER NUMBERS ARE OUT OF THIS TABLE (Pavan, 2026-12-21), in V2 and V3;
+   V1 keeps them. A run of D-\u2026 ids under every product name was a line of
+   small grey figures in every row, all of them alike, crowding the one thing
+   the row is for \u2014 what is in the bay. The row is a fixed 42px either way,
+   so this buys no height: it buys a cell with one clear name in it. The ids
+   are a hover away, the cell's tooltip naming each order and its gallons,
+   and the compartment's own hover card lists them in full. */
 .sp2-ct-pn{min-width:0;display:flex;flex-direction:column;gap:1px;overflow:hidden;}
+.sp2-ct-who{font-size:10px;line-height:1.15;color:var(--fp-ink-3);
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 /* A bare text node cannot be given an ellipsis, so the name was simply cut
    where the column ended once products started being called "Off-road dyed
    diesel #2 (red dye)". It has a box of its own now; the cell's tooltip says
    it in full. (Pavan, 2026-12-18) */
 .sp2-ct-pnm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sp2-ct-who{font-size:10px;line-height:1.15;color:var(--fp-ink-3);
-  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 /* The monitor reads top-down: the bar across the whole column, the number
    under it. Side by side, the bar was squeezed to a stub and the number sat
    on the column's right edge with nothing to breathe into. */
@@ -11443,7 +11449,8 @@ function sp2CompTable(k) {
     var name = c.l.p
       ? '<i class="sp2-dot" style="background:' + col + ';"></i>' +
         '<span class="sp2-ct-pn"><span class="sp2-ct-pnm">' + c.l.p + '</span>' +
-          (ids.length ? '<span class="sp2-ct-who">' + ids.join(' \u00b7 ') + '</span>' : '') +
+          (!v2 && ids.length
+            ? '<span class="sp2-ct-who">' + ids.join(' \u00b7 ') + '</span>' : '') +
         '</span>'
       : (sp2Pend && sp2Pend.k === k
           ? '<span class="sp2-lt-none">Empty \u2014 takes ' + sp2Pend.p + '</span>'
