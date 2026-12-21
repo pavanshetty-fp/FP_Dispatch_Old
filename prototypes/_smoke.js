@@ -2215,6 +2215,96 @@
       sp2ThemeFlip(); await settle(600);
     });
 
+    // A DROP THE RIG WILL NOT TAKE (Pavan, 2026-12-21). It used to leave the
+    // order ON the truck with its tanks empty and say so in a toast — so the
+    // screen showed a move that had not happened. Now the order stays in the
+    // column, shakes there, and the toast says which of the two reasons it
+    // was. Asked of all three versions, because all three drag the same way.
+    await astep('a rig that cannot take an order sends it back, shaking', async () => {
+      await resetDay();
+      // A rig whose compartments are all spoken for, and an order for it.
+      // It must also FIT the rig by gallons: an order past the room left is
+      // not a refusal at all, it is the next load, and that is on purpose.
+      let pair = null;
+      allRigs().forEach(k => {
+        if (pair) return;
+        const room = sp2RigCap(k) - SP2_ORDERS
+          .filter(o => o.driver === k)
+          .reduce((a, o) => a + sp2Gal(o), 0);
+        SP2_ORDERS.filter(o => !o.driver).forEach(o => {
+          if (pair) return;
+          if (sp2Gal(o) <= room &&
+              o.prods.every(pr => !sp2RigTakes(k, pr.p)) && !sp2StopClash(k, o))
+            pair = { id:o.id, k:k };
+        });
+      });
+      must(pair, 'no rig on this day refuses an order, so the refusal is untested');
+
+      for (const v of ['v1', 'v2', 'v3']) {
+        sp2VerPick(v); await settle(600);
+        sp2Driver = pair.k; sp2Render(); await settle(700);
+        sp2Drag = [pair.id];
+        sp2Drop({ preventDefault() {}, stopPropagation() {} }, 'auto', -1, pair.k);
+        await settle(250);
+        const o = SP2_ORDERS.filter(x => x.id === pair.id)[0];
+        must(!o.driver, v + ': the refused order was left on the truck');
+        must(!sp2OnRig(pair.k, pair.id), v + ': the refused order is in the tanks');
+        const el = q('#sp2Tl [data-id="' + pair.id + '"]');
+        must(el, v + ': the refused order is not back in the orders column');
+        must(el.classList.contains('sp2-refused'), v + ': the refused order does not shake');
+        const t = q('#sp2Toast').textContent;
+        must(/cannot go on/.test(t), v + ': the toast does not say the order cannot be moved');
+        must(new RegExp(pair.id).test(t), v + ': the toast does not name the order');
+        must(/not placarded for|is spoken for/.test(t),
+          v + ': the toast gives no reason — "' + t.slice(0, 70) + '"');
+        must(!/\\u[0-9a-fA-F]{4}/.test(t), v + ': the toast has a raw escape in it');
+        await settle(800);
+        must(!q('.sp2-refused'), v + ': the shake never ends');
+      }
+
+      // and a drop that DOES work still works
+      sp2VerPick('v1'); await settle(600);
+      await resetDay();
+      let good = null;
+      allRigs().forEach(k => {
+        if (good) return;
+        SP2_ORDERS.filter(o => !o.driver).forEach(o => {
+          if (good) return;
+          if (sp2OrderFits(k, o) && !sp2StopClash(k, o) && sp2Gal(o) <= sp2RigCap(k))
+            good = { id:o.id, k:k };
+        });
+      });
+      must(good, 'no order on this day goes onto any rig');
+      sp2Driver = good.k; sp2Render(); await settle(700);
+      sp2Drag = [good.id];
+      sp2Drop({ preventDefault() {}, stopPropagation() {} }, 'auto', -1, good.k);
+      await settle(400);
+      must(SP2_ORDERS.filter(x => x.id === good.id)[0].driver === good.k,
+        'an order the rig CAN take no longer goes on');
+      must(sp2OnRig(good.k, good.id), 'the order went on the rig but not into its tanks');
+      must(!q('.sp2-refused'), 'a drop that worked shook the card anyway');
+      await resetDay();
+    });
+
+    // THE COLOUR IS THE PRODUCT, in every version (Pavan, 2026-12-21). The
+    // names were drawn over the compartment walls and over each other.
+    await astep('no version names the fuels on the drawing', async () => {
+      for (const v of ['v1', 'v2', 'v3']) {
+        sp2VerPick(v); await settle(600);
+        const k = allRigs().filter(x => SP2_DRIVERS[x].trailer)[0];
+        sp2Driver = k; sp2Render(); await settle(800);
+        must(!qa('.sp2-sv-p').length, v + ': the drawing still names the fuels');
+        const svg = q('#sp2V2 .sp2-ln.on .sp2-rig svg') || q('#sp2V2 .sp2-ln.on svg.sp2-sv');
+        must(svg, v + ': no drawing to look at');
+        const txt = [].slice.call(svg.querySelectorAll('text'))
+          .map(t => t.textContent.trim());
+        must(txt.length, v + ': the drawing lost its compartment ids as well');
+        must(txt.every(t => /^C\d+/.test(t)),
+          v + ': the drawing says more than the compartment id — ' + txt.slice(0, 4).join(' | '));
+      }
+      sp2VerPick('v1'); await settle(600);
+    });
+
     await astep('the run hands the screen back as it found it', async () => {
       await home();
       sp2SetSort('time'); sp2Render(); await settle(500);

@@ -2049,8 +2049,6 @@ select.sp2-dt-c{padding-right:26px;
    keeps following the theme.) */
 .sp2-sv text{font-family:inherit;text-anchor:middle;dominant-baseline:middle;fill:#242425;}
 .sp2-sv-c{font-size:13px;font-weight:600;letter-spacing:.04em;opacity:.55;}
-.sp2-sv-p{font-size:18px;font-weight:600;}
-.sp2-sv-p.empty{font-weight:400;opacity:.5;}
 .sp2-sv-q{font-size:16px;}
 .sp2-sv-s{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.75;}
 .sp2-sv-tag{font-size:13px;font-weight:600;letter-spacing:.09em;fill:var(--fp-ink-3);text-transform:uppercase;}
@@ -2728,6 +2726,26 @@ select.sp2-dt-c{padding-right:26px;
   100%{transform:translate(var(--dx),calc(var(--dy) + 46px)) rotate(var(--rot));opacity:0;}
 }
 @media (prefers-reduced-motion: reduce){.sp2-cheer{display:none;}}
+/* ── the order the rig would not take ──────────────────
+   It is back where it started, which is a change of nothing on screen — so
+   the only way to say "that drop did not happen" is to let the thing itself
+   say it. Short, small and once: a head-shake, not an alarm. The ring is what
+   makes it readable on a row, where a few pixels of travel on their own would
+   look like a repaint. */
+@keyframes sp2-refuse{
+  0%,100%{transform:translateX(0);}
+  15%{transform:translateX(-6px);}
+  30%{transform:translateX(5px);}
+  45%{transform:translateX(-4px);}
+  60%{transform:translateX(3px);}
+  75%{transform:translateX(-2px);}
+}
+.sp2-refused{animation:sp2-refuse .5s ease-in-out both;
+  position:relative;z-index:6;border-radius:var(--r-lg);
+  box-shadow:0 0 0 1.5px var(--status-failed);}
+@media (prefers-reduced-motion: reduce){
+  .sp2-refused{animation:none;}
+}
 /* Comp and the readouts take what they need; the product name gets the rest.
    TM is the tank monitor, and the head has to fit at this width. */
 .sp2-two-l .sp2-ct{margin-top:0;grid-template-columns:44px minmax(0,1fr) 54px 58px 60px;}
@@ -7552,7 +7570,7 @@ function sp2OrdTableHtml(orders) {
           '<span class="sp2-v2-tm-n">' + a.pct + '%</span></span>';
     }).join('') + asMore;
 
-    return '<tr class="rec' + (sp2Picked[o.id] ? ' on' : '') + '" ' +
+    return '<tr class="rec' + (sp2Picked[o.id] ? ' on' : '') + '" data-id="' + o.id + '" ' +
         'onclick="sp2PickOrder(\'' + o.id + '\')">' +
       '<td class="sp2-v2-tick" onclick="event.stopPropagation()">' +
         '<input type="checkbox" ' + (sp2Picked[o.id] ? 'checked ' : '') +
@@ -11416,6 +11434,58 @@ function sp2DragLeave(e) {
   if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('sp2-over');
 }
 
+// ── a drop the rig will not take ──────────────────────
+// AN ORDER THAT DID NOT GO ON COMES BACK (Pavan, 2026-12-21). A toast on its
+// own leaves the question of where the order went: the card has to be seen
+// still sitting in the column, and seen refusing. So the column scrolls to it
+// and it shakes — a short one, the gesture's own answer — and the toast says
+// why underneath.
+// The card is found by its id rather than by column, because every version
+// draws the order differently and all three drag the same way: V1 and V3 draw
+// a card, V2 a row.
+function sp2OrderEl(id) {
+  return document.querySelector('#sp2Tl [data-id="' + id + '"]');
+}
+function sp2Shake(ids) {
+  requestAnimationFrame(function () {
+    var first = null;
+    (ids || []).forEach(function (id) {
+      var el = sp2OrderEl(id);
+      if (!el) return;
+      if (!first) first = el;
+      el.classList.remove('sp2-refused');
+      void el.offsetWidth;                  // restart the run, not resume it
+      el.classList.add('sp2-refused');
+      setTimeout(function () { el.classList.remove('sp2-refused'); }, 700);
+    });
+    // no use shaking something nobody can see
+    if (first) first.scrollIntoView({ block:'nearest', behavior:'smooth' });
+  });
+}
+// Is the rig PLUMBED for this family at all, whatever is standing in it? That
+// is the difference between the two refusals: a truck that may never carry
+// kerosene, and a truck whose kerosene bay happens to be full today.
+function sp2RigPlumbed(k, prod) {
+  var f = sp2Fam(prod), d = SP2_DRIVERS[k];
+  if (!f || !d) return false;
+  return ['truck'].concat(d.trailer ? ['trailer'] : []).some(function (un) {
+    var u = sp2UnitOf(k, un);
+    return u.caps.some(function (cap, i) {
+      return sp2CompFams(k, un, i).indexOf(f) >= 0;
+    });
+  });
+}
+function sp2WhyNot(k, prods) {
+  var d = SP2_DRIVERS[k];
+  var never = prods.filter(function (x) { return !sp2RigPlumbed(k, x); });
+  var full = prods.filter(function (x) { return never.indexOf(x) < 0; });
+  var bits = [];
+  if (never.length) bits.push(d.truck + ' is not placarded for ' + never.join(', '));
+  if (full.length)
+    bits.push('every compartment that takes ' + full.join(', ') + ' is spoken for');
+  return bits.join(', and ');
+}
+
 // One product per compartment — the rule only bends for a blend, and none of
 // these are blends. So a line fills what already holds it, then takes an empty.
 // Every compartment on the rig, rear to front, as somewhere to put fuel.
@@ -11560,6 +11630,10 @@ function sp2Drop(e, unit, idx, k) {
                              .reduce(function (a, o) { return a + sp2Gal(o); }, 0);
   var loaded = [], gal = 0, shortOf = [], held = [], over = [], last = null;
   var clashes = [], lastT = null;
+  // what was placed, and whether it was already this rig's — so a drop that
+  // turns out to go nowhere can be put back exactly as it was, ticks included
+  var placed = [], wasPicked = {};
+  Object.keys(sp2Picked).forEach(function (x) { wasPicked[x] = sp2Picked[x]; });
   ids.forEach(function (id, n) {
     var o = SP2_ORDERS.filter(function (x) { return x.id === id; })[0];
     if (!o) return;
@@ -11586,11 +11660,41 @@ function sp2Drop(e, unit, idx, k) {
     if (!mine && sp2Gal(o) > room) return over.push(o);
     var r = sp2PackInto(k, o.prods, n === 0 ? unit : 'auto', n === 0 ? idx : -1, o.id);
     o.driver = k; last = o.id;
+    placed.push({ o:o, mine:mine });
     if (!mine) room -= sp2Gal(o);
     loaded.push(o.id); gal += r.put; lastT = o.t;
     r.short.forEach(function (x) { if (shortOf.indexOf(x) < 0) shortOf.push(x); });
     delete sp2Picked[o.id];
   });
+
+  // NOTHING WENT INTO THE TANKS, SO NOTHING MOVES (Pavan, 2026-12-21). The
+  // order used to be left ON the rig with its tanks empty — the way a
+  // dispatcher plans past capacity and then goes and finds a trailer. But a
+  // drop that changes nothing you can see, and says so only in a toast, reads
+  // as a drop that was lost. It goes back to the column instead, shakes where
+  // it lands, and the toast says which of the two reasons it was.
+  if (loaded.length && !gal) {
+    var back = placed.filter(function (p) { return !p.mine; });
+    if (back.length) {
+      back.forEach(function (p) { p.o.driver = ''; });
+      sp2Picked = wasPicked;
+      sp2Driver = k;
+      sp2Render();
+      // read off the ORDER, not off shortOf: that list is already written for
+      // reading ("UNL87 150 gal"), and a product name is what names a family
+      var names = [];
+      back.forEach(function (bp) {
+        bp.o.prods.forEach(function (pr) {
+          if (names.indexOf(pr.p) < 0) names.push(pr.p);
+        });
+      });
+      sp2Toast(back[0].o.id + ' cannot go on ' + d.truck + ' \u00b7 ' +
+        sp2WhyNot(k, names) +
+        (back.length > 1 ? ' \u00b7 ' + back.length + ' orders stayed in the column' : ''), 1);
+      sp2Shake(back.map(function (p) { return p.o.id; }));
+      return;
+    }
+  }
 
   if (loaded.length) { sp2Driver = k; sp2SelOrder = last; sp2Render(); }
 
@@ -11611,13 +11715,19 @@ function sp2Drop(e, unit, idx, k) {
     sp2Toast(c0.o.id + ' wants ' + sp2Hhmm(c0.o.t) + ', and ' + d.truck + ' is due at ' +
       c0.at.ship + ' then \u00b7 ' + c0.at.id +
       (clashes.length > 1 ? ' \u00b7 ' + (clashes.length - 1) + ' more clash' : ''));
-    if (!loaded.length) { sp2ToNextSlot(c0.o.t); return; }
+    if (!loaded.length) {
+      sp2Shake(clashes.map(function (c) { return c.o.id; }));
+      sp2ToNextSlot(c0.o.t);
+      return;
+    }
   }
 
-  if (!loaded.length)
+  if (!loaded.length) {
+    sp2Shake(held);
     return sp2Toast(held.length
       ? held.join(', ') + ' is scheduled on another driver — take it off that lane first'
       : 'Nothing to load');
+  }
 
   // The minute just taken is gone, so the column moves on to the next one.
   if (lastT !== null) setTimeout(function () { sp2ToNextSlot(lastT); }, 80);
@@ -11627,11 +11737,11 @@ function sp2Drop(e, unit, idx, k) {
   // Nothing went in. The order is on the rig — that is how a dispatcher plans
   // past capacity and then finds a trailer — but the tanks did not move, and a
   // line that opens "loaded onto" reads like it worked.
+  // Everything that could bounce has bounced by now; what is left here was
+  // already this rig's, so it stays on it.
   if (!gal)
-    sp2Toast('Nothing could be loaded: ' + shortOf.join(', ') + ' has nowhere to go in ' +
-             d.truck + ' (' + sp2RigCap(k).toLocaleString() + ' gal).\n' +
-             what + ' is on the rig with empty tanks — ' +
-             (d.trailer ? 'take an order off' : 'hitch a trailer or take an order off') + '.', 1);
+    sp2Toast(what + ' is already on ' + d.truck + ', and nothing on it fits the ' +
+             'compartments as they stand', 1);
   else if (shortOf.length)
     sp2Toast(what + ' on ' + d.truck + ' \u00b7 ' + gal.toLocaleString() + ' gal loaded.\n' +
              shortOf.join(', ') + ' would not fit' +
@@ -11806,21 +11916,18 @@ function sp2TankSvg(x, caps, widths, load, k, unit, uid) {
     if (sp2MoveFrom && sp2MoveFrom.k === k && sp2MoveFrom.unit === unit && sp2MoveFrom.i === i)
       labels += '<rect class="sp2-sv-held" x="' + (cx + 2) + '" y="2" width="' + (w - 4) +
                 '" height="' + (h - 4) + '" rx="6"/>';
-    // Beside the table the drawing is the picture, not the numbers — the table
-    // has the gallons and the fill. It does name the product, though: a
-    // coloured compartment with no word in it is a colour nobody can read.
+    // THE COLOUR IS THE PRODUCT (Pavan, 2026-12-18 for V2 and V3,
+    // 2026-12-21 everywhere). A compartment is a few dozen pixels across and
+    // the fuels are named things like "Off-road dyed diesel #2 (red dye)" —
+    // so the name was drawn over its neighbour's wall, and over the name in
+    // it. The drawing keeps what only a drawing can say: which compartment,
+    // how much is in it, how full that makes it. Every list beside it names
+    // the product in full, and the hover card on the compartment does too.
     labels += sp2RigBare
-      // THE COLOUR IS THE PRODUCT (Pavan, 2026-12-18). The name under it said
-      // the same thing in less room, and in a drawing this size the long ones
-      // ran at the compartment walls. The table below names every one of them.
-      ? (sp2Ver !== 'v1'
-          ? '<text x="' + mid + '" y="50" class="sp2-sv-c">C' + (i + 1) + '</text>'
-          : '<text x="' + mid + '" y="' + (l.p ? 42 : 50) + '" class="sp2-sv-c">C' + (i + 1) + '</text>' +
-            (l.p ? '<text x="' + mid + '" y="60" class="sp2-sv-p">' + l.p + '</text>' : ''))
-      : '<text x="' + mid + '" y="22" class="sp2-sv-c">C' + (i + 1) + ' · ' + cap.toLocaleString() + '</text>' +
-        '<text x="' + mid + '" y="45" class="sp2-sv-p' + (l.p ? '' : ' empty') + '">' + (l.p || 'Empty') + '</text>' +
-        '<text x="' + mid + '" y="65" class="sp2-sv-q">' + l.q.toLocaleString() + ' gal</text>' +
-        '<text x="' + mid + '" y="82" class="sp2-sv-s ' + cls + '">' + pct + '% · ' + word + '</text>';
+      ? '<text x="' + mid + '" y="50" class="sp2-sv-c">C' + (i + 1) + '</text>'
+      : '<text x="' + mid + '" y="30" class="sp2-sv-c">C' + (i + 1) + ' · ' + cap.toLocaleString() + '</text>' +
+        '<text x="' + mid + '" y="52" class="sp2-sv-q">' + l.q.toLocaleString() + ' gal</text>' +
+        '<text x="' + mid + '" y="74" class="sp2-sv-s ' + cls + '">' + pct + '% · ' + word + '</text>';
     // The hover card carries what the drawing cannot: the gallons in this
     // compartment and the products it may take. (Pavan, 2026-12-15)
     hits += '<rect class="sp2-sv-hit" x="' + cx + '" y="0" width="' + w + '" height="' + h +
