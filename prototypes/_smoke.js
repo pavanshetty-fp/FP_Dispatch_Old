@@ -2350,6 +2350,30 @@
       });
       must(SP2_ONLY_T && SP2_ONLY_T.orders && SP2_ONLY_T.drivers,
         'the tab is not named for the column it holds');
+
+      // THE SAME ICON, THE OTHER WAY ROUND (Pavan, 2026-12-21): a tab that
+      // can only be closed by the browser's own X is a one-way door.
+      const pins = qa('.sp2-pop-in');
+      must(pins.length === 2, pins.length + ' return icons, not one per column');
+      pins.forEach(b => {
+        must(/back in the planner/.test(b.title),
+          'the return icon does not say what it does: "' + b.title + '"');
+        must(/sp2PopIn/.test(b.getAttribute('onclick') || ''),
+          'the return icon does not put the column back');
+        must(getComputedStyle(b).display === 'none',
+          'the return icon shows in the planner itself, where there is nothing to return');
+      });
+      const pinCss = css.map(r => r.selectorText + '{' + r.style.cssText + '}').join(' ');
+      must(/\.sp2-only \.sp2-pop-in/.test(pinCss),
+        'the return icon never appears in a column-only tab');
+      // it takes the pop-out's own seat, so the row does not shift
+      must(/margin-left:\s*auto/.test(pinCss.split('.sp2-only .sp2-pop-in')[1] || ''),
+        'the return icon does not sit where the pop-out sat');
+      // and with no planner to go back to, the column returns in this window
+      must(/searchParams\.delete\(.only.\)/.test(String(sp2PopInHere)),
+        'there is no way back when the tab has no opener');
+      must(/window\.close/.test(String(sp2PopIn)) && /opener/.test(String(sp2PopIn)),
+        'the return does not close the tab it was opened as');
       await home();
     });
 

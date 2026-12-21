@@ -2273,6 +2273,12 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-only .sp2-head,
 .sp2-only .sp2-day,
 .sp2-only .sp2-pop-out{display:none !important;}
+/* THE SAME ICON, THE OTHER WAY ROUND (Pavan, 2026-12-21). A tab that can
+   only be closed by the browser's own X is a one-way door: the planner put
+   the column here, so the planner takes it back. The arrows point in where
+   the pop-out's point out, in the same seat on the same row. */
+.sp2-pop-in{display:none;}
+.sp2-only .sp2-pop-in{display:inline-flex;margin-left:auto;}
 /* A second .sp2-ln-stops lived here, from a design where the unit was one
    unwrapping row with a label pushed to its end. The label went; the rule
    stayed, and being later it beat the real one — no wrapping, 12px gaps. Both
@@ -3732,7 +3738,7 @@ select.sp2-dt-c{padding-right:26px;
                 title="Card design 2 — the order number leads, over the tank table">2</button>
             </div>
             <button class="sp2-ico-tool" id="sp2AllBtn" onclick="sp2CardsAll()" title="Expand every order"></button>
-            <button class="sp2-ico-tool sp2-pop-out" onclick="sp2PopOut('orders')" title="Open this column in its own browser tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+            <button class="sp2-ico-tool sp2-pop-out" onclick="sp2PopOut('orders')" title="Open this column in its own browser tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button><button class="sp2-ico-tool sp2-pop-in" onclick="sp2PopIn()" title="Put this column back in the planner and close this tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 3 9 9 3 9"/><line x1="2" y1="2" x2="9" y2="9"/><polyline points="15 21 15 15 21 15"/><line x1="22" y1="22" x2="15" y2="15"/></svg></button>
           </div>
         </div>
 
@@ -3762,7 +3768,7 @@ select.sp2-dt-c{padding-right:26px;
           </span>
           <div class="sp2-tools-r">
             <button class="sp2-ico-tool" id="sp2LaneAllBtn" onclick="sp2LanesAll()" title="Collapse every lane"></button>
-            <button class="sp2-ico-tool sp2-pop-out" onclick="sp2PopOut('drivers')" title="Open this column in its own browser tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+            <button class="sp2-ico-tool sp2-pop-out" onclick="sp2PopOut('drivers')" title="Open this column in its own browser tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button><button class="sp2-ico-tool sp2-pop-in" onclick="sp2PopIn()" title="Put this column back in the planner and close this tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 3 9 9 3 9"/><line x1="2" y1="2" x2="9" y2="9"/><polyline points="15 21 15 15 21 15"/><line x1="22" y1="22" x2="15" y2="15"/></svg></button>
             <!-- what the whole board would do with itself, counted here -->
             <span class="sp2-tools-rule" aria-hidden="true"></span>
             <button class="sp2-recs-btn" id="sp2RecsBtn" onclick="sp2FleetOpen(event)"
@@ -15336,6 +15342,31 @@ function sp2PopOut(which) {
   // again brings that tab back rather than piling up a second copy.
   var w = window.open(u.toString(), 'sp2-' + which);
   if (w) w.focus();
+}
+// And back again. The planner opened this tab, so the planner takes the
+// column back: the main window comes forward and this tab closes. When
+// there is no main window to go back to \u2014 the tab was opened straight from
+// the address bar, or the planner has since been closed \u2014 the column goes
+// back into THIS window instead, by dropping the ?only= and showing the
+// whole planner. Either way the column ends up inside a planner, which is
+// what the icon promises. (Pavan, 2026-12-21)
+function sp2PopIn() {
+  var back = null;
+  try { back = window.opener && !window.opener.closed ? window.opener : null; } catch (e) {}
+  if (back) {
+    try { back.focus(); } catch (e) {}
+    window.close();
+    // close() is refused if this tab was not opened by script; the fall
+    // through below catches that a moment later.
+    setTimeout(sp2PopInHere, 180);
+    return;
+  }
+  sp2PopInHere();
+}
+function sp2PopInHere() {
+  var u = new URL(location.href);
+  u.searchParams.delete('only');
+  location.replace(u.toString());
 }
 
 var SP2_ONLY_T = { orders:'Orders', drivers:'Truck planning' };
