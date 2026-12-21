@@ -2821,6 +2821,19 @@ select.sp2-dt-c{padding-right:26px;
   box-shadow:0 -8px 20px -6px rgba(3,4,5,.18);white-space:nowrap;}
 .sp2-rig-menu.on{display:block;}
 .sp2-rig-tools .sp2-rig-menu .sp2-rig-mi{white-space:nowrap;}
+/* IT OPENED OFF THE TOP OF ITS OWN LANE (Pavan, 2026-12-21: "pop up on clear
+   truck and trailer is not working"). The menu was written for a mark on the
+   card's LAST line, so it hangs upward \u2014 bottom:100%. In V3 the rig's tools
+   moved to the panel's top bar, 16px below the lane's own top edge, and the
+   lane is overflow:hidden. So the menu drew 88px above the lane and the lane
+   clipped all of it: the buttons were in the page, with a box and a place in
+   the accessibility tree, and the lane ABOVE took every click aimed at them.
+   Nothing to see and nothing to press.
+   On the top bar it opens downward instead, into the lane's own 759px, and
+   the shadow turns over with it. */
+.sp2-body[data-ver="v3"] .sp2-v2-bar .sp2-rig-menu{
+  top:calc(100% + 4px);bottom:auto;
+  box-shadow:0 8px 20px -6px rgba(3,4,5,.18);}
 /* The bar sets every span inside it to inline-flex, which is MORE specific
    than a class on its own: without these the menu was laid out as a row of
    buttons that never went away. One row of CSS, two bugs. */
@@ -3194,7 +3207,15 @@ select.sp2-dt-c{padding-right:26px;
 
 /* A REAL MAP needs a box with a real height before Leaflet will draw into it,
    so the container is a flex child that fills what its panel has left. */
-.sp2-map-live{flex:1 1 auto;width:100%;min-height:0;background:var(--fp-card-1);}
+/* LEAFLET'S PANES WERE OUTRANKING THE APP (Pavan, 2026-12-21). Leaflet
+   numbers its own layers 200\u2013700 and .sp2-map-live sets no z-index, so it
+   makes no stacking context: those numbers competed with the page's own and
+   won. The rig menu, at 90, was painted under the map's overlay pane at 400
+   and two of its three items could not be pressed. isolation:isolate shuts
+   Leaflet's numbers inside the map, where they belong, so any popover over
+   the map behaves \u2014 this one and the next one. */
+.sp2-map-live{flex:1 1 auto;width:100%;min-height:0;background:var(--fp-card-1);
+  isolation:isolate;}
 .sp2-map-live .leaflet-container{width:100%;height:100%;
   background:var(--fp-card-1);font:inherit;}
 /* One light basemap serves both themes: dark inverts it, which keeps the

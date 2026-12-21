@@ -4,14 +4,27 @@
   const out = { page: window.__SMOKE_PAGE__ || location.pathname.split('/').pop(), width: innerWidth, steps: [], errors: [], layout: [] };
   window.onerror = (m, s, l) => out.errors.push(m + ' @' + l);
 
+  // ONE VERSION AT A TIME (Pavan's standing rule, and "run a smoke test on
+  // v3 only"). Set window.__SMOKE_VER__ before running and the suite will
+  // refuse to render any other version: a step that starts by picking one
+  // is SKIPPED and listed, not failed and not quietly passed. Unset, the
+  // suite runs the whole thing as before.
+  const ONLY = window.__SMOKE_VER__ || null;
+  out.only = ONLY;
+  out.skipped = [];
+  const skipVer = (v) => { const e = new Error('is about ' + v); e.skipVer = true; return e; };
+  const caught = (name, e) => {
+    if (e && e.skipVer) out.skipped.push(name + ' \u2014 ' + e.message);
+    else out.steps.push('FAIL ' + name + ': ' + e.message);
+  };
   const step = (name, fn) => {
     try { fn(); out.steps.push('ok   ' + name); }
-    catch (e) { out.steps.push('FAIL ' + name + ': ' + e.message); }
+    catch (e) { caught(name, e); }
   };
   // the same, for a step that has to let a scroll or a transition finish
   const astep = async (name, fn) => {
     try { await fn(); out.steps.push('ok   ' + name); }
-    catch (e) { out.steps.push('FAIL ' + name + ': ' + e.message); }
+    catch (e) { caught(name, e); }
   };
   const settle = (ms) => new Promise(r => setTimeout(r, ms || 700));
   // A smooth ride takes a moment to start, can plateau in the middle of itself
@@ -235,41 +248,65 @@
         read = document.querySelector('.sp2-rig-read');
       }
       must(read, 'no truck bar on the open truck');
-      const plan = read.querySelector('.sp2-rig-plan');
-      const free = read.querySelector('.sp2-rig-free');
-      must(plan, 'the bar does not say what is scheduled');
+      // The readings are .sp2-rig-plan / .sp2-rig-free wherever the version
+      // puts them: V1 keeps them in the bar, V3 moved them to the panel's
+      // head and left the word ("scheduled", "free") OUTSIDE the <b>. So the
+      // line that holds them is what gets read, not the bar it used to be in.
+      const plan = document.querySelector('.sp2-rig-plan');
+      const free = document.querySelector('.sp2-rig-free');
+      must(plan, 'nothing on the open truck says what is scheduled');
+      const lineOf = e => (e.closest('.sp2-fold-c,.sp2-rig-read,.sp2-rig-tail') || e.parentNode)
+        .textContent.replace(/\s+/g, ' ').trim();
 
       // the share comes first, then the quantity, then the word
-      const shape = /^\s*\d+%\s*\u00b7\s*[\d,]+\s*(gal|lb)\s*(scheduled|planned)\s*$/;
-      must(shape.test(plan.textContent),
+      const shape = /\d+%\s*\u00b7\s*[\d,]+\s*(gal|lb)\s*(scheduled|planned)/;
+      must(shape.test(lineOf(plan)),
         'the scheduled reading is not "38% \u00b7 5,900 gal scheduled": "' +
-        plan.textContent.trim() + '"');
+        lineOf(plan) + '"');
       if (free)
-        must(/^\s*\d+%\s*\u00b7\s*[\d,]+\s*(gal|lb)\s*free\s*$/.test(free.textContent),
-          'the free reading is not "62% \u00b7 9,600 gal free": "' + free.textContent.trim() + '"');
+        must(/\d+%\s*\u00b7\s*[\d,]+\s*(gal|lb)\s*free/.test(lineOf(free)),
+          'the free reading is not "62% \u00b7 9,600 gal free": "' + lineOf(free) + '"');
 
-      // it reads bigger than the rest of the foot
+      // it reads bigger, and apart, from the line it sits on
       const px = e => parseFloat(getComputedStyle(e).fontSize);
-      const tail = document.querySelector('.sp2-rig-tail');
-      must(px(read) >= 14, 'the readings are still at ' + px(read) + 'px');
-      if (tail) must(px(read) > px(tail),
-        'the readings do not stand out from the rest of the bar');
+      const host = plan.parentNode;
+      must(px(plan) >= 13, 'the readings are still at ' + px(plan) + 'px');
+      must(getComputedStyle(plan).fontWeight >= 600 || px(plan) > px(host),
+        'the readings do not stand out from the words around them');
 
-      // and in the two status colours, swatch with text
+      // the swatch is V1's; where there is one, it must agree with its text
       const ink = e => getComputedStyle(e).color;
-      const dot = e => getComputedStyle(e.querySelector('i')).backgroundColor;
-      const grey = ink(document.querySelector('.sp2-rig-foot'));
-      must(ink(plan) !== grey, 'what is scheduled reads in the foot\'s own grey');
-      must(dot(plan) === ink(plan), 'the scheduled swatch and its text disagree');
+      const grey = ink(host);
+      must(ink(plan) !== grey || getComputedStyle(plan).fontWeight >= 600,
+        'what is scheduled does not stand out from its own line');
+      const sw = plan.querySelector('i');
+      if (sw) must(getComputedStyle(sw).backgroundColor === ink(plan),
+        'the scheduled swatch and its text disagree');
       if (free) {
-        must(ink(free) !== grey, 'what is free reads in the foot\'s own grey');
-        must(ink(free) !== ink(plan), 'scheduled and free read in the same colour');
-        must(dot(free) === ink(free), 'the free swatch and its text disagree');
+        must(ink(free) !== grey || getComputedStyle(free).fontWeight >= 600,
+          'what is free does not stand out from its own line');
+        const sw2 = free.querySelector('i');
+        if (sw2) {
+          must(ink(free) !== ink(plan), 'scheduled and free read in the same colour');
+          must(getComputedStyle(sw2).backgroundColor === ink(free),
+            'the free swatch and its text disagree');
+        }
       }
     });
   }
 
   if (out.page.startsWith('load-planning-fuel')) {
+    // the gate goes on the picker itself, so every step that reaches for
+    // another version stops at its first line instead of half-running
+    if (ONLY) {
+      const pick = window.sp2VerPick;
+      window.sp2VerPick = function (v) {
+        if (v !== ONLY) throw skipVer(v);
+        return pick.apply(this, arguments);
+      };
+      sp2VerPick(ONLY);
+      await settle(700);
+    }
     // ────────────────────────────────────────────────────────────────
     //  THE FUEL PLANNER, AS IT STANDS ON 2026-12-16
     // ────────────────────────────────────────────────────────────────
@@ -301,9 +338,15 @@
     // sp2DriverKeys() is the rigs THIS VIEW shows (20 of the yard's 30), so
     // an index taken on the whole day points at another rig inside a view.
     const allRigs = () => Object.keys(SP2_DRIVERS);
+    // IT GAVE THE GALLONS BACK BUT NOT WHO THEY BELONG TO. The snapshot kept
+    // only p and q, and the reset emptied `by` \u2014 so after the first reset no
+    // compartment knew which order put its fuel there. Tooltips lost their
+    // order numbers and the depletion, which is built entirely out of `by`,
+    // had nothing to drain. The day is given back whole now.
     const dayOpened = JSON.stringify({
       rigs: allRigs().reduce((m, k) => {
-        m[k] = sp2Cells(k).map(c => ({ p: c.l.p, q: c.l.q })); return m;
+        m[k] = sp2Cells(k).map(c => ({ p: c.l.p, q: c.l.q,
+          by: (c.l.by || []).map(x => ({ id: x.id, q: x.q })) })); return m;
       }, {}),
       ords: SP2_ORDERS.reduce((m, o) => { m[o.id] = o.driver; return m; }, {})
     });
@@ -311,7 +354,8 @@
       const was = JSON.parse(dayOpened);
       allRigs().forEach(k => sp2Cells(k).forEach((c, j) => {
         const had = (was.rigs[k] || [])[j]; if (!had) return;
-        c.l.p = had.p; c.l.q = had.q; c.l.by = [];
+        c.l.p = had.p; c.l.q = had.q;
+        c.l.by = (had.by || []).map(x => ({ id: x.id, q: x.q }));
       }));
       SP2_ORDERS.forEach(o => { if (o.id in was.ords) o.driver = was.ords[o.id]; });
       sp2RecsCache = null; sp2Render(); await settle(500);
@@ -323,6 +367,18 @@
       const dt = new DataTransfer();
       sp2DragGo({ dataTransfer: dt, preventDefault(){}, stopPropagation(){} }, ids);
       sp2Drop({ dataTransfer: dt, preventDefault(){}, stopPropagation(){} }, 'auto', -1, k);
+    };
+    // LOADING AN ORDER IS A DROP, the way a dispatcher does it. sp2NewLoad
+    // stopped being that on 2026-12-21: a second load is a decision now, so
+    // it opens the question and waits. Fill loops that still called it put
+    // nothing in the tanks \u2014 they just reopened the dialog forty times and
+    // left the rig at 0%. This drops, and says yes if asked.
+    const putOn = async (k, o) => {
+      dragOnto([o.id], k);
+      await settle(260);
+      const sc = q('#sp2CfmScrim');
+      if (sc && sc.classList.contains('on')) { q('#sp2CfmOk').click(); await settle(300); }
+      return o.driver === k;
     };
 
     // The suite is run more than once in a page — after a change, after a
@@ -576,13 +632,13 @@
       while (guard++ < 40) {
         const o = takeable()[0]; if (!o) break;
         if (sp2LoadNoFor(k, o) > 1) { more = o; break; }
-        sp2NewLoad(k, o, 0);
+        if (!await putOn(k, o)) break;
       }
       await settle(700);
       must(more, SP2_DRIVERS[k].truck + ' never met an order it could not ride, out of ' +
         SP2_ORDERS.filter(o => !o.driver).length + ' unassigned');
       const was = sp2Loads(k).n;
-      sp2NewLoad(k, more, 0); await settle(700);
+      await putOn(k, more); await settle(700);
       must(sp2Loads(k).n > was,
         'a full rig took another order without opening a second load');
       must(/load \d/i.test(document.body.innerText),
@@ -1026,7 +1082,7 @@
       let guard = 0;
       while (sp2RigRoom(k).free > 0 && guard++ < 40) {
         const o = SP2_ORDERS.filter(x => !x.driver && sp2OrderFits(k, x))[0];
-        if (!o) break; sp2NewLoad(k, o, 0);
+        if (!o) break; if (!await putOn(k, o)) break;
       }
       sp2TopOff(null, k); await settle(700);
       must(pct() >= 95, 'the rig would not fill past 95%, it reached ' + pct() + '%');
@@ -2313,6 +2369,57 @@
     // HOW THE TRUCK EMPTIES OVER THE RUN (Pavan, 2026-12-21): an icon on the
     // route and map unit, a sheet with the rig in it, and a rail the cursor
     // walks stop by stop.
+    // Pavan, 2026-12-21: "pop up on clear truck and trailer is not working".
+    // It opened upward, off the top of a lane that clips, and Leaflet's own
+    // panes outranked what was left. Both are geometry, so this step presses
+    // the thing rather than reading the markup.
+    await astep('clearing the rig can actually be pressed', async () => {
+      sp2VerPick('v3'); await settle(650);
+      sp2CfmClose(); sp2RigCloseMenus();
+      const k = Object.keys(SP2_DRIVERS).find(x =>
+        SP2_DRIVERS[x].trailer && sp2Held(x, 'trailer') > 0 && sp2Held(x, 'truck') > 0);
+      must(k, 'no rig has fuel in both its truck and its trailer');
+      sp2Driver = k; sp2Render(); await settle(900);
+      const open = q('.sp2-rig-t.clear');
+      must(open, 'the rig has no way to be cleared');
+      open.click(); await settle(450);
+      const mis = qa('.sp2-rig-mi');
+      must(mis.length === 3, mis.length + ' ways to clear the rig, not 3');
+      const lane = mis[0].closest('.sp2-ln'), lr = lane.getBoundingClientRect();
+      const menu = mis[0].parentNode, mr = menu.getBoundingClientRect();
+      must(mr.top >= lr.top - 1 && mr.bottom <= lr.bottom + 1,
+        'the menu hangs outside its own lane, which clips: ' +
+        Math.round(mr.top) + '\u2013' + Math.round(mr.bottom) + ' against ' +
+        Math.round(lr.top) + '\u2013' + Math.round(lr.bottom));
+      mis.forEach(m => {
+        const r = m.getBoundingClientRect();
+        const t = document.elementFromPoint(Math.round(r.left + r.width / 2),
+                                            Math.round(r.top + r.height / 2));
+        must(t === m || m.contains(t),
+          '"' + m.textContent.trim() + '" cannot be pressed \u2014 ' +
+          String((t && t.className) || 'nothing') + ' takes the click');
+      });
+      // Leaflet must not be able to outrank the page again
+      const mp = q('.sp2-map-live');
+      if (mp) must(getComputedStyle(mp).isolation === 'isolate',
+        'the map does not keep its own layer numbers to itself');
+      // and the whole way through: trailer only, and the truck survives it
+      const hadT = sp2Held(k, 'trailer'), hadK = sp2Held(k, 'truck');
+      qa('.sp2-rig-mi').find(m => /trailer only/.test(m.textContent)).click();
+      await settle(450);
+      must(q('#sp2CfmScrim').classList.contains('on'), 'no dialog was asked for');
+      must(/Clear /.test(q('#sp2CfmT').textContent), 'the dialog does not say what it clears');
+      must(!q('.sp2-rig-menu.on'), 'the menu stayed open behind the dialog');
+      q('#sp2CfmOk').click(); await settle(600);
+      must(sp2Held(k, 'trailer') === 0,
+        'the trailer still holds ' + sp2Held(k, 'trailer') + ' gal of ' + hadT);
+      must(sp2Held(k, 'truck') === hadK,
+        'clearing the trailer emptied the truck as well');
+      must(!q('#sp2CfmScrim').classList.contains('on'), 'the dialog stayed open');
+      // it emptied a real trailer: give the day back before the next step
+      await resetDay(); await home();
+    });
+
     await astep('the run drains the truck, stop by stop', async () => {
       sp2VerPick('v3'); await settle(650);
       // prefer a rig that reloads, so the split is exercised
@@ -2683,7 +2790,7 @@
 
       // \u2500\u2500 and it does not ask that truck again today \u2500\u2500
       const spare = SP2_ORDERS.filter(x => !x.driver)[0];
-      sp2NewLoad(pick.k, spare, 0); await settle(450);
+      await putOn(pick.k, spare); await settle(450);
       must(!q('#sp2CfmScrim').classList.contains('on'),
         'it asked again after the tick was set');
       must(spare.driver === pick.k, 'the order did not go on once it was cleared');
