@@ -2252,14 +2252,28 @@
         const el = q('#sp2Tl [data-id="' + pair.id + '"]');
         must(el, v + ': the refused order is not back in the orders column');
         must(el.classList.contains('sp2-refused'), v + ': the refused order does not shake');
+        // half a second of red outline, alongside the shake (Pavan, 2026-12-21)
+        const cs = getComputedStyle(el);
+        must(parseFloat(cs.outlineWidth) >= 1.5,
+          v + ': the shaking order has no outline on it');
+        must(/^rgb/.test(cs.outlineColor) && cs.outlineStyle === 'solid',
+          v + ': the outline is not a solid colour');
+        const rgb = cs.outlineColor.match(/\d+/g).map(Number);
+        must(rgb[0] > 150 && rgb[0] > rgb[1] + 50 && rgb[0] > rgb[2] + 50,
+          v + ': the outline is not red \u2014 ' + cs.outlineColor);
+        must(/^0?\.5s$|^500ms$/.test(cs.animationDuration),
+          v + ': the shake is not half a second \u2014 ' + cs.animationDuration);
         const t = q('#sp2Toast').textContent;
         must(/cannot go on/.test(t), v + ': the toast does not say the order cannot be moved');
         must(new RegExp(pair.id).test(t), v + ': the toast does not name the order');
         must(/not placarded for|is spoken for/.test(t),
           v + ': the toast gives no reason — "' + t.slice(0, 70) + '"');
         must(!/\\u[0-9a-fA-F]{4}/.test(t), v + ': the toast has a raw escape in it');
-        await settle(800);
-        must(!q('.sp2-refused'), v + ': the shake never ends');
+        await settle(650);
+        must(!q('.sp2-refused'), v + ': the shake and its outline never end');
+        must(!parseFloat(getComputedStyle(el).outlineWidth) ||
+             getComputedStyle(el).outlineStyle === 'none',
+          v + ': the red outline is still on the card after the shake');
       }
 
       // and a drop that DOES work still works

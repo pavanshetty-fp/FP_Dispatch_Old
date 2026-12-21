@@ -2742,7 +2742,7 @@ select.sp2-dt-c{padding-right:26px;
 }
 .sp2-refused{animation:sp2-refuse .5s ease-in-out both;
   position:relative;z-index:6;border-radius:var(--r-lg);
-  box-shadow:0 0 0 1.5px var(--status-failed);}
+  outline:2px solid var(--status-failed);outline-offset:-1px;}
 @media (prefers-reduced-motion: reduce){
   .sp2-refused{animation:none;}
 }
@@ -11456,7 +11456,9 @@ function sp2Shake(ids) {
       el.classList.remove('sp2-refused');
       void el.offsetWidth;                  // restart the run, not resume it
       el.classList.add('sp2-refused');
-      setTimeout(function () { el.classList.remove('sp2-refused'); }, 700);
+      // half a second, the length of the shake itself: the outline goes when
+      // the travel does, so the two read as one gesture (Pavan, 2026-12-21)
+      setTimeout(function () { el.classList.remove('sp2-refused'); }, 500);
     });
     // no use shaking something nobody can see
     if (first) first.scrollIntoView({ block:'nearest', behavior:'smooth' });
