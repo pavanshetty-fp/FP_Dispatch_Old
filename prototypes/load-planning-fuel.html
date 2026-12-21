@@ -595,6 +595,14 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-dlg-opt{color:var(--fp-ink-3);opacity:.75;}
 .sp2-dlg-ta{height:auto;min-height:68px;padding:8px 10px;line-height:1.45;resize:vertical;}
 .sp2-dlg-f{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;}
+/* A STANDING ANSWER (Pavan, 2026-12-21). Some questions are asked once a day
+   and then only get in the way, so the dialog can carry the answer forward
+   itself rather than asking at every drop. */
+.sp2-cfm-ask{display:none;align-items:center;gap:10px;margin-top:16px;
+  padding:12px 14px;border:1px solid var(--fp-outline-1);border-radius:var(--r-md);
+  background:var(--fp-surface-1a);font-size:14px;color:var(--fp-ink-1);cursor:pointer;}
+.sp2-cfm-ask.on{display:flex;}
+.sp2-cfm-ask input{width:16px;height:16px;flex:0 0 auto;accent-color:var(--primary);cursor:pointer;}
 
 /* A SPLIT IS THREE FACTS, NOT A PARAGRAPH (Pavan, 2026-12-03). What the
    customer ordered, what this truck takes, what is left for the next one.
@@ -1619,7 +1627,13 @@ select.sp2-dt-c{padding-right:26px;
 .dark #sp2Toast.t-ok,.dark #sp2Toast.t-mute{color:#0f1216;}
 /* two lines when the message has two — the shape is the message's, not the
    kind's, so a green receipt with a second line reads the same way */
-#sp2Toast.multi{white-space:pre-line;text-align:left;line-height:1.45;}
+#sp2Toast.multi{white-space:pre-line;text-align:left;line-height:1.45;
+  max-width:min(560px,calc(100vw - 48px));white-space:normal;}
+/* WHAT WENT WRONG, THEN WHAT THAT MEANS (Pavan, 2026-12-21). A refusal read
+   as one clause took a second pass to understand; the head carries the
+   problem on its own line and the sentence under it carries the consequence
+   and the way out. */
+.sp2-toast-h{display:block;font-size:14px;font-weight:700;margin-bottom:3px;}
 
 
 /* ── Header tools: the view switch, and everything else behind one icon ── */
@@ -3777,8 +3791,12 @@ select.sp2-dt-c{padding-right:26px;
     <div class="sp2-dlg-t" id="sp2CfmT"></div>
     <p class="sp2-dlg-p" id="sp2CfmP"></p>
     <div class="sp2-cfm-parts" id="sp2CfmParts"></div>
+    <label class="sp2-cfm-ask" id="sp2CfmAsk">
+      <input type="checkbox" id="sp2CfmAskBox">
+      <span id="sp2CfmAskT"></span>
+    </label>
     <div class="sp2-dlg-f">
-      <button class="sp2-btn out" onclick="sp2CfmClose()">Cancel</button>
+      <button class="sp2-btn out" id="sp2CfmNo" onclick="sp2CfmClose()">Cancel</button>
       <button class="sp2-btn pri" id="sp2CfmOk" onclick="sp2CfmGo()"></button>
     </div>
   </div>
@@ -5854,17 +5872,57 @@ function sp2LoadNoFor(k, o) {
   if (at === 1 && f && (!f.fits || f.splits)) at = 2;
   return at;
 }
+// A SECOND LOAD IS A DECISION, NOT A NOTICE (Pavan, 2026-12-21). It sends the
+// truck back to the rack mid-day: another rack turn, another hour, a driver
+// who may run out of clock. A toast announcing it after the fact leaves the
+// dispatcher reading about a day they did not agree to. So it is asked
+// first — once per truck per day, because a dispatcher who has said yes to a
+// second load for this rig does not want to be asked again at the third.
+var SP2_ORD = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
+var sp2MultiOk = {};
 function sp2NewLoad(k, o, alsoN) {
   var d = SP2_DRIVERS[k];
-  // said before the drop, so the toast and the card it came from agree
+  // said before the drop, so the question and the card it came from agree
   var ln = sp2LoadNoFor(k, o);
+  if (sp2MultiOk[k]) return sp2NewLoadGo(k, o, alsoN, ln);
+
+  sp2Confirm(
+    (SP2_ORD[ln] || ('Load ' + ln)) + ' load order',
+    { lead: d.truck + ' has no room left on the load it is building, so ' + o.id +
+        ' cannot go out on it. Creating a ' + (SP2_ORD[ln] || ('load ' + ln)).toLowerCase() +
+        ' load sends ' + d.truck + ' back to the rack after its last stop and runs ' +
+        o.id + ' on the trip out from there.' +
+        (alsoN ? ' ' + alsoN + ' more order' + (alsoN > 1 ? 's are' : ' is') +
+          ' waiting on the same answer.' : ''),
+      parts: [
+        { k:'Rides', v:'Load ' + ln + ' on ' + d.truck },
+        { k:'Ship-to', v:o.ship },
+        { k:'Gallons', v:sp2Gal(o).toLocaleString() + ' gal' }
+      ] },
+    'Yes, create load',
+    function (always) {
+      if (always) sp2MultiOk[k] = true;
+      sp2NewLoadGo(k, o, alsoN, ln);
+    },
+    { ask:'Accept additional loads for ' + d.truck + ' today',
+      cancel:'No',
+      // SAYING NO LEAVES THE ORDER WHERE IT WAS, and says so where the order
+      // is — the dialog shuts and the column is what the eye goes back to.
+      onCancel:function () {
+        sp2Toast(o.id + ' stayed in the column · no new load on ' + d.truck, 'mute');
+        sp2Shake([o.id]);
+      } }
+  );
+}
+function sp2NewLoadGo(k, o, alsoN, ln) {
+  var d = SP2_DRIVERS[k];
   o.driver = k;
   sp2Worked[k] = true;
   sp2Driver = k;
   sp2SelOrder = o.id;
   sp2Render();
-  sp2Toast('Creating a new load · ' + o.id + ' rides load ' + ln + ' on ' +
-    d.truck + (alsoN ? ' · ' + alsoN + ' more waiting' : ''), 'warn');
+  sp2Toast('Load ' + ln + ' created · ' + o.id + ' rides it on ' + d.truck +
+    (alsoN ? ' · ' + alsoN + ' more waiting' : ''), 'warn');
   if (sp2Ver === 'v3') sp2FlashNewLoad(k, ln);
 }
 
@@ -11520,7 +11578,11 @@ var sp2CfmFn = null;
 // fact in it: each part is a row of its own — a name, its number, and the line
 // that says what becomes of it. Nothing is interpolated as HTML; every value
 // goes in as text.
-function sp2Confirm(title, line, label, fn) {
+// `opts` may carry { ask, cancel }: a question the dialog can be told once
+// and a word for the way out that is not "Cancel". `fn` is handed whether the
+// tick was set.
+function sp2Confirm(title, line, label, fn, opts) {
+  opts = opts || {};
   document.getElementById('sp2CfmT').textContent = title;
   var parts = line && line.parts ? line.parts : null;
   var lead = parts ? (line.lead || '') : line;
@@ -11549,17 +11611,30 @@ function sp2Confirm(title, line, label, fn) {
   });
   box.classList.toggle('on', Boolean(parts));
   document.getElementById('sp2CfmOk').textContent = label;
+  document.getElementById('sp2CfmNo').textContent = opts.cancel || 'Cancel';
+  var ask = document.getElementById('sp2CfmAsk');
+  var box2 = document.getElementById('sp2CfmAskBox');
+  box2.checked = false;
+  ask.classList.toggle('on', Boolean(opts.ask));
+  document.getElementById('sp2CfmAskT').textContent = opts.ask || '';
   sp2CfmFn = fn;
+  sp2CfmNoFn = opts.onCancel || null;
   document.getElementById('sp2CfmScrim').classList.add('on');
 }
+var sp2CfmNoFn = null;
 function sp2CfmClose() {
   document.getElementById('sp2CfmScrim').classList.remove('on');
+  var no = sp2CfmNoFn;
   sp2CfmFn = null;
+  sp2CfmNoFn = null;
+  if (no) no();
 }
 function sp2CfmGo() {
   var fn = sp2CfmFn;
+  var asked = document.getElementById('sp2CfmAskBox').checked;
+  sp2CfmNoFn = null;              // it was answered, not walked away from
   sp2CfmClose();
-  if (fn) fn();
+  if (fn) fn(asked);
 }
 // Nothing has been loaded yet — this is a plan, and the gallons are placed
 // into compartments on paper. So the act is CLEARING a compartment, not
@@ -11865,17 +11940,26 @@ function sp2Few(list, word) {
   return word ? list[0] + ' or ' + n + ' other ' + word + 's'
               : list[0] + ' and ' + n + ' more';
 }
-// WHY IT WAS REFUSED, IN ONE CLAUSE (Pavan, 2026-12-21). Two reasons joined
-// by "and" is a sentence the dispatcher has to parse before they can act, and
-// only the first of them is actionable anyway: a truck that may never carry
+// WHY IT WAS REFUSED, IN TWO LINES (Pavan, 2026-12-21). A head of three or
+// four words says WHAT went wrong, and one sentence under it says what that
+// means for this truck and this order. One reason, never two joined by
+// "and": only the first is actionable anyway — a truck that may never carry
 // the grade is a different day's problem from a truck whose bay for it
-// happens to be full today. So the harder reason wins and the other goes
-// unsaid.
-function sp2WhyNot(k, prods) {
+// happens to be full today.
+function sp2WhyNot(k, prods, ids) {
   var d = SP2_DRIVERS[k];
+  var who = sp2Few(ids || [], 'order');
   var never = prods.filter(function (x) { return !sp2RigPlumbed(k, x); });
-  if (never.length) return d.truck + ' takes no ' + sp2Few(never, 'grade');
-  return 'No free bay on ' + d.truck + ' for ' + sp2Few(prods, 'grade');
+  if (never.length) return {
+    h:'Truck is not placarded',
+    s:d.truck + ' may not carry ' + sp2Few(never, 'grade') + ', so ' + who +
+      ' has to go on a rig that is placarded for it.'
+  };
+  return {
+    h:'No bay free',
+    s:'Every bay on ' + d.truck + ' that takes ' + sp2Few(prods, 'grade') +
+      ' is already spoken for — clear one, or put ' + who + ' on another truck.'
+  };
 }
 
 // One product per compartment — the rule only bends for a blend, and none of
@@ -12084,8 +12168,9 @@ function sp2Drop(e, unit, idx, k) {
       // is the part already on the screen: the card just flew back and shook.
       // What is NOT on the screen is why, so that is said first, and the
       // order it is about follows it.
-      sp2Toast(sp2WhyNot(k, names) + ' \u00b7 ' +
-        sp2Few(back.map(function (p) { return p.o.id; })), 'bad');
+      var who = back.map(function (p) { return p.o.id; });
+      var why = sp2WhyNot(k, names, who);
+      sp2Toast(why.s, 'bad', why.h);
       sp2Shake(back.map(function (p) { return p.o.id; }));
       return;
     }
@@ -12107,8 +12192,9 @@ function sp2Drop(e, unit, idx, k) {
   // all, and a gallons toast on top of it would bury it.
   if (clashes.length) {
     var c0 = clashes[0];
-    sp2Toast(d.truck + ' is due at ' + c0.at.ship + ' at ' + sp2Hhmm(c0.o.t) + ' \u00b7 ' +
-      sp2Few(clashes.map(function (c) { return c.o.id; })), 'bad');
+    sp2Toast(d.truck + ' is due at ' + c0.at.ship + ' at ' + sp2Hhmm(c0.o.t) + ', which is when ' +
+      sp2Few(clashes.map(function (c) { return c.o.id; }), 'order') +
+      ' wants delivering.', 'bad', 'Truck is somewhere else');
     if (!loaded.length) {
       sp2Shake(clashes.map(function (c) { return c.o.id; }));
       sp2ToNextSlot(c0.o.t);
@@ -12123,8 +12209,11 @@ function sp2Drop(e, unit, idx, k) {
     var h0 = SP2_ORDERS.filter(function (x) { return x.id === held[0]; })[0];
     var hd = h0 && SP2_DRIVERS[h0.driver];
     return sp2Toast(held.length > 1
-      ? held.length + ' of those orders are on other lanes'
-      : held[0] + ' is on ' + (hd ? hd.name : 'another driver') + '’s lane', 'bad');
+      ? held.length + ' of those orders are scheduled on other drivers — take them ' +
+        'off those lanes before moving them here.'
+      : held[0] + ' is scheduled on ' + (hd ? hd.name : 'another driver') +
+        ' — take it off that lane first.',
+      'bad', 'Already on another lane');
   }
 
   // The minute just taken is gone, so the column moves on to the next one.
@@ -12138,7 +12227,9 @@ function sp2Drop(e, unit, idx, k) {
   // Everything that could bounce has bounced by now; what is left here was
   // already this rig's, so it stays on it.
   if (!gal)
-    sp2Toast(what + ' does not fit ' + d.truck + '’s bays as they stand', 'bad');
+    sp2Toast(what + ' is on ' + d.truck + ' already, but not a gallon of it fits the ' +
+      'bays as they stand — move some fuel, or hitch a trailer.',
+      'bad', 'Nothing of it fits');
   else if (shortOf.length)
     sp2Toast(what + ' on ' + d.truck + ' \u00b7 ' + gal.toLocaleString() + ' gal loaded\n' +
              sp2Few(shortOf) + ' would not fit' +
@@ -14987,12 +15078,21 @@ function sp2ShowSelected() {
 // A bare truthy second argument is the old "this is a warning" and still
 // reads as red.
 var SP2_TOAST_KIND = { bad:1, warn:1, ok:1, mute:1 };
-function sp2Toast(msg, kind) {
+// `head` is three or four words naming what went wrong; `msg` is the
+// sentence under it. Everything goes in as text, never as markup.
+function sp2Toast(msg, kind, head) {
   var t = document.getElementById('sp2Toast');
   if (kind === true || kind === 1) kind = 'bad';
-  t.textContent = msg;
+  t.textContent = '';
+  if (head) {
+    var hl = document.createElement('b');
+    hl.className = 'sp2-toast-h';
+    hl.textContent = head;
+    t.appendChild(hl);
+  }
+  t.appendChild(document.createTextNode(msg));
   t.className = (SP2_TOAST_KIND[kind] ? 't-' + kind : '') +
-    (String(msg).indexOf('\n') >= 0 ? ' multi' : '');
+    (head || String(msg).indexOf('\n') >= 0 ? ' multi' : '');
   t.style.display = 'block';
   clearTimeout(t._h);
   // the two that ask something of the reader stay up twice as long

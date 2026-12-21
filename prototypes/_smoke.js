@@ -2225,6 +2225,84 @@
       sp2ThemeFlip(); await settle(600);
     });
 
+    // A SECOND LOAD IS ASKED FOR, NOT ANNOUNCED (Pavan, 2026-12-21). It sends
+    // the truck back to the rack mid-day, so the dispatcher agrees to it
+    // first \u2014 once per truck per day if they say so.
+    await astep('a second load is asked for before it is made', async () => {
+      sp2VerPick('v3'); await settle(650);
+      const key = o => o.prods.map(pr => pr.p).sort().join('|');
+      const by = {};
+      SP2_ORDERS.filter(o => !o.driver).forEach(o => { (by[key(o)] = by[key(o)] || []).push(o); });
+      let pick = null;
+      Object.keys(SP2_DRIVERS).some(k => {
+        const cap = sp2RigRoom(k).free;
+        return Object.keys(by).some(g => {
+          const os = by[g];
+          if (os.length < 2) return false;
+          if (!os[0].prods.every(pr => sp2RigTakes(k, pr.p))) return false;
+          for (let i = 0; i < os.length; i++) for (let j = i + 1; j < os.length; j++)
+            if (sp2Gal(os[i]) <= cap && sp2Gal(os[i]) + sp2Gal(os[j]) > cap) {
+              pick = { k, a:os[i].id, b:os[j].id }; return true;
+            }
+          return false;
+        });
+      });
+      must(pick, 'no rig and pair of orders would make a second load');
+      const ev = id => ({ preventDefault(){}, stopPropagation(){},
+        dataTransfer:{ getData(){ return id; } } });
+      sp2MultiOk[pick.k] = false;
+      sp2Driver = pick.k; sp2Render(); await settle(650);
+      sp2Drop(ev(pick.a), 'auto', -1, pick.k); await settle(750);
+
+      // \u2500\u2500 it asks \u2500\u2500
+      sp2Drop(ev(pick.b), 'auto', -1, pick.k); await settle(420);
+      must(q('#sp2CfmScrim').classList.contains('on'), 'it did not ask');
+      must(q('#sp2CfmT').textContent === 'Second load order',
+        'the head does not name the load \u2014 "' + q('#sp2CfmT').textContent + '"');
+      const body = q('#sp2CfmP').textContent;
+      must(body.indexOf(SP2_DRIVERS[pick.k].truck) >= 0 && body.indexOf(pick.b) >= 0,
+        'the question does not say which truck and which order it is about');
+      must(/back to the rack/.test(body),
+        'the question does not say what a new load actually costs');
+      const keys = qa('#sp2CfmParts dt').map(x => x.textContent);
+      must(keys.join('|') === 'Rides|Ship-to|Gallons',
+        'the facts are not Rides \u00b7 Ship-to \u00b7 Gallons \u2014 ' + keys.join('|'));
+      must(q('#sp2CfmOk').textContent === 'Yes, create load',
+        'the way through is not named for what it does');
+      must(q('#sp2CfmNo').textContent === 'No', 'the way out is not "No"');
+      must(q('#sp2CfmAsk').classList.contains('on'), 'the standing answer is not offered');
+      must(/Accept additional loads for /.test(q('#sp2CfmAskT').textContent),
+        'the tick does not say what it accepts');
+      must(q('#sp2CfmAskBox').checked === false, 'the tick starts set');
+
+      // \u2500\u2500 saying no leaves the order where it was \u2500\u2500
+      q('#sp2CfmNo').click(); await settle(400);
+      const ob = SP2_ORDERS.filter(x => x.id === pick.b)[0];
+      must(!ob.driver, 'the order went on the truck after "No"');
+      must(sp2Loads(pick.k).n === 1, 'a load was made after "No"');
+      must(q('#sp2Toast').classList.contains('t-mute'),
+        'saying no is reported as something other than a no-op');
+
+      // \u2500\u2500 saying yes, with the tick \u2500\u2500
+      await settle(700);
+      sp2Drop(ev(pick.b), 'auto', -1, pick.k); await settle(420);
+      q('#sp2CfmAskBox').checked = true;
+      q('#sp2CfmOk').click(); await settle(1500);
+      must(sp2Loads(pick.k).n === 2, 'yes did not make the load');
+      must(sp2MultiOk[pick.k] === true, 'the tick was not taken');
+      must(/^Load 2 created/.test(q('#sp2Toast').textContent),
+        'the receipt does not say the load was made \u2014 "' + q('#sp2Toast').textContent + '"');
+
+      // \u2500\u2500 and it does not ask that truck again today \u2500\u2500
+      const spare = SP2_ORDERS.filter(x => !x.driver)[0];
+      sp2NewLoad(pick.k, spare, 0); await settle(450);
+      must(!q('#sp2CfmScrim').classList.contains('on'),
+        'it asked again after the tick was set');
+      must(spare.driver === pick.k, 'the order did not go on once it was cleared');
+      sp2MultiOk[pick.k] = false;
+      await home();
+    });
+
     // FIVE KINDS OF NEWS, FIVE COLOURS (Pavan, 2026-12-21): red refused,
     // yellow done-but-mind-this, green done, black a plain statement, grey
     // nothing happened. The status colours flip with the theme, and the
@@ -2315,7 +2393,13 @@
       must(sp2Loads(pick.k).n === 1, 'the first order did not simply ride load 1');
 
       // \u2500\u2500 the drop that makes it two \u2500\u2500
+      // It asks first now, so the beats only start once it is agreed to.
+      sp2MultiOk[pick.k] = false;
       sp2Drop(ev(pick.b), 'auto', -1, pick.k);
+      await settle(350);
+      must(q('#sp2CfmScrim').classList.contains('on'),
+        'a second load was made without asking');
+      q('#sp2CfmOk').click();
       await settle(320);
       const ring = q('.sp2-ld-ring');
       must(ring, 'the unit did not ring when the second load was made');
@@ -2567,19 +2651,28 @@
           v + ': the outline is not red \u2014 ' + cs.outlineColor);
         must(/^0?\.5s$|^500ms$/.test(cs.animationDuration),
           v + ': the shake is not half a second \u2014 ' + cs.animationDuration);
-        // THE REASON LEADS, AND IT IS SHORT (Pavan, 2026-12-21). The card
-        // flying back already says it was refused; the toast says why, in
-        // one clause, and then which order it is about.
-        const t = q('#sp2Toast').textContent;
-        must(/^(\S+ takes no |No free bay on )/.test(t),
-          v + ': the toast does not open with the reason — "' + t.slice(0, 70) + '"');
-        must(new RegExp(pair.id).test(t), v + ': the toast does not name the order');
+        // WHAT WENT WRONG, THEN WHAT THAT MEANS (Pavan, 2026-12-21). A head
+        // of a few words names the problem; one sentence under it says what
+        // it means for this truck and this order, and the way out.
+        const tz = q('#sp2Toast');
+        const hd = tz.querySelector('.sp2-toast-h');
+        must(hd, v + ': the refusal has no head line');
+        must(hd.textContent.split(/\s+/).length <= 5,
+          v + ': the head is a sentence, not a label — "' + hd.textContent + '"');
+        must(getComputedStyle(hd).display === 'block',
+          v + ': the head is not on a line of its own');
+        must(parseInt(getComputedStyle(hd).fontWeight, 10) >
+             parseInt(getComputedStyle(tz).fontWeight, 10),
+          v + ': the head is not set apart from the sentence under it');
+        const t = tz.textContent.slice(hd.textContent.length);
+        must(/[.]$/.test(t.trim()), v + ': the sentence does not end as one');
+        must(new RegExp(pair.id).test(t), v + ': the sentence does not name the order');
+        must(t.indexOf(SP2_DRIVERS[pair.k].truck) >= 0,
+          v + ': the sentence does not name the truck');
         must(t.indexOf('cannot go on') < 0,
           v + ': the toast still restates what the screen just showed');
-        must(t.indexOf(', and ') < 0,
-          v + ': the toast gives two reasons joined by "and" — "' + t + '"');
+        must(t.length <= 180, v + ': the sentence runs to ' + t.length + ' characters');
         // THE COLOUR SAYS WHAT KIND OF NEWS IT IS (Pavan, 2026-12-21)
-        const tz = q('#sp2Toast');
         must(tz.classList.contains('t-bad'), v + ': a refusal is not drawn red');
         const trgb = getComputedStyle(tz).backgroundColor.match(/\d+/g).map(Number);
         must(trgb[0] > trgb[1] + 40 && trgb[0] > trgb[2] + 40,
