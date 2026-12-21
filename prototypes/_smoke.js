@@ -2315,9 +2315,11 @@
     // walks stop by stop.
     await astep('the run drains the truck, stop by stop', async () => {
       sp2VerPick('v3'); await settle(650);
-      let k = null;
-      Object.keys(SP2_DRIVERS).some(x => {
-        if (sp2DepStops(x).length >= 2 && sp2Cells(x).some(c => c.l.q)) { k = x; return true; }
+      // prefer a rig that reloads, so the split is exercised
+      let k = Object.keys(SP2_DRIVERS).filter(x =>
+        sp2DepSets(x).length > 1 && sp2Cells(x).some(c => c.l.q))[0] || null;
+      if (!k) Object.keys(SP2_DRIVERS).some(x => {
+        if (sp2Route(x).length >= 2 && sp2Cells(x).some(c => c.l.q)) { k = x; return true; }
         return false;
       });
       must(k, 'no rig has a loaded run to drain');
@@ -2351,54 +2353,77 @@
         'the sheet is not named for what it shows');
       must(q('#sp2DepArt svg'), 'the sheet holds no truck');
 
-      const stops = sp2DepStops(k);
-      const steps = qa('.sp2-dep-s');
-      must(steps.length === stops.length + 1,
-        steps.length + ' steps for ' + stops.length + ' stops \u2014 the rack is missing');
-      must(/rack/i.test(steps[0].textContent), 'the run does not start at the rack');
+      // ONE BLOCK PER LOAD, STACKED IN THE ORDER THEY RUN
+      const sets = sp2DepSets(k);
+      const blocks = qa('.sp2-dep-ld');
+      must(blocks.length === sets.length,
+        blocks.length + ' blocks for ' + sets.length + ' loads');
+      must(qa('.sp2-dep-art svg').length >= sets.length,
+        'a load has no truck of its own');
+      blocks.forEach((bl, li) => {
+        const steps = [...bl.querySelectorAll('.sp2-dep-s')];
+        must(steps.length === sets[li].stops.length + 1,
+          'load ' + (li + 1) + ' has ' + steps.length + ' steps for ' +
+          sets[li].stops.length + ' stops \u2014 the rack is missing');
+        must(/rack/i.test(steps[0].textContent),
+          'load ' + (li + 1) + ' does not start at the rack');
+      });
+      for (let li = 1; li < blocks.length; li++)
+        must(blocks[li].getBoundingClientRect().top >
+             blocks[li - 1].getBoundingClientRect().top,
+          'the loads are not stacked in the order they run');
 
-      // the cursor walks it, and the truck follows
-      const seen = [];
-      for (let n = 0; n < steps.length; n++) {
-        steps[n].dispatchEvent(new MouseEvent('mouseenter', { bubbles:false }));
-        await settle(240);
-        must(steps[n].classList.contains('on'),
-          'step ' + n + ' did not take the cursor');
-        must(q('#sp2DepArt svg'), 'the truck went away at step ' + n);
-        seen.push(sp2DepSum(k, n).q);
+      // the cursor walks each rail, the truck follows, and nothing gains fuel
+      for (let li = 0; li < sets.length; li++) {
+        const steps = [...blocks[li].querySelectorAll('.sp2-dep-s')];
+        const seen = [];
+        for (let n = 0; n < steps.length; n++) {
+          steps[n].dispatchEvent(new MouseEvent('mouseenter', { bubbles:false }));
+          await settle(220);
+          must(steps[n].classList.contains('on'),
+            'load ' + (li + 1) + ' step ' + n + ' did not take the cursor');
+          must(blocks[li].querySelector('.sp2-dep-art svg'),
+            'the truck went away on load ' + (li + 1));
+          seen.push(sp2DepSum(k, li, n).q);
+        }
+        for (let i = 1; i < seen.length; i++)
+          must(seen[i] <= seen[i - 1],
+            'load ' + (li + 1) + ' gained fuel at stop ' + (i + 1));
+        // the arithmetic closes on what is ABOARD, not what was asked for
+        const off = sets[li].stops.reduce((a, _, i) => a + sp2DepOff(k, li, i), 0);
+        must(seen[0] - seen[seen.length - 1] === off,
+          'load ' + (li + 1) + ': ' + (seen[0] - seen[seen.length - 1]) +
+          ' came off but ' + off + ' was aboard for its stops');
       }
-      for (let i = 1; i < seen.length; i++)
-        must(seen[i] <= seen[i - 1],
-          'the truck gained fuel between stop ' + i + ' and ' + (i + 1) +
-          ': ' + seen[i - 1] + ' \u2192 ' + seen[i]);
-      must(seen[0] > seen[seen.length - 1],
-        'nothing came off the truck across the whole run');
 
-      // the arithmetic is the orders', not an estimate
-      const off = stops.map(r => sp2Gal(r.o)).reduce((a, b) => a + b, 0);
-      must(seen[0] - seen[seen.length - 1] === off,
-        'what left the truck (' + (seen[0] - seen[seen.length - 1]) +
-        ') is not what the stops asked for (' + off + ')');
+      // each rail holds its own place
+      if (sets.length > 1) {
+        sp2DepTo(1, 1); await settle(350);
+        sp2DepTo(0, 1); await settle(350);
+        must(Number(blocks[1].querySelector('.sp2-dep-s.on').dataset.n) === 1 &&
+             Number(blocks[0].querySelector('.sp2-dep-s.on').dataset.n) === 1,
+          'moving one load\u2019s cursor moved another\u2019s');
+        const note = blocks[1].querySelector('.sp2-dep-note');
+        must(note && /racked it yet/.test(note.textContent),
+          'a later load does not say its bays are the planner\u2019s, not somebody\u2019s');
+        must(!blocks[0].querySelector('.sp2-dep-note'),
+          'the load the dispatcher actually built is being apologised for');
+      }
+      // a stop the truck is short for says so
+      qa('.sp2-dep-s.short').forEach(b2 => {
+        must(/ of /.test(b2.querySelector('.sp2-dep-s-u').textContent),
+          'a short stop does not say what it wanted');
+      });
 
       // and the real load is never touched by the drawing
       const before = JSON.stringify(SP2_DRIVERS[k].load) +
         '|' + JSON.stringify(SP2_DRIVERS[k].tload);
-      sp2DepTo(0); sp2DepTo(steps.length - 1); sp2DepTo(1);
+      sp2DepTo(0, 0); sp2DepTo(0, sets[0].stops.length); sp2DepTo(0, 1);
       await settle(400);
       must(before === JSON.stringify(SP2_DRIVERS[k].load) +
         '|' + JSON.stringify(SP2_DRIVERS[k].tload),
         'walking the run changed what is actually on the truck');
 
-      // a rig that reloads says the later stops are not in here
-      const multi = Object.keys(SP2_DRIVERS).filter(x => sp2LaterLoads(x).length)[0];
-      if (multi) {
-        sp2DepOpen(multi); await settle(700);
-        const note = q('.sp2-dep-note');
-        must(note && /back to the rack/.test(note.textContent),
-          'a reloading rig does not say its later stops are missing');
-        must(qa('.sp2-dep-s').length === sp2DepStops(multi).length + 1,
-          'the rail runs past the reload');
-      }
       sp2HosClose(); await settle(400);
       await home();
     });

@@ -3097,6 +3097,15 @@ select.sp2-dt-c{padding-right:26px;
    right, and the cursor walks it. */
 #sp2HosSheet[data-size="dep"]{width:980px;}
 .sp2-dep{padding:4px 2px 2px;}
+/* ONE BLOCK PER LOAD, STACKED IN THE ORDER THEY RUN (Pavan, 2026-12-21):
+   the rig comes back to the rack and starts again full, so each load gets
+   its own truck, its own read-out and its own rail. The head is the panel's
+   own section head \u2014 the same one the map and the route wear. */
+.sp2-dep-ld+.sp2-dep-ld{margin-top:26px;padding-top:22px;
+  border-top:1px solid var(--fp-outline-1);}
+.sp2-dep-hd{display:flex;align-items:baseline;gap:8px;
+  font-size:12px;font-weight:400;color:var(--fp-ink-3);margin-bottom:4px;}
+.sp2-dep-hd-n{margin-left:auto;font-variant-numeric:tabular-nums;}
 .sp2-dep-art{display:flex;justify-content:center;align-items:center;
   min-height:216px;padding:14px 0 6px;}
 .sp2-dep-art .sp2-rig{flex-wrap:wrap;justify-content:center;gap:10px 18px;max-width:100%;}
@@ -3131,8 +3140,10 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-dep-s.on .sp2-dep-s-t{color:var(--fp-ink-1);}
 .sp2-dep-s.late.on::before{background:var(--status-failed);}
 .sp2-dep-s.late.on .sp2-dep-s-d{background:var(--status-failed);border-color:var(--status-failed);}
-.sp2-dep-note{margin-top:16px;padding:12px 14px;border-radius:var(--r-md);
-  background:var(--fp-surface-1a);font-size:13px;line-height:1.5;color:var(--fp-ink-3);}
+/* a stop the truck cannot fill: the figure says so, and so does its colour */
+.sp2-dep-s.short .sp2-dep-s-u{color:var(--status-caution);}
+.sp2-dep-note{margin:8px 0 2px;padding:10px 13px;border-radius:var(--r-md);
+  background:var(--fp-surface-1a);font-size:12px;line-height:1.5;color:var(--fp-ink-3);}
 .sp2-mapx{display:flex;align-items:stretch;gap:20px;height:520px;}
 .sp2-mapx-art{flex:1 1 auto;min-width:0;display:flex;border-radius:var(--r-md);
   overflow:hidden;border:1px solid var(--fp-outline-1);}
@@ -13288,108 +13299,208 @@ function sp2MapHtml(k, big) {
 // there is nothing honest to draw for those stops. The sheet says so instead
 // of guessing.
 function sp2DepStops(k) {
-  var later = {};
-  sp2LaterLoads(k).forEach(function (o) { later[o.id] = true; });
-  return sp2Route(k).filter(function (r) { return !later[r.o.id]; });
+  return sp2Route(k);
 }
-function sp2DepLoads(k, n) {
-  var stops = sp2DepStops(k), gone = {};
-  stops.slice(0, n).forEach(function (r) { gone[r.o.id] = true; });
+// THE RUN SPLITS WHERE THE RIG RELOADS (Pavan, 2026-12-21). A truck that
+// comes back to the rack starts again full, so one drawing cannot carry the
+// day: each load is its own truck-load, with its own tanks and its own set
+// of stops, and they stack down the sheet in the order they run.
+function sp2DepSets(k) {
+  var rs = sp2Route(k);
+  if (!rs.length) return [];
+  var brk = {};
+  sp2Loads(k).breaks.forEach(function (x) { brk[x.id] = x.n; });
+  var sets = [], cur = { n:1, stops:[] };
+  rs.forEach(function (r) {
+    if (brk[r.o.id] && cur.stops.length) { sets.push(cur); cur = { n:brk[r.o.id], stops:[] }; }
+    cur.stops.push(r);
+  });
+  sets.push(cur);
+  return sets;
+}
+
+// Load 1 is the truck as the dispatcher built it \u2014 the real tanks, every
+// gallon already attributed to the order that put it there. A later load has
+// no tanks yet: the rig is still out on the first one. So it is racked the
+// way the planner would rack it, same rule and same order, into bays this
+// rig is placarded for; the sheet says as much rather than passing it off as
+// something somebody set.
+function sp2DepPack(k, stops) {
+  var d = SP2_DRIVERS[k];
+  var tCaps = SP2_TRUCKS[d.truck].comps.map(function (c) { return c.cap; });
+  var rCaps = d.trailer ? SP2_TRAILERS[d.trailer].caps : [];
+  var blank = function (caps, src, u) {
+    return caps.map(function (cap, i) {
+      return { p:'', q:0, unit:((src || [])[i] || {}).unit || 'gal', by:[], _cap:cap, _u:u, _i:i };
+    });
+  };
+  var load = blank(tCaps, d.load, 'truck'), tload = blank(rCaps, d.tload, 'trailer');
+  var cells = load.concat(tload);
+  stops.forEach(function (r) {
+    r.o.prods.forEach(function (pr) {
+      var left = pr.q;
+      [1, 2].forEach(function (pass) {
+        cells.forEach(function (c) {
+          if (left <= 0) return;
+          var same = c.p === pr.p && c.q > 0;
+          if (pass === 1 ? !same : c.q > 0) return;
+          // an empty bay only takes what it is placarded for
+          if (pass === 2 && sp2CompTakes(k, c._u, c._i).indexOf(pr.p) < 0) return;
+          var take = Math.min(c._cap - c.q, left);
+          if (take <= 0) return;
+          if (pass === 2) c.p = pr.p;
+          c.q += take; left -= take;
+          c.by.push({ id:r.o.id, q:take });
+        });
+      });
+    });
+  });
+  var strip = function (l) { return { p:l.p, q:l.q, unit:l.unit, by:l.by }; };
+  return { load:load.map(strip), tload:tload.map(strip) };
+}
+
+// Every gallon knows which order put it there, so delivering a stop means
+// taking that order's entries out of the bays they actually sit in. Gallons
+// nobody ordered \u2014 a top-off, fuel put in by hand \u2014 have no stop to leave
+// at, so they ride the whole load and are still there at the end.
+function sp2DepBase(k, li) {
+  var d = SP2_DRIVERS[k];
+  if (li === 0) {
+    var cp = function (l) {
+      return { p:l.p, q:l.q, unit:l.unit,
+               by:(l.by || []).map(function (x) { return { id:x.id, q:x.q }; }) };
+    };
+    return { load:(d.load || []).map(cp), tload:(d.tload || []).map(cp) };
+  }
+  return sp2DepPack(k, (sp2DepSets(k)[li] || { stops:[] }).stops);
+}
+function sp2DepLoads(k, li, n) {
+  var base = sp2DepBase(k, li), gone = {};
+  ((sp2DepSets(k)[li] || { stops:[] }).stops).slice(0, n)
+    .forEach(function (r) { gone[r.o.id] = true; });
   var drain = function (l) {
-    var by = (l.by || []).filter(function (x) { return !gone[x.id]; })
-      .map(function (x) { return { id:x.id, q:x.q }; });
-    // a heel nobody claimed stays put, the same as a top-off does
+    var by = (l.by || []).filter(function (x) { return !gone[x.id]; });
     var named = (l.by || []).reduce(function (a, x) { return a + x.q; }, 0);
     var loose = Math.max(0, (l.q || 0) - named);
     return { p:l.p, q:loose + by.reduce(function (a, x) { return a + x.q; }, 0),
              unit:l.unit, by:by };
   };
-  var d = SP2_DRIVERS[k];
-  return { load:(d.load || []).map(drain), tload:(d.tload || []).map(drain) };
+  return { load:base.load.map(drain), tload:base.tload.map(drain) };
 }
 // The rig is drawn by the one function that draws it everywhere else; it
 // reads the driver's load, so the depleted load stands in for a moment and
 // is put back whatever happens.
-function sp2DepArt(k, n, wide) {
-  var d = SP2_DRIVERS[k], keep = d.load, keepT = d.tload, dl = sp2DepLoads(k, n);
+function sp2DepArt(k, li, n, wide) {
+  var d = SP2_DRIVERS[k], keep = d.load, keepT = d.tload, dl = sp2DepLoads(k, li, n);
   d.load = dl.load; d.tload = dl.tload;
   try { return sp2RigBareArt(k, wide || 520); }
   finally { d.load = keep; d.tload = keepT; }
 }
-function sp2DepSum(k, n) {
-  var dl = sp2DepLoads(k, n), ls = dl.load.concat(dl.tload);
+function sp2DepSum(k, li, n) {
+  var dl = sp2DepLoads(k, li, n), ls = dl.load.concat(dl.tload);
   var q = 0, empty = 0;
   ls.forEach(function (l) { q += l.q || 0; if (!l.q) empty++; });
   return { q:q, empty:empty, bays:ls.length, cap:sp2RigCap(k) };
 }
 
-var sp2DepK = null, sp2DepN = 0;
+// WHAT COMES OFF IS WHAT IS ABOARD, NOT WHAT WAS ASKED FOR (Pavan,
+// 2026-12-21). A truck can be racked short of an order, and then the
+// stop takes less than the order wants. Printing the order's figure beside
+// a drawing that falls by a smaller one is the kind of two-pence mismatch
+// that makes a dispatcher stop trusting the screen, so the rail says the
+// gallons actually on the truck for that stop, and says the order's figure
+// next to it when the two differ.
+function sp2DepOff(k, li, i) {
+  var base = sp2DepBase(k, li), st = sp2DepSets(k)[li];
+  if (!st || !st.stops[i]) return 0;
+  var id = st.stops[i].o.id, q = 0;
+  base.load.concat(base.tload).forEach(function (l) {
+    (l.by || []).forEach(function (x) { if (x.id === id) q += x.q; });
+  });
+  return q;
+}
+
+var sp2DepK = null, sp2DepN = {};
 function sp2DepOpen(k) {
   sp2DepK = k;
-  sp2DepN = 0;
+  sp2DepN = {};
   sp2SheetShow('Run depletion \u00b7 ' + SP2_DRIVERS[k].truck, 'dep', sp2DepHtml(k));
-  sp2DepDraw();
+  sp2DepSets(k).forEach(function (st, li) { sp2DepDraw(li); });
 }
 function sp2DepHtml(k) {
-  var stops = sp2DepStops(k), later = sp2LaterLoads(k);
-  var step = function (n, lab, sub, kind) {
+  var sets = sp2DepSets(k), d = SP2_DRIVERS[k];
+  var hub = (d.hub || '').replace(' Hub', '');
+  var step = function (li, n, lab, sub, kind) {
     return '<button class="sp2-dep-s' + (kind ? ' ' + kind : '') + '" data-n="' + n + '" ' +
-        'onmouseenter="sp2DepTo(' + n + ')" onfocus="sp2DepTo(' + n + ')" ' +
-        'onclick="sp2DepTo(' + n + ')">' +
+        'onmouseenter="sp2DepTo(' + li + ',' + n + ')" ' +
+        'onfocus="sp2DepTo(' + li + ',' + n + ')" ' +
+        'onclick="sp2DepTo(' + li + ',' + n + ')">' +
         '<span class="sp2-dep-s-d"></span>' +
         '<span class="sp2-dep-s-t">' + lab + '</span>' +
         '<span class="sp2-dep-s-u">' + sub + '</span>' +
       '</button>';
   };
-  return '<div class="sp2-dep">' +
-      '<div class="sp2-dep-art" id="sp2DepArt"></div>' +
-      '<div class="sp2-dep-read" id="sp2DepRead"></div>' +
-      '<div class="sp2-dep-rail">' +
-        step(0, 'Out of the rack', 'Fully loaded', 'rack') +
-        stops.map(function (r, i) {
-          return step(i + 1, r.o.ship,
-            sp2Hhmm(r.eta) + ' \u00b7 ' + sp2Gal(r.o).toLocaleString() + ' gal off',
-            r.kind);
-        }).join('') +
-      '</div>' +
-      (later.length
-        ? '<div class="sp2-dep-note">' + SP2_DRIVERS[k].truck + ' goes back to the rack after ' +
-            stops[stops.length - 1].o.ship + '. The ' + later.length + ' stop' +
-            (later.length > 1 ? 's' : '') + ' after that ride a load this run has not ' +
-            'drawn yet, so they are not in here.</div>'
-        : '') +
-    '</div>';
+  return '<div class="sp2-dep">' + sets.map(function (st, li) {
+    var gal = st.stops.reduce(function (a, r, i) { return a + sp2DepOff(k, li, i); }, 0);
+    var want = st.stops.reduce(function (a, r) { return a + sp2Gal(r.o); }, 0);
+    return '<section class="sp2-dep-ld" data-li="' + li + '">' +
+        '<div class="sp2-dep-hd">' +
+          '<span>Load ' + st.n + (li ? '' : ' \u00b7 out of ' + hub) + '</span>' +
+          '<span class="sp2-dep-hd-n">' + st.stops.length + ' stop' +
+            (st.stops.length === 1 ? '' : 's') + ' \u00b7 ' +
+            gal.toLocaleString() + ' gal to drop' +
+            (want > gal ? ' \u00b7 ' + (want - gal).toLocaleString() + ' gal short' : '') +
+            '</span>' +
+        '</div>' +
+        (li ? '<div class="sp2-dep-note">' + d.truck + ' is back at the rack for this one. ' +
+              'Nobody has racked it yet, so these are the bays the planner would fill \u2014 ' +
+              'the same rule, the same order, and only bays this rig is placarded for.' +
+            '</div>' : '') +
+        '<div class="sp2-dep-art" id="sp2DepArt' + li + '"></div>' +
+        '<div class="sp2-dep-read" id="sp2DepRead' + li + '"></div>' +
+        '<div class="sp2-dep-rail">' +
+          step(li, 0, 'Out of the rack', 'Fully loaded', 'rack') +
+          st.stops.map(function (r, i) {
+            var off = sp2DepOff(k, li, i), asked = sp2Gal(r.o);
+            return step(li, i + 1, r.o.ship,
+              sp2Hhmm(r.eta) + ' \u00b7 ' + off.toLocaleString() +
+                (off < asked ? ' of ' + asked.toLocaleString() : '') + ' gal off',
+              r.kind + (off < asked ? ' short' : ''));
+          }).join('') +
+        '</div>' +
+      '</section>';
+  }).join('') + '</div>';
 }
-function sp2DepTo(n) {
-  if (sp2DepK === null || n === sp2DepN) return;
-  sp2DepN = n;
-  sp2DepDraw();
+function sp2DepTo(li, n) {
+  if (sp2DepK === null || sp2DepN[li] === n) return;
+  sp2DepN[li] = n;
+  sp2DepDraw(li);
 }
-function sp2DepDraw() {
+function sp2DepDraw(li) {
   var k = sp2DepK;
   if (k === null) return;
-  var n = sp2DepN, stops = sp2DepStops(k), sum = sp2DepSum(k, n);
-  var art = document.getElementById('sp2DepArt');
-  if (!art) return;
+  var n = sp2DepN[li] || 0;
+  var st = sp2DepSets(k)[li];
+  var art = document.getElementById('sp2DepArt' + li);
+  if (!st || !art) return;
   // The width is PER UNIT, not for the pair: a hitched rig draws a truck and
   // a trailer side by side, and 560 each ran the trailer off the sheet.
-  art.innerHTML = sp2DepArt(k, n, SP2_DRIVERS[k].trailer ? 400 : 620);
-  var where = n === 0
-    ? 'As it leaves the rack'
-    : 'After ' + stops[n - 1].o.ship;
-  var bays = sum.bays - sum.empty;
-  document.getElementById('sp2DepRead').innerHTML =
-    '<span class="sp2-dep-r-w">' + where + '</span>' +
+  art.innerHTML = sp2DepArt(k, li, n, SP2_DRIVERS[k].trailer ? 400 : 620);
+  var sum = sp2DepSum(k, li, n), bays = sum.bays - sum.empty;
+  document.getElementById('sp2DepRead' + li).innerHTML =
+    '<span class="sp2-dep-r-w">' +
+      (n === 0 ? 'As it leaves the rack' : 'After ' + st.stops[n - 1].o.ship) + '</span>' +
     '<span class="sp2-dep-r-n"><b>' + sum.q.toLocaleString() + '</b> gal aboard</span>' +
     '<span class="sp2-dep-r-n"><b>' + bays + '</b> of ' + sum.bays +
       ' bay' + (sum.bays === 1 ? '' : 's') + ' still holding</span>' +
     (sum.cap ? '<span class="sp2-dep-r-n"><b>' +
         Math.round(sum.q / sum.cap * 100) + '%</b> of the rig</span>' : '');
-  document.querySelectorAll('.sp2-dep-s').forEach(function (b) {
-    var bn = Number(b.dataset.n);
-    b.classList.toggle('on', bn === n);
-    b.classList.toggle('past', bn < n);
-  });
+  document.querySelectorAll('.sp2-dep-ld[data-li="' + li + '"] .sp2-dep-s')
+    .forEach(function (b) {
+      var bn = Number(b.dataset.n);
+      b.classList.toggle('on', bn === n);
+      b.classList.toggle('past', bn < n);
+    });
 }
 
 var SP2_PIN_COL = { ok:'var(--status-success)', early:'var(--status-info)',
