@@ -2323,6 +2323,24 @@
       must(k, 'no rig has a loaded run to drain');
       sp2Driver = k; sp2Render(); await settle(900);
 
+      // A SECTION HEAD, NOT A TABLE HEAD (Pavan, 2026-12-21): the map's head
+      // and the Route head below it are the same head.
+      const mh = q('.sp2-v2-map-h'), rh = q('.sp2-rt-hd');
+      must(mh && rh, 'the route and map unit has lost one of its heads');
+      const mc = getComputedStyle(mh), rc = getComputedStyle(rh);
+      must(mc.fontSize === rc.fontSize && mc.fontWeight === rc.fontWeight &&
+           mc.color === rc.color,
+        'the map head is set differently from the Route head: ' +
+        mc.fontSize + '/' + mc.fontWeight + '/' + mc.color + ' against ' +
+        rc.fontSize + '/' + rc.fontWeight + '/' + rc.color);
+      must(/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(mc.backgroundColor),
+        'the map head still wears a filled band: ' + mc.backgroundColor);
+      must(parseFloat(mc.borderBottomWidth) === 0,
+        'the map head still rules a line under itself');
+      must(Math.abs(mh.querySelector('span').getBoundingClientRect().left -
+                    rh.querySelector('span').getBoundingClientRect().left) < 1.5,
+        'the two heads do not start on the same left edge');
+
       const ico = qa('.sp2-v2-map-h .sp2-v2-map-x')
         .filter(b => /empties over the run/.test(b.title));
       must(ico.length === 1, 'the depletion icon is not on the route and map unit');

@@ -3073,11 +3073,18 @@ select.sp2-dt-c{padding-right:26px;
    the stops, which is what gets worked on */
 .sp2-v2-map{flex:0 0 33%;min-height:148px;min-width:0;display:flex;
   flex-direction:column;border-bottom:1px solid var(--fp-outline-1);}
-.sp2-v2-map-h{display:flex;align-items:baseline;gap:8px;height:32px;
-  padding:0 10px;background:var(--fp-table-header);
-  border-bottom:1px solid var(--fp-stroke-hairline);
-  font-size:12px;font-weight:500;color:var(--fp-ink-1);}
-.sp2-v2-map-n{font-size:11px;font-weight:400;
+/* A SECTION HEAD, NOT A TABLE HEAD (Pavan, 2026-12-21). This wore
+   --fp-table-header: a filled grey band, 500 weight in ink-1, a hairline
+   under it. That token says "the head row of a table", and a map is not a
+   table \u2014 and the Route head sits ten pixels below it in the same panel,
+   plain 12px ink-3 with its count pushed right. Two section heads, one
+   panel, nothing alike. This one is Route's twin now: same size, same ink,
+   same weight, same left edge, no band. */
+.sp2-v2-map-h{display:flex;align-items:center;gap:6px;min-height:22px;
+  padding:0;margin-bottom:6px;background:none;border:none;
+  font-size:12px;font-weight:400;color:var(--fp-ink-3);}
+.sp2-v2-map-h>span:first-child{margin-right:auto;}
+.sp2-v2-map-n{margin-left:auto;font-size:12px;font-weight:400;
   color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 
 /* \u2500\u2500 the map, expanded \u2500\u2500 */
@@ -3181,7 +3188,7 @@ select.sp2-dt-c{padding-right:26px;
    column \u2014 the table beside it is what makes the card tall, not the run */
 .sp2-v2-map-svg{flex:1 1 auto;width:100%;min-height:0;padding:6px;}
 .sp2-v2-map-sp{display:none;}
-.sp2-v2-map-x{margin-left:auto;width:22px;height:22px;display:inline-flex;
+.sp2-v2-map-x{width:22px;height:22px;display:inline-flex;
   align-items:center;justify-content:center;border:none;border-radius:var(--r-sm);
   background:none;color:var(--fp-ink-3);cursor:pointer;}
 .sp2-v2-map-x:hover{background:var(--fp-emphasis);color:var(--fp-ink-1);}
