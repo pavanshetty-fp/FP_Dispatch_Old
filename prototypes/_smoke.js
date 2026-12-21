@@ -2310,6 +2310,56 @@
       await home();
     });
 
+    // COMPARTMENT LEVEL, NOT TANK MONITOR (Pavan, 2026-12-21). The third
+    // column used to carry the CUSTOMER'S tank reading under the head "TM".
+    // It is how full the compartment is now, in the colour of what is in it,
+    // and it needs no word over it.
+    await astep('the third column reads the compartment, not the customer\u2019s tank', async () => {
+      sp2VerPick('v3'); await settle(650);
+      let k = null;
+      Object.keys(SP2_DRIVERS).some(x => {
+        if (sp2Cells(x).some(c => c.l.q)) { k = x; return true; }
+        return false;
+      });
+      must(k, 'no rig has anything loaded');
+      sp2Driver = k; sp2Render(); await settle(900);
+
+      const head = qa('#sp2V2 .sp2-ct-head>span').map(x => x.textContent.trim());
+      must(head.indexOf('TM') < 0, 'the table still says TM');
+      must(!/\bTM\b|Tank monitor/.test(q('#sp2V2 .sp2-ct-head').textContent),
+        'a tank-monitor word is still over the column');
+      must(head[2] === '', 'the level column carries a header word: "' + head[2] + '"');
+      must(q('#sp2V2 .sp2-ct-head>span:nth-child(3)').getAttribute('aria-label'),
+        'the level column is nameless to a screen reader');
+      must(!q('#sp2V2 .sp2-ct .sp2-v2-tm'),
+        'a tank monitor is still drawn in the compartment table');
+
+      // every bar matches its own row's gallons, and takes the fuel's colour
+      const rows = qa('#sp2V2 .sp2-ct-row');
+      const cells = sp2Cells(k);
+      must(rows.length === cells.length,
+        rows.length + ' rows for ' + cells.length + ' compartments');
+      rows.forEach((r, i) => {
+        const c = cells[i];
+        const pctT = r.querySelector('.sp2-ct-pct').textContent.trim();
+        const bar = r.querySelector('.sp2-ct-bar i');
+        if (!c.l.q) {
+          must(pctT === '\u2014', 'an empty bay reads "' + pctT + '"');
+          return;
+        }
+        const want = Math.round(c.l.q / c.cap * 100);
+        must(pctT === want + '%',
+          sp2CompName(c.u, c.i) + ' reads ' + pctT + ' but holds ' +
+          c.l.q + ' of ' + c.cap + ' gal');
+        must(parseFloat(bar.style.width) === want, 'the bar does not match the figure');
+        must(bar.style.background && bar.style.background !== 'transparent',
+          'a filled bay draws no bar');
+        must(r.querySelector('.sp2-ct-f').getAttribute('title').indexOf(c.l.p) >= 0,
+          'the level does not say what is in the bay');
+      });
+      await home();
+    });
+
     // THE CARD STAYS WHITE (Pavan, 2026-12-21): picking one used to wash it
     // over in the table-header grey.
     await astep('an order card never turns grey', async () => {

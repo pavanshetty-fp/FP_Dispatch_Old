@@ -11481,29 +11481,27 @@ function sp2CompTable(k) {
         '</button>' +
       '</span>';
 
-    // V2 reads the CUSTOMER'S tank here; V1 keeps the compartment's own fill.
-    var tm = v2 ? sp2CompTm(c.l) : null;
-    var fill;
-    if (v2) {
-      fill = tm
-        ? '<span class="sp2-lt-c sp2-ct-f" title="' + tm.name + ' at ' + tm.ship +
-            ' is ' + tm.pct + '% full \u2014 what the monitor reads, not what is on ' +
-            'this truck">' +
-            '<span class="sp2-ct-bar"><i style="width:' + tm.pct + '%;background:' +
-              SP2_TM_COL[sp2TmKind(tm.pct)] + ';"></i></span>' +
-            '<span class="sp2-ct-pct">' + tm.pct + '%</span>' +
-          '</span>'
-        : '<span class="sp2-lt-c sp2-ct-f sp2-ct-f-none" title="' +
-            (c.l.p ? 'No monitor on the tank this is going to'
-                   : 'Nothing in this compartment to deliver') + '">' +
-            '<span class="sp2-ct-pct">\u2014</span></span>';
-    } else {
-      fill = '<span class="sp2-lt-c sp2-ct-f">' +
+    // COMPARTMENT LEVEL, NOT TANK MONITOR (Pavan, 2026-12-21). This column
+    // used to read the CUSTOMER'S tank \u2014 a number about a place the truck
+    // has not reached yet, sitting in a table about the truck. What belongs
+    // in a row about a compartment is how full that compartment is, in the
+    // colour of what is standing in it. The monitor reading has its own
+    // homes: the order card's breakdown and the ship-to hover card.
+    var fill = v2
+      ? '<span class="sp2-lt-c sp2-ct-f' + (c.l.q ? '' : ' sp2-ct-f-none') +
+          '" title="' + (c.l.q
+            ? nm + ' is ' + pct + '% full \u2014 ' + c.l.q.toLocaleString() + ' of ' +
+              c.cap.toLocaleString() + ' gal of ' + c.l.p
+            : nm + ' is empty \u2014 it holds ' + c.cap.toLocaleString() + ' gal') + '">' +
+          '<span class="sp2-ct-bar"><i style="width:' + pct +
+            '%;background:' + (c.l.q ? col : 'transparent') + ';"></i></span>' +
+          '<span class="sp2-ct-pct">' + (c.l.q ? pct + '%' : '\u2014') + '</span>' +
+        '</span>'
+      : '<span class="sp2-lt-c sp2-ct-f">' +
           '<span class="sp2-ct-bar"><i style="width:' + pct +
             '%;background:' + (c.l.q ? col : 'transparent') + ';"></i></span>' +
           '<span class="sp2-ct-pct">' + pct + '%</span>' +
         '</span>';
-    }
 
     // TOP OFF COMES OUT OF THE SHEET AND INTO THE TABLE (Pavan, 2026-12-18).
     // It was the one thing the Compartments sheet could do that this table
@@ -11552,8 +11550,13 @@ function sp2CompTable(k) {
     rows += row(c, n);
   });
 
+  // The level needs no word over it: a bar in a row about a compartment,
+  // in the colour of the fuel in it, is read without being labelled \u2014 and
+  // "CL" would be a second abbreviation to learn right after "Comp".
+  // (Pavan, 2026-12-21)
   var head = v2
-    ? '<span>Comp</span><span>Product</span><span title="Tank monitor">TM</span>' +
+    ? '<span>Comp</span><span>Product</span>' +
+      '<span aria-label="Compartment level" title="How full the compartment is"></span>' +
       '<span>Quantity</span><span aria-label="Unit"></span>' +
       '<span>Top up comp</span>'
     : '<span>Comp</span><span>Product</span><span>Quantity</span>' +
