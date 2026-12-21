@@ -188,6 +188,11 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-body[data-ver="v2"] .sp2-vsw,
 /* Only V1's cards open, so only V1 carries the expand-every-order tool. */
 .sp2-body:not([data-ver="v1"]) #sp2AllBtn{display:none;}
+/* Two card designs to try against each other — V3's question, nobody else's */
+.sp2-body:not([data-ver="v3"]) #sp2CardSw{display:none;}
+.sp2-cdn{font-family:inherit;font-size:13px;font-weight:600;
+  justify-content:center;color:var(--fp-ink-3);}
+.sp2-cdn.on{color:var(--fp-ink-1);}
 .sp2-col-unit{flex:1 1 60%;background:var(--fp-surface-1b);}
 
 /* ── One head for the whole planner ────────────────────────
@@ -1992,20 +1997,53 @@ select.sp2-dt-c{padding-right:26px;
   font-size:13px;font-weight:600;color:var(--fp-ink-1);font-variant-numeric:tabular-nums;
   -webkit-mask-image:radial-gradient(circle 13px at -5px 50%,transparent 13px,#000 13.5px);
   mask-image:radial-gradient(circle 13px at -5px 50%,transparent 13px,#000 13.5px);}
-/* The card's own head: where it goes, when it is due, and the menu — one
-   line, beside the tick. It never wraps: the name gives way before the window
-   does, because a half-read ship-to is still the right ship-to and a half-read
-   window is not a window. */
-.sp2-card-top.sp2-c3-head{flex-wrap:nowrap;gap:10px;font-size:13px;
-  color:var(--fp-ink-2);}
+/* WHERE IT GOES IS THE CARD'S LOUDEST LINE (Pavan, 2026-12-21). It is what a
+   dispatcher reads down the column for, so it is set at the card's heading
+   size with the menu at the end of its row; the window follows underneath, in
+   the quiet weight. The name never wraps — half a ship-to is still the right
+   ship-to, and the hover card says it in full with the address. */
+.sp2-card-top.sp2-c3-head{flex-wrap:nowrap;gap:10px;}
 .sp2-c3-head svg{flex:0 0 auto;color:var(--fp-ink-3);}
-.sp2-c3-where{display:inline-flex;align-items:center;gap:6px;min-width:0;
-  color:var(--fp-ink-1);font-weight:500;}
+.sp2-c3-where{display:inline-flex;align-items:center;gap:7px;min-width:0;
+  color:var(--fp-ink-1);font-size:16px;font-weight:600;line-height:1.25;}
 .sp2-c3-where>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 /* it opens the tank-by-tank breakdown, so it says so */
 .sp2-c3-head .sp2-c3-where{cursor:help;}
+.sp2-c3-head .sp2-dots{margin-left:auto;}
+.sp2-c3-time{display:flex;align-items:center;gap:6px;margin-top:5px;
+  font-size:13px;color:var(--fp-ink-2);white-space:nowrap;
+  font-variant-numeric:tabular-nums;}
+.sp2-c3-time svg{flex:0 0 auto;color:var(--fp-ink-3);}
 .sp2-c3-when{display:inline-flex;align-items:center;gap:6px;margin-left:auto;
   flex:0 0 auto;white-space:nowrap;font-variant-numeric:tabular-nums;}
+
+/* ── V3 · card design 2 ──────────────────────────
+   The order number and its state hold the two ends of the top line, with the
+   menu after them; the table runs to the card's own edges, the way the DS
+   puts a table inside a card. */
+.sp2-cd2-head{gap:6px;}
+.sp2-cd2 .sp2-c3-id{font-size:13px;}
+.sp2-cd2 .sp2-c3-state{margin-left:auto;}
+.sp2-cd2 .sp2-kind{width:16px;height:16px;font-size:8px;color:var(--fp-ink-3);}
+.sp2-cd2 .sp2-c3-head{margin-top:9px;}
+.sp2-lt.sp2-ot{grid-template-columns:48px minmax(0,1fr) 96px 100px;
+  margin:11px -12px -10px;}
+.sp2-ot .sp2-lt-c{font-size:14px;color:var(--fp-ink-1);}
+.sp2-ot .sp2-sp-a{padding:0 12px;font-weight:500;font-variant-numeric:tabular-nums;}
+/* the card is narrower than the hover card, so the level reads at the size
+   the orders table uses rather than the roomy one the breakdown can afford */
+.sp2-ot .sp2-sp-m{padding:0 10px;}
+.sp2-ot .sp2-sp-m .sp2-v2-tm-b{width:38px;}
+.sp2-ot .sp2-sp-m .sp2-v2-tm-n{font-size:13px;}
+.sp2-ot .sp2-sp-m .sp2-v2-tm{gap:7px;}
+.sp2-ot .sp2-lt-head>span:last-child,
+.sp2-ot .sp2-lt-edit .sp2-cell{text-align:right;}
+.sp2-ot .sp2-lt-head>span:last-child{justify-content:flex-end;padding-right:12px;}
+/* the number is typed into the cell; the unit sits in it, after the number,
+   and is not part of what is typed */
+.sp2-ot-q .sp2-cell{padding-right:38px;}
+.sp2-ot-u{position:absolute;right:12px;top:50%;transform:translateY(-50%);
+  font-size:13px;color:var(--fp-ink-3);pointer-events:none;}
 /* Last: whether it is spoken for and what it was filed as, on one line at the
    foot — the band that also opens the table. The pill leads, since it is the
    fact that decides whether the card is yours to plan at all; the number
@@ -3575,6 +3613,12 @@ select.sp2-dt-c{padding-right:26px;
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="3" x2="12" y2="21"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="14" x2="16" y2="14"/></svg>
               </button>
             </div>
+            <div class="sp2-vsw" id="sp2CardSw" role="group" aria-label="Card design">
+              <button class="sp2-ico-tool sp2-cdn on" data-cd="c1" onclick="sp2SetCard('c1')"
+                title="Card design 1 — the ship-to leads, the products follow">1</button>
+              <button class="sp2-ico-tool sp2-cdn" data-cd="c2" onclick="sp2SetCard('c2')"
+                title="Card design 2 — the order number leads, over the tank table">2</button>
+            </div>
             <button class="sp2-ico-tool" id="sp2AllBtn" onclick="sp2CardsAll()" title="Expand every order"></button>
             <button class="sp2-ico-tool sp2-pop-out" onclick="sp2PopOut('orders')" title="Open this column in its own window"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
           </div>
@@ -4972,6 +5016,10 @@ var sp2OnlyDriver = null;
 // carrying in one line; the table is there when you want to correct it.
 var sp2CardOpen = {};
 var sp2View = 'v';            // v vertical (the default) · h horizontal
+// TWO CARD DESIGNS TO TRY AGAINST EACH OTHER (Pavan, 2026-12-21), inside V3
+// and nowhere else. c1 leads with the ship-to and the products; c2 leads with
+// the order number and carries the tank table itself.
+var sp2Card = 'c1';
 var sp2Sort = 'time';         // time · fit — fit ranks against the chosen rig
 var sp2BlendOnly = false;     // narrow to orders carrying a blend
 var sp2AvailOrder = null;     // the Available order, held still while you work in it
@@ -6806,6 +6854,116 @@ function sp2CardLines(o) {
 //  record but never the thing the eye lands on.
 //  Whether it is spoken for is primary too \u2014 it decides whether the card is
 //  yours to plan at all \u2014 so the pill leads the head.
+// \u2500\u2500 the pieces both V3 cards are built from \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+// Where it goes, then when it is due, under it. The ship-to is the card's
+// loudest line in both designs, and in both it carries the tank-by-tank
+// breakdown on hover.
+function sp2C3Where(o, w, tools) {
+  return '<div class="sp2-card-top sp2-c3-head">' +
+      '<span class="sp2-c3-where" ' +
+        'onmouseenter="sp2ShipPop(event,this,\'' + o.id + '\')" ' +
+        'onmouseleave="sp2ShipPopHide()">' +
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+          'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" fill="currentColor" fill-opacity=".22"/>' +
+          '<circle cx="12" cy="10" r="3"/></svg>' +
+        '<span>' + o.ship + '</span></span>' +
+      (tools || '') +
+    '</div>' +
+    '<div class="sp2-c3-time">' +
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+        '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>' +
+      '<span>' + sp2Clock(w.from) + ' \u2013 ' + sp2Clock(w.to) + '</span>' +
+    '</div>';
+}
+function sp2OrdDots(o) {
+  return '<button class="sp2-chev sp2-dots" title="More for ' + o.id + '" ' +
+    'aria-haspopup="menu" onclick="sp2OrdMenu(event,this,\'' + o.id + '\')">' +
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">' +
+    '<circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/>' +
+    '<circle cx="12" cy="19" r="1.8"/></svg></button>';
+}
+
+// \u2500\u2500 V3 \u00b7 card design 2 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+// (Pavan, 2026-12-21) The other way round: the order number and what it is
+// filed as lead, then where and when, then the whole delivery as a table \u2014
+// every tank, what goes into it, what it holds today, and how much is due,
+// correctable in place. No chips and no total: the table says all of it, and
+// a number repeated above a table it adds up is a number to keep in step.
+function sp2CardTable(o, style) {
+  var scheduled = !!o.driver;
+  var picked = sp2Picked[o.id] ? ' picked' : '';
+  var w = sp2Win(o);
+  var ds = sp2AssetLines(o);
+
+  var rows = ds.map(function (a, i) {
+    return '<div class="sp2-lt-row">' +
+      '<span class="sp2-lt-c sp2-sp-a">' + a.name + '</span>' +
+      '<span class="sp2-lt-c sp2-lt-p" title="' + a.p + '">' +
+        '<i class="sp2-dot" style="background:' + sp2ProdCol(a.p) + ';"></i>' +
+        '<span>' + a.p + '</span></span>' +
+      '<span class="sp2-lt-c sp2-sp-m">' +
+        (a.pct == null
+          ? '<span class="sp2-v2-tm none" title="No monitor on ' + a.name +
+              ' \u2014 it is read on arrival">\u2014</span>'
+          : '<span class="sp2-v2-tm ' + sp2TmKind(a.pct) + '" title="' + a.name +
+              ' is ' + a.pct + '% full">' +
+              '<span class="sp2-v2-tm-b"><i style="width:' + a.pct + '%;"></i></span>' +
+              '<span class="sp2-v2-tm-n">' + a.pct + '%</span></span>') +
+      '</span>' +
+      // the unit stays IN the cell, beside the number it belongs to
+      '<span class="sp2-lt-c sp2-lt-edit sp2-ot-q">' +
+        '<input class="sp2-cell" type="text" inputmode="numeric" ' +
+          'value="' + a.q.toLocaleString() + '" ' +
+          'aria-label="' + a.u + ' due into ' + a.name + '" ' +
+          'onclick="event.stopPropagation()" ' +
+          'onmousedown="event.stopPropagation()" ' +
+          'onchange="sp2SetDropQty(event,\'' + o.id + '\',' + i + ')">' +
+        '<span class="sp2-ot-u">' + a.u + '</span>' +
+      '</span>' +
+    '</div>';
+  }).join('');
+
+  return '<div class="sp2-card sp2-v3 sp2-c3 sp2-cd2 ' + (scheduled ? 'scheduled' : 'unassigned') +
+      (sp2SelOrder === o.id ? ' sel' : '') + picked + '" ' + (style ? 'style="' + style + '" ' : '') +
+      'data-id="' + o.id + '" ' +
+      'draggable="true" ondragstart="sp2DragStart(event,\'' + o.id + '\')" ondragend="sp2DragEnd()" ' +
+      'onclick="sp2PickOrder(\'' + o.id + '\')" title="Drag onto the truck to load it">' +
+
+    (!scheduled && SP2_DRIVERS[sp2Driver] ? sp2FitBar(o) : '') +
+
+    // \u2500\u2500 which order it is, and what it is filed as \u2500\u2500
+    '<div class="sp2-card-top sp2-cd2-head">' +
+      '<span class="sp2-c3-id">' + o.id + '</span>' +
+      '<span class="sp2-kind" title="' + o.type + '">' + o.type.charAt(0) + '</span>' +
+      '<span class="sp2-c3-state">' +
+        (o.split ? '<span class="sp2-pill sp2-pill-split">Split</span>' : '') +
+        '<span class="sp2-pill ' + (scheduled ? 'sp2-pill-planned' : 'sp2-pill-unplanned') + '">' +
+          (scheduled ? 'Scheduled' : 'Unassigned') + '</span>' +
+      '</span>' +
+      sp2OrdDots(o) +
+    '</div>' +
+
+    // \u2500\u2500 where it goes, and when \u2500\u2500
+    sp2C3Where(o, w) +
+
+    (!scheduled && SP2_DRIVERS[sp2Driver] ? sp2FitSplitLine(o) : '') +
+    (scheduled && !sp2Grouped() && !sp2InLead(o) ? sp2OrderDriver(o) : '') +
+    sp2ShortLine(o) +
+    sp2NearLine(o) +
+
+    // \u2500\u2500 the delivery itself, tank by tank \u2500\u2500
+    '<div class="sp2-lt sp2-ot">' +
+      '<div class="sp2-lt-head">' +
+        '<span>Asset</span><span>Product</span>' +
+        '<span>Tank level</span><span>Requested</span>' +
+      '</div>' +
+      rows +
+    '</div>' +
+  '</div>';
+}
+
 function sp2CardChips(o, style) {
   var scheduled = sp2Planned(o);
   var picked = sp2Picked[o.id] ? ' picked' : '';
@@ -6851,32 +7009,11 @@ function sp2CardChips(o, style) {
 
     // \u2500\u2500 primary \u00b7 where it goes, and when it is due \u2500\u2500
     //  WHERE COMES FIRST (Pavan, 2026-12-21). A dispatcher planning a day is
-    //  looking at places, not at numbers: the ship-to leads the card beside
-    //  the tick, the window sits at the far end of the same line next to the
-    //  menu, and the gallons follow underneath.
-    '<div class="sp2-card-top sp2-c3-head">' +
-      (scheduled ? '' :
-        '<button class="sp2-cbx' + picked + '" title="Pick this order, and drag them together" ' +
-          'onclick="sp2TogglePick(event,\'' + o.id + '\')"></button>') +
-      '<span class="sp2-c3-where" ' +
-        'onmouseenter="sp2ShipPop(event,this,\'' + o.id + '\')" ' +
-        'onmouseleave="sp2ShipPopHide()">' +
-        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-          'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" fill="currentColor" fill-opacity=".22"/>' +
-          '<circle cx="12" cy="10" r="3"/></svg>' +
-        '<span>' + o.ship + '</span></span>' +
-      '<span class="sp2-c3-when">' +
-        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-          'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
-          '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>' +
-        '<span>' + sp2Clock(w.from) + ' \u2013 ' + sp2Clock(w.to) + '</span></span>' +
-      '<button class="sp2-chev sp2-dots" title="More for ' + o.id + '" ' +
-        'aria-haspopup="menu" onclick="sp2OrdMenu(event,this,\'' + o.id + '\')">' +
-        '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">' +
-        '<circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/>' +
-        '<circle cx="12" cy="19" r="1.8"/></svg></button>' +
-    '</div>' +
+    //  looking at places, not at numbers: the ship-to leads the card, big
+    //  enough to read down a column, with the window under it and the menu at
+    //  the end of its line. No tick \u2014 a card is dragged, and design 1 is
+    //  being tried without the gather-and-drag gesture.
+    sp2C3Where(o, w, sp2OrdDots(o)) +
 
     // \u2500\u2500 what it comes to \u2500\u2500
     '<div class="sp2-c3-tot">' +
@@ -6911,8 +7048,10 @@ function sp2CardChips(o, style) {
 }
 
 function sp2CardHtml(o, style) {
-  // V3 keeps the card and re-ranks what is on it.
-  return sp2Ver === 'v3' ? sp2CardChips(o, style) : sp2CardV3(o, style);
+  // V3 keeps the card and re-ranks what is on it, and inside V3 there are two
+  // designs being tried against each other.
+  if (sp2Ver !== 'v3') return sp2CardV3(o, style);
+  return sp2Card === 'c2' ? sp2CardTable(o, style) : sp2CardChips(o, style);
 
   var scheduled = sp2Planned(o);
   var picked  = sp2Picked[o.id] ? ' picked' : '';
@@ -7507,7 +7646,17 @@ function sp2VerPick(v) {
 // Everything is derived from the ship-to and the product, so the same order
 // always breaks down the same way, and a tank is never shared by two
 // products on one order.
+// The drops are worked out once and then KEPT, because they can be edited:
+// card design 2 lets a dispatcher correct a tank's gallons, and a list that
+// is recomputed from the product on every render would throw that away. The
+// key is what the products say — change a product's gallons anywhere else
+// and the breakdown is worked out again from it.
+function sp2DropKey(o) {
+  return o.prods.map(function (pr) { return pr.p + ':' + pr.q; }).join('|');
+}
 function sp2AssetLines(o) {
+  var key = sp2DropKey(o);
+  if (o.drops && o.dropsKey === key) return o.drops;
   // how the gallons break up, before any tank is named
   var drops = [];
   o.prods.forEach(function (pr) {
@@ -7534,7 +7683,8 @@ function sp2AssetLines(o) {
   // this spun forever on a six-product order.
   var pool = Math.max(8, Math.min(40, sp2Assets(o.ship)), drops.length);
   var seen = {};
-  return drops.map(function (d) {
+  o.dropsKey = key;
+  o.drops = drops.map(function (d) {
     var hi = sp2Hash(o.ship + '|' + d.pr.p + '|' + d.i);
     var no = (hi % pool) + 1;
     for (var g = 0; seen[no] && g < pool; g++) no = (no % pool) + 1;
@@ -7543,6 +7693,23 @@ function sp2AssetLines(o) {
     return { name:'T' + no, p:d.pr.p, q:d.q, u:sp2LineUnit(d.pr),
              pct: mon ? 6 + ((hi >>> 5) % 88) : null };
   });
+  return o.drops;
+}
+// Correcting what one tank is due. The product it belongs to becomes the sum
+// of its own tanks, so the order still adds up, and the breakdown keeps the
+// edit rather than being worked out again from the product it just changed.
+function sp2SetDropQty(e, id, i) {
+  e.stopPropagation();
+  var o = SP2_ORDERS.filter(function (x) { return x.id === id; })[0];
+  if (!o) return;
+  var ds = sp2AssetLines(o), d = ds[i];
+  if (!d) return;
+  d.q = Math.max(0, Math.round(parseFloat(String(e.target.value).replace(/[^0-9.]/g, '')) || 0));
+  var sum = 0;
+  ds.forEach(function (x) { if (x.p === d.p) sum += x.q; });
+  o.prods.forEach(function (pr) { if (pr.p === d.p) pr.q = sum; });
+  o.dropsKey = sp2DropKey(o);
+  sp2Render();
 }
 // One row per PRODUCT, for the places that read tanks and products side by
 // side: its first tank, and the emptiest reading of the tanks it goes to —
@@ -8004,6 +8171,14 @@ function sp2ToggleBlend() {
   sp2Render();
 }
 
+function sp2SetCard(k) {
+  sp2Card = k;
+  document.querySelectorAll('[data-cd]').forEach(function (b) {
+    b.classList.toggle('on', b.dataset.cd === k);
+  });
+  document.getElementById('sp2Body').setAttribute('data-card', k);
+  sp2Render();
+}
 function sp2SetView(v) {
   sp2View = v;
   document.querySelectorAll('[data-v]').forEach(function(b) {

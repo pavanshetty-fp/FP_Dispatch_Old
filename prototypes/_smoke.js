@@ -1760,15 +1760,22 @@
       const card = q('#sp2Tl .sp2-card.sp2-c3');
       const y = sel => card.querySelector(sel).getBoundingClientRect().top;
       const bx = e => e.getBoundingClientRect();
-      // (Pavan, 2026-12-21) WHERE LEADS. The ship-to heads the card beside
-      // the tick with the window at the far end of its line; the total
-      // follows, named; the products under it; and whether it is spoken for
-      // sits with the order number on one line at the foot.
-      must(y('.sp2-c3-where') < y('.sp2-c3-tot'),
-        'the ship-to is not above the total gallons');
-      must(Math.abs(bx(card.querySelector('.sp2-c3-where')).top -
-                    bx(card.querySelector('.sp2-c3-when')).top) < 10,
-        'the window is not on the ship-to\u2019s line');
+      // (Pavan, 2026-12-21) WHERE LEADS, and it leads loudly. The ship-to is
+      // the card's heading, the window is under it, the total follows named,
+      // the products under that, and whether it is spoken for sits with the
+      // order number on one line at the foot. No tick on design 1.
+      must(y('.sp2-c3-where') < y('.sp2-c3-time'),
+        'the window is not under the ship-to');
+      must(y('.sp2-c3-time') < y('.sp2-c3-tot'),
+        'the window is not above the total gallons');
+      const shipPx = parseFloat(getComputedStyle(card.querySelector('.sp2-c3-where')).fontSize);
+      const timePx = parseFloat(getComputedStyle(card.querySelector('.sp2-c3-time')).fontSize);
+      must(shipPx >= 16, 'the ship-to is only ' + shipPx + 'px, not the card\u2019s heading');
+      must(parseInt(getComputedStyle(card.querySelector('.sp2-c3-where')).fontWeight, 10) >= 600,
+        'the ship-to is not set bold');
+      must(timePx < shipPx, 'the window is read as loudly as the ship-to');
+      must(!card.querySelector('.sp2-cbx'), 'design 1 still carries a tick');
+      must(!qa('#sp2Tl .sp2-cbx').length, 'a V3 card still carries a tick');
       must(y('.sp2-c3-tot') < y('.sp2-pq-row'),
         'the total gallons are not above the products');
       must(card.querySelector('.sp2-c3-tot-l').textContent.trim() === 'Total gallons',
@@ -1777,10 +1784,6 @@
         'the total says no number');
       must(y('.sp2-pq-row') < y('.sp2-c3-id'),
         'the order number is not last on the card');
-      // the tick, then the ship-to, then the window, then the menu
-      const cbx = card.querySelector('.sp2-cbx');
-      if (cbx) must(bx(cbx).right <= bx(card.querySelector('.sp2-c3-where')).left + 1,
-        'the ship-to is not beside the tick');
       // the pill and the order number share that last line
       const pill = card.querySelector('.sp2-c3-foot .sp2-pill');
       must(pill, 'the assigned/unassigned pill is not on the foot line');
@@ -1796,25 +1799,20 @@
         'the order number is not to the left of the pill');
       must(!card.querySelector('.sp2-card-top .sp2-pill'),
         'the pill is still up in the head as well');
-      // and the menu is at the far end of the ship-to's row, right beside
-      // the window rather than splitting the gap with it
+      // and the menu is at the far end of the ship-to's row
       const dots = card.querySelector('.sp2-card-top .sp2-dots');
       must(dots, 'no menu on the card');
-      const when = card.querySelector('.sp2-c3-when');
-      must(Math.abs(bx(dots).top - bx(when).top) < 24,
-        'the menu is not on the row the window is on');
-      must(bx(dots).left > bx(when).right - 1,
-        'the menu is not after the window');
-      must(bx(dots).left - bx(when).right < 20,
-        'the window and the menu are ' +
-          Math.round(bx(dots).left - bx(when).right) + 'px apart, not side by side');
+      const where1 = card.querySelector('.sp2-c3-where');
+      must(Math.abs(bx(dots).top - bx(where1).top) < 24,
+        'the menu is not on the row the ship-to is on');
+      must(bx(dots).left > bx(where1).right - 1, 'the menu is not after the ship-to');
       must(bx(card.querySelector('.sp2-card-top')).right - bx(dots).right < 14,
         'the menu is not at the right-hand end of that row');
       const totPx = parseFloat(getComputedStyle(card.querySelector('.sp2-c3-tot-v')).fontSize);
       const idPx = parseFloat(getComputedStyle(card.querySelector('.sp2-c3-id')).fontSize);
       must(idPx < totPx, 'the order number is not read smaller than the total');
-      must(card.querySelector('.sp2-c3-where') && card.querySelector('.sp2-c3-when'),
-        'the head line is missing the ship-to or the window');
+      must(card.querySelector('.sp2-c3-where') && card.querySelector('.sp2-c3-time'),
+        'the card is missing the ship-to or the window');
 
       // THE MENU IS THE DS'S DROPDOWN, not a stack of cards in a popover.
       dots.click(); await settle(400);
@@ -2225,6 +2223,98 @@
       const bg = getComputedStyle(card).backgroundColor;
       must(bg && bg !== 'rgba(0, 0, 0, 0)', 'a card has no ground in the dark');
       sp2ThemeFlip(); await settle(600);
+    });
+
+    // TWO CARD DESIGNS INSIDE V3 (Pavan, 2026-12-21), to try against each
+    // other. Design 2 leads with the order number and its state, then where
+    // and when, then the whole delivery as a table with the gallons due into
+    // each tank correctable in place.
+    await astep('V3 offers a second order card, and it holds the tank table', async () => {
+      sp2VerPick('v3'); await settle(700);
+      const sw = q('#sp2CardSw');
+      must(sw, 'V3 has no card-design switch');
+      must(getComputedStyle(sw).display !== 'none', 'the card-design switch is hidden in V3');
+      must(qa('#sp2CardSw [data-cd]').length === 2, 'the switch does not offer two designs');
+
+      sp2SetCard('c2'); await settle(700);
+      must(q('#sp2Body').dataset.card === 'c2', 'the body is not reading as design 2');
+      const cards = qa('#sp2Tl .sp2-card');
+      must(cards.length && qa('#sp2Tl .sp2-cd2').length === cards.length,
+        'some cards are still design 1');
+      const c = q('#sp2Tl .sp2-cd2');
+      const o = SP2_ORDERS.filter(x => x.id === c.dataset.id)[0];
+      const by = e => c.querySelector(e).getBoundingClientRect();
+
+      // the order number holds the left end, the state the right, menu after
+      must(by('.sp2-c3-id').left < by('.sp2-c3-state').left,
+        'the order number is not to the left of its state');
+      must(by('.sp2-c3-state').right < by('.sp2-cd2-head .sp2-dots').left + 1,
+        'the menu is not after the state');
+      must(by('.sp2-c3-id').top < by('.sp2-c3-where').top,
+        'the order number is not above the ship-to');
+      must(by('.sp2-c3-where').bottom <= by('.sp2-c3-time').top + 1,
+        'the window is not under the ship-to');
+      must(by('.sp2-c3-time').bottom <= by('.sp2-ot').top + 1,
+        'the table is not under the window');
+      // design 2 carries no chips and no total: the table says all of it
+      must(!c.querySelector('.sp2-pq'), 'design 2 is still drawing product chips');
+      must(!c.querySelector('.sp2-c3-tot'), 'design 2 is still drawing the total');
+
+      const head = qa('#sp2Tl .sp2-cd2 .sp2-lt-head>span').slice(0, 4).map(x => x.textContent);
+      must(head.join('|') === 'Asset|Product|Tank level|Requested',
+        'the card table is not Asset \u00b7 Product \u00b7 Tank level \u00b7 Requested \u2014 ' +
+          head.join('|'));
+      const rows = c.querySelectorAll('.sp2-lt-row');
+      must(rows.length === sp2AssetLines(o).length,
+        'the card table does not draw a row a drop');
+      must(c.querySelectorAll('.sp2-ot-q input').length === rows.length,
+        'not every row\u2019s gallons can be corrected');
+      must(c.querySelector('.sp2-ot-u'), 'the gallons cell does not carry its unit');
+
+      // nothing in any of those tables is cut
+      qa('#sp2Tl .sp2-cd2 .sp2-lt-c').forEach(x =>
+        must(x.scrollWidth <= x.clientWidth + 1,
+          'a card-table cell is cut \u2014 "' + x.textContent.trim().slice(0, 26) + '"'));
+      qa('#sp2Tl .sp2-cd2 .sp2-lt-p').forEach(x =>
+        must(x.getAttribute('title'), 'a cut product name does not carry its full name'));
+
+      // AND THE EDIT STICKS, and the product it belongs to follows it
+      const id = c.dataset.id;
+      const before = sp2AssetLines(o).map(d => d.q);
+      const pr0 = sp2AssetLines(o)[0].p;
+      const want = before[0] + 300;
+      const inp = c.querySelector('.sp2-ot-q input');
+      inp.value = String(want);
+      inp.dispatchEvent(new Event('change', { bubbles:true }));
+      await settle(500);
+      const after = sp2AssetLines(o);
+      must(after[0].q === want,
+        'the corrected gallons did not stick \u2014 ' + after[0].q + ', not ' + want);
+      after.forEach((d, i) => { if (i) must(d.q === before[i],
+        'correcting one tank moved another'); });
+      let sum = 0;
+      after.forEach(d => { if (d.p === pr0) sum += d.q; });
+      must(o.prods.filter(x => x.p === pr0)[0].q === sum,
+        pr0 + ' does not add up to its tanks after the correction');
+      must(sp2Gal(o) === after.reduce((a, d) => a + d.q, 0),
+        'the order no longer adds up to its drops');
+      // put it back
+      const inp2 = q('#sp2Tl .sp2-card[data-id="' + id + '"] .sp2-ot-q input');
+      inp2.value = String(before[0]);
+      inp2.dispatchEvent(new Event('change', { bubbles:true }));
+      await settle(400);
+
+      sp2SetCard('c1'); await settle(600);
+      must(q('#sp2Body').dataset.card === 'c1', 'the switch does not go back to design 1');
+      must(!qa('#sp2Tl .sp2-cd2').length, 'design 2 cards are still on the column');
+
+      // and neither design reaches the other versions
+      sp2VerPick('v1'); await settle(600);
+      must(!qa('#sp2Tl .sp2-cd2').length && !qa('#sp2Tl .sp2-c3').length,
+        'a V3 card design has reached V1');
+      must(getComputedStyle(q('#sp2CardSw')).display === 'none',
+        'the card-design switch shows outside V3');
+      sp2VerPick('v3'); await settle(600);
     });
 
     // THE SHIP-TO CARRIES ITS TANKS (Pavan, 2026-12-21). The card says what
