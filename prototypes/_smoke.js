@@ -1760,19 +1760,27 @@
       const card = q('#sp2Tl .sp2-card.sp2-c3');
       const y = sel => card.querySelector(sel).getBoundingClientRect().top;
       const bx = e => e.getBoundingClientRect();
-      // (Pavan, 2026-12-18) The total leads, named; the products follow;
-      // where and when under them; and whether it is spoken for sits with
-      // the order number on one line at the foot.
+      // (Pavan, 2026-12-21) WHERE LEADS. The ship-to heads the card beside
+      // the tick with the window at the far end of its line; the total
+      // follows, named; the products under it; and whether it is spoken for
+      // sits with the order number on one line at the foot.
+      must(y('.sp2-c3-where') < y('.sp2-c3-tot'),
+        'the ship-to is not above the total gallons');
+      must(Math.abs(bx(card.querySelector('.sp2-c3-where')).top -
+                    bx(card.querySelector('.sp2-c3-when')).top) < 10,
+        'the window is not on the ship-to\u2019s line');
       must(y('.sp2-c3-tot') < y('.sp2-pq-row'),
         'the total gallons are not above the products');
       must(card.querySelector('.sp2-c3-tot-l').textContent.trim() === 'Total gallons',
-        'the gallons at the top are not named');
+        'the gallons are not named');
       must(/\d/.test(card.querySelector('.sp2-c3-tot-v').textContent),
-        'the total at the top says no number');
-      must(y('.sp2-pq-row') < y('.sp2-c3-sec'),
-        'the ship-to and window are not under the products');
-      must(y('.sp2-c3-sec') < y('.sp2-c3-id'),
+        'the total says no number');
+      must(y('.sp2-pq-row') < y('.sp2-c3-id'),
         'the order number is not last on the card');
+      // the tick, then the ship-to, then the window, then the menu
+      const cbx = card.querySelector('.sp2-cbx');
+      if (cbx) must(bx(cbx).right <= bx(card.querySelector('.sp2-c3-where')).left + 1,
+        'the ship-to is not beside the tick');
       // the pill and the order number share that last line
       const pill = card.querySelector('.sp2-c3-foot .sp2-pill');
       must(pill, 'the assigned/unassigned pill is not on the foot line');
@@ -1788,18 +1796,25 @@
         'the order number is not to the left of the pill');
       must(!card.querySelector('.sp2-card-top .sp2-pill'),
         'the pill is still up in the head as well');
-      // and the menu is at the far end of the total's row
+      // and the menu is at the far end of the ship-to's row, right beside
+      // the window rather than splitting the gap with it
       const dots = card.querySelector('.sp2-card-top .sp2-dots');
       must(dots, 'no menu on the card');
-      must(Math.abs(bx(dots).top - bx(card.querySelector('.sp2-c3-tot')).top) < 24,
-        'the menu is not on the row the total is on');
-      must(bx(dots).right > bx(card.querySelector('.sp2-c3-tot')).right + 8,
+      const when = card.querySelector('.sp2-c3-when');
+      must(Math.abs(bx(dots).top - bx(when).top) < 24,
+        'the menu is not on the row the window is on');
+      must(bx(dots).left > bx(when).right - 1,
+        'the menu is not after the window');
+      must(bx(dots).left - bx(when).right < 20,
+        'the window and the menu are ' +
+          Math.round(bx(dots).left - bx(when).right) + 'px apart, not side by side');
+      must(bx(card.querySelector('.sp2-card-top')).right - bx(dots).right < 14,
         'the menu is not at the right-hand end of that row');
       const totPx = parseFloat(getComputedStyle(card.querySelector('.sp2-c3-tot-v')).fontSize);
       const idPx = parseFloat(getComputedStyle(card.querySelector('.sp2-c3-id')).fontSize);
       must(idPx < totPx, 'the order number is not read smaller than the total');
       must(card.querySelector('.sp2-c3-where') && card.querySelector('.sp2-c3-when'),
-        'the secondary line is missing the ship-to or the window');
+        'the head line is missing the ship-to or the window');
 
       // THE MENU IS THE DS'S DROPDOWN, not a stack of cards in a popover.
       dots.click(); await settle(400);
@@ -1825,30 +1840,27 @@
         'the menu heading is still the 10px unit heading, not the DS menu label');
       pop.classList.remove('on'); await settle(150);
 
-      // NOTHING ON A V3 CARD OPENS (Pavan, 2026-12-18): the closed card is the
-      // whole card. A long order counts the rest it cannot show and names
-      // them on hover; the count is not a control, and the column keeps no
-      // expand-every-order tool.
-      const many = SP2_ORDERS.filter(o => o.prods.length > SP2_CHIP_CAP)[0];
-      if (many) {
-        const c2 = q('#sp2Tl .sp2-card[data-id="' + many.id + '"]');
-        if (c2) {
-          const more = c2.querySelector('.sp2-pq-more');
-          must(more, many.id + ' shows every product instead of counting the rest');
-          must(more.tagName !== 'BUTTON', 'the +N count is still a button');
-          must((more.title.match(/\n/g) || []).length ===
-                many.prods.length - SP2_CHIP_CAP - 1,
-            'the +N count does not name every product it is standing in for');
-          const before = c2.getBoundingClientRect().height;
-          more.click(); await settle(400);
-          const c3 = q('#sp2Tl .sp2-card[data-id="' + many.id + '"]');
-          must(c3.querySelectorAll('.sp2-pq').length === SP2_CHIP_CAP,
-            'pressing the count opened the card');
-          must(Math.abs(c3.getBoundingClientRect().height - before) < 2,
-            'the card changed height when the count was pressed');
-          must(!c3.querySelector('.sp2-lt'), 'a V3 card is still carrying a lines table');
-        }
-      }
+      // EVERY PRODUCT, HOWEVER MANY (Pavan, 2026-12-21). No "+2" anywhere on
+      // the column: a long order is a taller card. Nothing on the card opens.
+      must(!qa('#sp2Tl .sp2-pq-more').length,
+        'a V3 card still counts the products it does not show');
+      let longest = null;
+      qa('#sp2Tl .sp2-card.sp2-c3').forEach(c2 => {
+        const o2 = SP2_ORDERS.filter(x => x.id === c2.dataset.id)[0];
+        if (o2 && (!longest || o2.prods.length > longest.n))
+          longest = { c:c2, o:o2, n:o2.prods.length };
+      });
+      must(longest && longest.n >= 4,
+        'no order on the column carries enough products to test the card growing');
+      must(longest.c.querySelectorAll('.sp2-pq').length === longest.n,
+        longest.o.id + ' draws ' + longest.c.querySelectorAll('.sp2-pq').length +
+          ' chips for ' + longest.n + ' products');
+      qa('#sp2Tl .sp2-card.sp2-c3').forEach(c2 => {
+        const o2 = SP2_ORDERS.filter(x => x.id === c2.dataset.id)[0];
+        if (o2) must(c2.querySelectorAll('.sp2-pq').length === o2.prods.length,
+          o2.id + ' does not show all of its products');
+        must(!c2.querySelector('.sp2-lt'), 'a V3 card is carrying a lines table');
+      });
       must(!q('.sp2-c3 .sp2-lsum[onclick]'), 'the card foot still opens something');
       must(getComputedStyle(q('#sp2AllBtn')).display === 'none',
         'V3 still offers the expand-every-order tool');
@@ -2213,6 +2225,77 @@
       const bg = getComputedStyle(card).backgroundColor;
       must(bg && bg !== 'rgba(0, 0, 0, 0)', 'a card has no ground in the dark');
       sp2ThemeFlip(); await settle(600);
+    });
+
+    // THE SHIP-TO CARRIES ITS TANKS (Pavan, 2026-12-21). The card says what
+    // was ORDERED; the yard may hold that in more than one tank. Hovering the
+    // ship-to opens the drops: which tank, which product, how much, and what
+    // the monitor on it reads.
+    await astep('the ship-to opens its tanks, drop by drop', async () => {
+      sp2VerPick('v3'); await settle(700);
+      const where = q('#sp2Tl .sp2-card.sp2-c3 .sp2-c3-where');
+      must(where, 'no ship-to on a V3 card to hover');
+      must(getComputedStyle(where).cursor === 'help',
+        'the ship-to does not say it carries anything');
+
+      // the data first: every drop adds back to what was ordered, and two
+      // drops on one order never name the same tank
+      let worst = null;
+      SP2_ORDERS.forEach(o => {
+        const as = sp2AssetLines(o);
+        const sum = {}, seen = {};
+        as.forEach(a => {
+          sum[a.p] = (sum[a.p] || 0) + a.q;
+          must(!seen[a.name], o.id + ': ' + a.name + ' takes two drops');
+          seen[a.name] = 1;
+        });
+        o.prods.forEach(pr => must(sum[pr.p] === pr.q,
+          o.id + ': ' + pr.p + ' breaks down to ' + sum[pr.p] + ', not ' + pr.q));
+        if (!worst || as.length > worst.n) worst = { o:o, n:as.length };
+      });
+      must(worst.n > 1, 'no order on this day is delivered to more than one tank');
+
+      // then the table it draws
+      const pop = q('#sp2ShipPop');
+      must(pop, 'there is no ship-to popover');
+      sp2ShipPop(null, where, worst.o.id); await settle(250);
+      must(pop.classList.contains('on'), 'the ship-to popover did not open');
+      must(pop.querySelector('.sp2-pop-ttl').textContent === worst.o.ship,
+        'the popover does not name the ship-to');
+      const head = qa('#sp2ShipPop .sp2-lt-head>span').map(x => x.textContent);
+      must(head.join('|') === 'Asset|Product|Requested|Tank monitor',
+        'the breakdown is not Asset \u00b7 Product \u00b7 Requested \u00b7 Tank monitor \u2014 ' +
+          head.join('|'));
+      const rows = qa('#sp2ShipPop .sp2-lt-row');
+      must(rows.length === worst.n,
+        'the breakdown draws ' + rows.length + ' rows for ' + worst.n + ' drops');
+      must(qa('#sp2ShipPop .sp2-v2-tm').length === worst.n,
+        'not every drop says what its tank monitor reads');
+      // a tank with no monitor says so rather than drawing an empty bar
+      qa('#sp2ShipPop .sp2-v2-tm.none').forEach(m =>
+        must(!m.querySelector('.sp2-v2-tm-b'),
+          'a tank with no monitor still draws a level bar'));
+      // nothing in it is cut, on any order
+      SP2_ORDERS.forEach(o => {
+        sp2ShipPop(null, where, o.id);
+        qa('#sp2ShipPop .sp2-lt-c').forEach(c => {
+          must(c.scrollWidth <= c.clientWidth + 1,
+            o.id + ': a cell is cut \u2014 ' + c.textContent.trim().slice(0, 30));
+          [].slice.call(c.children).forEach(k =>
+            must(k.scrollWidth <= k.clientWidth + 1,
+              o.id + ': ' + k.className + ' is cut \u2014 ' + k.textContent.trim().slice(0, 30)));
+        });
+        const b2 = q('#sp2ShipPop').getBoundingClientRect();
+        must(b2.height <= innerHeight - 12,
+          o.id + ': the breakdown is taller than the screen (' + Math.round(b2.height) + 'px)');
+        must(b2.top >= 4 && b2.bottom <= innerHeight - 4,
+          o.id + ': the breakdown hangs off the screen (top ' + Math.round(b2.top) +
+            ', bottom ' + Math.round(b2.bottom) + ')');
+      });
+      sp2ShipPopHide(); await settle(150);
+      must(!q('#sp2ShipPop').classList.contains('on'),
+        'the ship-to popover stays open after the pointer leaves');
+      sp2VerPick('v1'); await settle(600);
     });
 
     // A DROP THE RIG WILL NOT TAKE (Pavan, 2026-12-21). It used to leave the
