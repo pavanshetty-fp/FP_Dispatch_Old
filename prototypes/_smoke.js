@@ -2310,6 +2310,49 @@
       await home();
     });
 
+    // A COLUMN OPENS IN A TAB, NOT A POPUP (Pavan, 2026-12-21), carrying
+    // the column and nothing that narrows the whole planner.
+    await astep('each column opens in its own browser tab', async () => {
+      sp2VerPick('v3'); await settle(650);
+      const btns = qa('.sp2-pop-out');
+      must(btns.length === 2, btns.length + ' pop-out icons, not one per column');
+      btns.forEach(b => must(/browser tab/.test(b.title),
+        'the icon still says "' + b.title + '"'));
+
+      const opened = [];
+      const real = window.open;
+      window.open = function (u, n, f) {
+        opened.push({ url:String(u), name:n, feat:f });
+        return null;
+      };
+      try { btns.forEach(b => b.click()); } finally { window.open = real; }
+      must(opened.length === 2, 'the icons opened ' + opened.length + ' things');
+      opened.forEach(o => {
+        must(o.feat === undefined,
+          'a size was passed, so the browser makes a popup: "' + o.feat + '"');
+        must(o.name && /^sp2-/.test(o.name),
+          'the tab has no name, so clicking twice piles up copies');
+        must(/[?&]v=v3(&|$)/.test(o.url),
+          'the tab does not carry the version being worked on: ' + o.url);
+      });
+      must(/only=orders/.test(opened[0].url) && /only=drivers/.test(opened[1].url),
+        'the two icons do not open the two columns');
+
+      // and such a tab shows the column alone
+      const css = [...document.styleSheets].flatMap(ss => {
+        try { return [...ss.cssRules]; } catch (e) { return []; }
+      }).filter(r => r.selectorText && /\.sp2-only/.test(r.selectorText));
+      must(css.length, 'nothing is hidden in a column-only tab');
+      const hides = css.map(r => r.selectorText).join(' ');
+      ['.sp2-head', '.sp2-day', '.sp2-pop-out'].forEach(sel => {
+        must(hides.indexOf(sel) >= 0,
+          sel + ' is still shown in a column-only tab');
+      });
+      must(SP2_ONLY_T && SP2_ONLY_T.orders && SP2_ONLY_T.drivers,
+        'the tab is not named for the column it holds');
+      await home();
+    });
+
     // COMPARTMENT LEVEL, NOT TANK MONITOR (Pavan, 2026-12-21). The third
     // column used to carry the CUSTOMER'S tank reading under the head "TM".
     // It is how full the compartment is now, in the colour of what is in it,

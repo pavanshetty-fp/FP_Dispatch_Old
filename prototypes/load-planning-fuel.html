@@ -2266,6 +2266,13 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-body[data-only="drivers"] .sp2-split{display:none;}
 .sp2-body[data-only="orders"] .sp2-col-orders,
 .sp2-body[data-only="drivers"] .sp2-col-unit{flex:1 1 100% !important;}
+/* ONLY THE COLUMN (Pavan, 2026-12-21). Everything that narrows or dates the
+   whole planner stays in the planner's own tab: the saved-view row, the
+   search, Filters, the day picker, the theme switch, the day's totals. And
+   the icon that opened this tab has nothing left to do in it. */
+.sp2-only .sp2-head,
+.sp2-only .sp2-day,
+.sp2-only .sp2-pop-out{display:none !important;}
 /* A second .sp2-ln-stops lived here, from a design where the unit was one
    unwrapping row with a label pushed to its end. The label went; the rule
    stayed, and being later it beat the real one — no wrapping, 12px gaps. Both
@@ -3725,7 +3732,7 @@ select.sp2-dt-c{padding-right:26px;
                 title="Card design 2 — the order number leads, over the tank table">2</button>
             </div>
             <button class="sp2-ico-tool" id="sp2AllBtn" onclick="sp2CardsAll()" title="Expand every order"></button>
-            <button class="sp2-ico-tool sp2-pop-out" onclick="sp2PopOut('orders')" title="Open this column in its own window"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+            <button class="sp2-ico-tool sp2-pop-out" onclick="sp2PopOut('orders')" title="Open this column in its own browser tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
           </div>
         </div>
 
@@ -3755,7 +3762,7 @@ select.sp2-dt-c{padding-right:26px;
           </span>
           <div class="sp2-tools-r">
             <button class="sp2-ico-tool" id="sp2LaneAllBtn" onclick="sp2LanesAll()" title="Collapse every lane"></button>
-            <button class="sp2-ico-tool sp2-pop-out" onclick="sp2PopOut('drivers')" title="Open this column in its own window"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+            <button class="sp2-ico-tool sp2-pop-out" onclick="sp2PopOut('drivers')" title="Open this column in its own browser tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
             <!-- what the whole board would do with itself, counted here -->
             <span class="sp2-tools-rule" aria-hidden="true"></span>
             <button class="sp2-recs-btn" id="sp2RecsBtn" onclick="sp2FleetOpen(event)"
@@ -15306,19 +15313,46 @@ function sp2Toast(msg, kind, head) {
 // ══════════════════════════════════════════════════════════
 //  Columns: resize the split, or take one into its own window
 // ══════════════════════════════════════════════════════════
-// A popped-out column is a second copy of the page showing only that column.
-// It keeps its own state — the two windows do not talk to each other, so an
+// A COLUMN OPENS IN A TAB, NOT A STRIPPED-DOWN WINDOW (Pavan, 2026-12-21).
+// This used to open a 1000x900 popup, which is a window the browser manages
+// as a thing apart — no address bar, nowhere in the tab strip, lost behind
+// the main window the moment you click back into it. A dispatcher watching
+// two columns at once wants them where every other page lives: two tabs,
+// side by side if they drag one out, and found again by their names.
+//
+// The tab carries the column, and nothing above or below it: no saved-view
+// row, no search, no Filters, no date, no day strip. Those narrow the whole
+// planner, and the planner is in the other tab. What a column does to
+// itself — its own sort, its own relevance filter, its own view — goes with
+// it, because that IS the column.
+//
+// The two tabs keep their own state and do not talk to each other, so an
 // order cannot be dragged from one into the other.
 function sp2PopOut(which) {
   var u = new URL(location.href);
   u.searchParams.set('only', which);
-  window.open(u.toString(), 'sp2-' + which, 'width=1000,height=900');
+  u.searchParams.set('v', sp2Ver);
+  // A name but no size: the browser opens a tab, and clicking the icon
+  // again brings that tab back rather than piling up a second copy.
+  var w = window.open(u.toString(), 'sp2-' + which);
+  if (w) w.focus();
 }
 
+var SP2_ONLY_T = { orders:'Orders', drivers:'Truck planning' };
 (function () {
-  var only = new URL(location.href).searchParams.get('only');
+  var qp = new URL(location.href).searchParams;
+  var only = qp.get('only');
   if (only === 'orders' || only === 'drivers') {
     document.getElementById('sp2Body').setAttribute('data-only', only);
+    // the version came with it, so the tab opens on what was being worked on
+    var v = qp.get('v');
+    if (v === 'v1' || v === 'v2' || v === 'v3') {
+      sp2Ver = v;
+      try { sessionStorage.setItem('sp2Ver', v); } catch (e) {}
+    }
+    // named for what it holds, so a row of tabs can be told apart
+    document.title = SP2_ONLY_T[only] + ' \u00b7 load planning \u00b7 fuel';
+    document.body.classList.add('sp2-only');
     var nav = document.querySelector('.shell-nav');        // only in the combined file
     if (nav) nav.style.display = 'none';
   }
