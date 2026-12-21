@@ -2225,6 +2225,62 @@
       sp2ThemeFlip(); await settle(600);
     });
 
+    // FIVE KINDS OF NEWS, FIVE COLOURS (Pavan, 2026-12-21): red refused,
+    // yellow done-but-mind-this, green done, black a plain statement, grey
+    // nothing happened. The status colours flip with the theme, and the
+    // words on them flip too.
+    await astep('a toast is coloured by what it says', async () => {
+      const t = q('#sp2Toast');
+      const lum = c => {
+        const [r, g, b] = c.match(/\d+/g).map(Number).map(x => {
+          const u = x / 255;
+          return u <= 0.03928 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const kinds = [[undefined, 'black'], ['bad', 'red'], ['warn', 'yellow'],
+                     ['ok', 'green'], ['mute', 'grey']];
+      for (const theme of ['light', 'dark']) {
+        if (theme === 'dark') { sp2ThemeFlip(); await settle(600); }
+        const seen = {};
+        for (const [kind, name] of kinds) {
+          sp2Toast('Sample ' + name, kind);
+          await settle(160);
+          const cs = getComputedStyle(t);
+          must(cs.display !== 'none', theme + ': the ' + name + ' toast does not show');
+          must(t.className === (kind ? 't-' + kind : ''),
+            theme + ': the ' + name + ' toast carries "' + t.className + '"');
+          const bg = cs.backgroundColor;
+          must(!seen[bg], theme + ': ' + name + ' is the same colour as another kind');
+          seen[bg] = name;
+          const rgb = bg.match(/\d+/g).map(Number);
+          if (name === 'red') must(rgb[0] > rgb[1] + 40 && rgb[0] > rgb[2] + 40,
+            theme + ': red is ' + bg);
+          if (name === 'green') must(rgb[1] > rgb[0] + 30 && rgb[1] > rgb[2] + 30,
+            theme + ': green is ' + bg);
+          if (name === 'yellow') must(rgb[0] > rgb[2] + 60 && rgb[1] > rgb[2] + 30,
+            theme + ': yellow is ' + bg);
+          if (name === 'grey') must(Math.max(rgb[0], rgb[1], rgb[2]) -
+                                    Math.min(rgb[0], rgb[1], rgb[2]) < 40,
+            theme + ': grey has a hue in it \u2014 ' + bg);
+          // and the words can be read on it
+          const lb = lum(bg), lf = lum(cs.color);
+          const ratio = (Math.max(lb, lf) + 0.05) / (Math.min(lb, lf) + 0.05);
+          must(ratio >= 4.5, theme + ': ' + name + ' reads at ' +
+            ratio.toFixed(1) + ':1, under 4.5');
+        }
+      }
+      sp2ThemeFlip(); await settle(600);
+
+      // a two-line message gets two lines whatever colour it is
+      sp2Toast('One\nTwo', 'ok'); await settle(160);
+      must(t.classList.contains('multi'), 'a two-line toast is held on one line');
+      sp2Toast('One line', 'ok'); await settle(160);
+      must(!t.classList.contains('multi'), 'a one-line toast is set for two');
+      t.style.display = 'none';
+      await home();
+    });
+
     // A SECOND LOAD, SAID IN TWO BEATS (Pavan, 2026-12-21). The unit rings
     // blue first; only once that is over does the mark where the run breaks
     // blink. V3 only \u2014 V1 and V2 are not being worked on.
@@ -2292,6 +2348,11 @@
       // the other versions are not given this
       must(/sp2Ver === 'v3'/.test(String(sp2NewLoad)),
         'the two beats are not held to V3');
+
+      // AND THE VERSION STICKS (Pavan, 2026-12-21): reloading used to drop
+      // whoever was on V3 back onto V1.
+      must(sessionStorage.getItem('sp2Ver') === sp2Ver,
+        'the version being worked on is not remembered — a reload would lose it');
       await home();
     });
 
@@ -2506,11 +2567,25 @@
           v + ': the outline is not red \u2014 ' + cs.outlineColor);
         must(/^0?\.5s$|^500ms$/.test(cs.animationDuration),
           v + ': the shake is not half a second \u2014 ' + cs.animationDuration);
+        // THE REASON LEADS, AND IT IS SHORT (Pavan, 2026-12-21). The card
+        // flying back already says it was refused; the toast says why, in
+        // one clause, and then which order it is about.
         const t = q('#sp2Toast').textContent;
-        must(/cannot go on/.test(t), v + ': the toast does not say the order cannot be moved');
+        must(/^(\S+ takes no |No free bay on )/.test(t),
+          v + ': the toast does not open with the reason — "' + t.slice(0, 70) + '"');
         must(new RegExp(pair.id).test(t), v + ': the toast does not name the order');
-        must(/not placarded for|is spoken for/.test(t),
-          v + ': the toast gives no reason — "' + t.slice(0, 70) + '"');
+        must(t.indexOf('cannot go on') < 0,
+          v + ': the toast still restates what the screen just showed');
+        must(t.indexOf(', and ') < 0,
+          v + ': the toast gives two reasons joined by "and" — "' + t + '"');
+        // THE COLOUR SAYS WHAT KIND OF NEWS IT IS (Pavan, 2026-12-21)
+        const tz = q('#sp2Toast');
+        must(tz.classList.contains('t-bad'), v + ': a refusal is not drawn red');
+        const trgb = getComputedStyle(tz).backgroundColor.match(/\d+/g).map(Number);
+        must(trgb[0] > trgb[1] + 40 && trgb[0] > trgb[2] + 40,
+          v + ': the refusal toast is not red — ' + getComputedStyle(tz).backgroundColor);
+        must(t.length <= 90, v + ': the toast is ' + t.length + ' characters');
+        must(t.indexOf('\n') < 0, v + ': a refusal runs to two lines');
         must(!/\\u[0-9a-fA-F]{4}/.test(t), v + ': the toast has a raw escape in it');
         await settle(650);
         must(!q('.sp2-refused'), v + ': the shake and its outline never end');

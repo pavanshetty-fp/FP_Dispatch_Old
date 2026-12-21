@@ -1600,10 +1600,26 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-duty.ON{background:color-mix(in oklab,var(--status-caution) 15%,transparent);color:var(--status-caution);}
 .sp2-duty.SB{background:color-mix(in oklab,var(--status-failed) 13%,transparent);color:var(--status-failed);}
 #sp2Toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 20px;border-radius:var(--r-md);font-size:14px;font-weight:500;z-index:200;display:none;white-space:nowrap;background:var(--primary);color:var(--primary-foreground);box-shadow:0 8px 24px rgba(3,4,5,.18);}
-/* A refusal cannot look like a receipt: it keeps the failed colour on its
-   edge, runs to two lines, and stays up twice as long. */
-#sp2Toast.warn{white-space:pre-line;text-align:left;line-height:1.45;
-  border-left:3px solid var(--status-failed);}
+/* THE COLOUR SAYS WHAT KIND OF NEWS IT IS (Pavan, 2026-12-21). A refusal
+   cannot look like a receipt, and a receipt cannot look like a warning, so
+   the toast takes the colour of what it is saying rather than carrying it on
+   an edge nobody reads:
+     red    — refused. Nothing changed.
+     yellow — it happened, and left something to deal with.
+     green  — it worked.
+     black  — a plain statement of what changed. The default.
+     grey   — nothing happened; there was nothing to do.
+   The status colours are dark in the light theme and light in the dark one,
+   so the words flip with them. */
+#sp2Toast.t-bad{background:var(--status-failed);color:#ffffff;}
+#sp2Toast.t-warn{background:var(--status-caution);color:#ffffff;}
+#sp2Toast.t-ok{background:var(--status-success);color:#ffffff;}
+#sp2Toast.t-mute{background:var(--status-neutral);color:#ffffff;}
+.dark #sp2Toast.t-bad,.dark #sp2Toast.t-warn,
+.dark #sp2Toast.t-ok,.dark #sp2Toast.t-mute{color:#0f1216;}
+/* two lines when the message has two — the shape is the message's, not the
+   kind's, so a green receipt with a second line reads the same way */
+#sp2Toast.multi{white-space:pre-line;text-align:left;line-height:1.45;}
 
 
 /* ── Header tools: the view switch, and everything else behind one icon ── */
@@ -5798,9 +5814,9 @@ function sp2SplitAsk(e, k, id) {
   if (!plan.fits)
     return sp2Toast('Nothing of ' + id + ' fits on ' + d.truck + ' as it stands.\n' +
       'Every compartment is holding another product, so there is nothing to split — ' +
-      'take an order off first.', 1);
+      'take an order off first.', 'bad');
   if (!plan.left)
-    return sp2Toast(id + ' fits on ' + d.truck + ' whole — nothing to split.', 1);
+    return sp2Toast(id + ' fits on ' + d.truck + ' whole — nothing to split.', 'mute');
   sp2Confirm('Split ' + id + ' onto ' + d.truck + '?',
     { lead: sp2SplitLead(plan), parts: sp2SplitParts(k, plan) },
     'Split order', function () { sp2SplitGo(k, id); });
@@ -5848,7 +5864,7 @@ function sp2NewLoad(k, o, alsoN) {
   sp2SelOrder = o.id;
   sp2Render();
   sp2Toast('Creating a new load · ' + o.id + ' rides load ' + ln + ' on ' +
-    d.truck + (alsoN ? ' · ' + alsoN + ' more waiting' : ''));
+    d.truck + (alsoN ? ' · ' + alsoN + ' more waiting' : ''), 'warn');
   if (sp2Ver === 'v3') sp2FlashNewLoad(k, ln);
 }
 
@@ -5914,7 +5930,7 @@ function sp2SplitGo(k, id, limit) {
   sp2Render();
   sp2Toast(id + ' split · ' + plan.req.toLocaleString() + ' gal ordered.\n' +
     plan.fits.toLocaleString() + ' gal loaded onto ' + d.truck + ' as ' + id + ' · ' +
-    plan.left.toLocaleString() + ' gal left as ' + kid + ', back in the orders column.', 1);
+    plan.left.toLocaleString() + ' gal left as ' + kid + ', back in the orders column.', 'ok');
 }
 
 // How much of the truck one order fills: its gallons against the whole rig.
@@ -5999,9 +6015,9 @@ function sp2TakeSuggestion(e, k, id) {
   if (!r.put)
     sp2Toast('Nothing could be loaded: ' + r.short.join(', ') + ' has nowhere to go in ' +
              d.truck + ' (' + sp2RigCap(k).toLocaleString() + ' gal).\n' +
-             o.id + ' is on the rig with empty tanks.', 1);
+             o.id + ' is on the rig with empty tanks.', 'bad');
   else
-    sp2Toast(o.id + ' loaded onto ' + d.truck + ' \u00b7 ' + r.put.toLocaleString() + ' gal');
+    sp2Toast(o.id + ' loaded onto ' + d.truck + ' \u00b7 ' + r.put.toLocaleString() + ' gal', 'ok');
 }
 
 // V1 offered what would fill the rig in a section under the tanks. That is
@@ -6048,7 +6064,7 @@ function sp2TakeAll(e, k) {
   });
   sp2Driver = k;
   sp2Render();
-  sp2Toast(sg.picks.length + ' orders loaded onto ' + d.truck + ' \u00b7 ' + gal.toLocaleString() + ' gal');
+  sp2Toast(sg.picks.length + ' orders loaded onto ' + d.truck + ' \u00b7 ' + gal.toLocaleString() + ' gal', 'ok');
 }
 
 // The two numbers the orders column turns on: what the tanks are holding and
@@ -6136,7 +6152,7 @@ function sp2TopOff(e, k) {
     left -= take; added += take;
   });
   sp2Render();
-  sp2Toast(added.toLocaleString() + ' gal topped off — more than the orders ask for');
+  sp2Toast(added.toLocaleString() + ' gal topped off — more than the orders ask for', 'warn');
 }
 function sp2FitFor(k, o) {
   var d = SP2_DRIVERS[k];
@@ -7673,11 +7689,21 @@ function sp2BnDraw() {
 //  as lists, where every row is the same shape and the eye runs down one
 //  column at a time. The data, the filters, the picking and the loading are
 //  the same underneath; only the drawing changes. (Pavan, 2026-12-18)
-var sp2Ver = 'v1';
+// THE VERSION STICKS (Pavan, 2026-12-21). Reloading the page used to drop
+// whoever was working on V3 back onto V1 — the version is what is being
+// worked on, not a setting that resets. It is remembered per browser tab, so
+// two tabs can sit on two versions side by side.
+var sp2Ver = (function () {
+  try {
+    var v = sessionStorage.getItem('sp2Ver');
+    return v === 'v2' || v === 'v3' ? v : 'v1';
+  } catch (e) { return 'v1'; }
+})();
 var sp2FitTo = null;          // which truck the column has been scrolled to
 function sp2VerPick(v) {
   if (sp2Ver === v) return;
   sp2Ver = v;
+  try { sessionStorage.setItem('sp2Ver', v); } catch (e) {}
   sp2Render();
 }
 
@@ -11021,7 +11047,7 @@ function sp2LoadBack() {
   d.tload = JSON.parse(JSON.stringify(sp2Undo.tload));
   sp2Undo = null; sp2Pend = null;
   sp2Render();
-  sp2Toast('The load is back as it was');
+  sp2Toast('The load is back as it was', 'ok');
 }
 
 function sp2SetComp(e, k, unit, i) {
@@ -11035,7 +11061,7 @@ function sp2SetComp(e, k, unit, i) {
   // cap as it is typed, and the reason is said out loud
   if (want > cell.cap) {
     want = cell.cap;
-    sp2Toast(sp2CompName(unit, i) + ' holds ' + cell.cap.toLocaleString() + ' gal — that is its capacity');
+    sp2Toast(sp2CompName(unit, i) + ' holds ' + cell.cap.toLocaleString() + ' gal — that is its capacity', 'bad');
   }
   if (want === was) return sp2Render();
 
@@ -11045,7 +11071,7 @@ function sp2SetComp(e, k, unit, i) {
     // fuel comes OUT and waits to be placed
     var prod = cell.l.p;
     if (sp2Pend && sp2Pend.p !== prod) {
-      sp2Toast('Place the ' + sp2Pend.q.toLocaleString() + ' gal of ' + sp2Pend.p + ' first');
+      sp2Toast('Place the ' + sp2Pend.q.toLocaleString() + ' gal of ' + sp2Pend.p + ' first', 'bad');
       return sp2Render();
     }
     cell.l.q = want;
@@ -11061,16 +11087,16 @@ function sp2SetComp(e, k, unit, i) {
   // fuel goes IN — only what is waiting, and only of that product
   var add = want - was;
   if (!sp2Pend) {
-    sp2Toast('There is no loose fuel to put in — take some out of another compartment first');
+    sp2Toast('There is no loose fuel to put in — take some out of another compartment first', 'bad');
     return sp2Render();
   }
   if (cell.l.q && cell.l.p !== sp2Pend.p) {
-    sp2Toast(sp2CompName(unit, i) + ' holds ' + cell.l.p + ' — one product per compartment');
+    sp2Toast(sp2CompName(unit, i) + ' holds ' + cell.l.p + ' — one product per compartment', 'bad');
     return sp2Render();
   }
   if (add > sp2Pend.q) {
     add = sp2Pend.q;
-    sp2Toast('Only ' + sp2Pend.q.toLocaleString() + ' gal of ' + sp2Pend.p + ' is loose');
+    sp2Toast('Only ' + sp2Pend.q.toLocaleString() + ' gal of ' + sp2Pend.p + ' is loose', 'bad');
   }
   cell.l.p = sp2Pend.p;
   cell.l.q += add;
@@ -11110,7 +11136,7 @@ function sp2PendPlace(e, k) {
     if (!sp2Pend.q) sp2Pend = null;
   }
   sp2Render();
-  if (sp2Pend) sp2Toast(sp2Pend.q.toLocaleString() + ' gal of ' + sp2Pend.p + ' still has nowhere to go');
+  if (sp2Pend) sp2Toast(sp2Pend.q.toLocaleString() + ' gal of ' + sp2Pend.p + ' still has nowhere to go', 'bad');
 }
 
 // A compartment is racked in gallons, and the plan is measured in them. But a
@@ -11315,15 +11341,15 @@ function sp2CompClick(e, k, unit, i) {
   if (sp2MoveFrom.k === k && sp2MoveFrom.unit === unit && sp2MoveFrom.i === i)
     return sp2MoveCancel();                      // put it back
   if (sp2MoveFrom.k !== k) {
-    sp2Toast('Fuel moves between compartments of one rig, not between trucks');
+    sp2Toast('Fuel moves between compartments of one rig, not between trucks', 'bad');
     return sp2MoveCancel();
   }
 
   var from = sp2Cell(k, sp2MoveFrom.unit, sp2MoveFrom.i);
   if (here.l.q && here.l.p !== from.l.p)
-    return sp2Toast('That compartment holds ' + here.l.p + ' — one product per compartment');
+    return sp2Toast('That compartment holds ' + here.l.p + ' — one product per compartment', 'bad');
   var room = here.cap - here.l.q;
-  if (room <= 0) return sp2Toast('That compartment is full');
+  if (room <= 0) return sp2Toast('That compartment is full', 'bad');
 
   sp2MoveTo = { unit:unit, i:i };
   sp2MoveMax = Math.min(from.l.q, room);
@@ -11477,12 +11503,12 @@ function sp2AddTrailer(trl, k) {
   d.tload = SP2_TRAILERS[trl].caps.map(function () { return { p:'', q:0 }; });
   document.getElementById('sp2TrlPop').classList.remove('on');
   sp2Render();
-  sp2Toast(trl + ' hitched to ' + d.truck);
+  sp2Toast(trl + ' hitched to ' + d.truck, 'ok');
 }
 function sp2DropTrailer(k) {
   var d = SP2_DRIVERS[k || sp2Driver], had = d.trailer;
   var left = d.tload.reduce(function (a, l) { return a + l.q; }, 0);
-  if (left) return sp2Toast(had + ' still holds ' + left.toLocaleString() + ' gal — clear it first');
+  if (left) return sp2Toast(had + ' still holds ' + left.toLocaleString() + ' gal — clear it first', 'bad');
   d.trailer = null; d.tload = [];
   sp2Render();
   sp2Toast(had + ' unhitched');
@@ -11825,15 +11851,31 @@ function sp2RigPlumbed(k, prod) {
     });
   });
 }
+// A TOAST IS READ IN A GLANCE (Pavan, 2026-12-21), so it names one thing and
+// counts the rest. Six grade names in a refusal is a list nobody finishes.
+function sp2Few(list, word) {
+  if (!list.length) return '';
+  if (list.length === 1) return list[0];
+  // Two names fit; a count only earns its keep from three up, where the
+  // list is what makes the line long in the first place.
+  if (list.length === 2) return list[0] + ' and ' + list[1];
+  var n = list.length - 1;
+  // "UNL87 or 2 other grades" inside a sentence; "D-5157060 and 2 more" when
+  // it is the thing the sentence is about and nothing follows it
+  return word ? list[0] + ' or ' + n + ' other ' + word + 's'
+              : list[0] + ' and ' + n + ' more';
+}
+// WHY IT WAS REFUSED, IN ONE CLAUSE (Pavan, 2026-12-21). Two reasons joined
+// by "and" is a sentence the dispatcher has to parse before they can act, and
+// only the first of them is actionable anyway: a truck that may never carry
+// the grade is a different day's problem from a truck whose bay for it
+// happens to be full today. So the harder reason wins and the other goes
+// unsaid.
 function sp2WhyNot(k, prods) {
   var d = SP2_DRIVERS[k];
   var never = prods.filter(function (x) { return !sp2RigPlumbed(k, x); });
-  var full = prods.filter(function (x) { return never.indexOf(x) < 0; });
-  var bits = [];
-  if (never.length) bits.push(d.truck + ' is not placarded for ' + never.join(', '));
-  if (full.length)
-    bits.push('every compartment that takes ' + full.join(', ') + ' is spoken for');
-  return bits.join(', and ');
+  if (never.length) return d.truck + ' takes no ' + sp2Few(never, 'grade');
+  return 'No free bay on ' + d.truck + ' for ' + sp2Few(prods, 'grade');
 }
 
 // One product per compartment — the rule only bends for a blend, and none of
@@ -12038,9 +12080,12 @@ function sp2Drop(e, unit, idx, k) {
           if (names.indexOf(pr.p) < 0) names.push(pr.p);
         });
       });
-      sp2Toast(back[0].o.id + ' cannot go on ' + d.truck + ' \u00b7 ' +
-        sp2WhyNot(k, names) +
-        (back.length > 1 ? ' \u00b7 ' + back.length + ' orders stayed in the column' : ''), 1);
+      // THE REASON LEADS (Pavan, 2026-12-21). "D-5157060 cannot go on TW-7"
+      // is the part already on the screen: the card just flew back and shook.
+      // What is NOT on the screen is why, so that is said first, and the
+      // order it is about follows it.
+      sp2Toast(sp2WhyNot(k, names) + ' \u00b7 ' +
+        sp2Few(back.map(function (p) { return p.o.id; })), 'bad');
       sp2Shake(back.map(function (p) { return p.o.id; }));
       return;
     }
@@ -12062,9 +12107,8 @@ function sp2Drop(e, unit, idx, k) {
   // all, and a gallons toast on top of it would bury it.
   if (clashes.length) {
     var c0 = clashes[0];
-    sp2Toast(c0.o.id + ' wants ' + sp2Hhmm(c0.o.t) + ', and ' + d.truck + ' is due at ' +
-      c0.at.ship + ' then \u00b7 ' + c0.at.id +
-      (clashes.length > 1 ? ' \u00b7 ' + (clashes.length - 1) + ' more clash' : ''));
+    sp2Toast(d.truck + ' is due at ' + c0.at.ship + ' at ' + sp2Hhmm(c0.o.t) + ' \u00b7 ' +
+      sp2Few(clashes.map(function (c) { return c.o.id; })), 'bad');
     if (!loaded.length) {
       sp2Shake(clashes.map(function (c) { return c.o.id; }));
       sp2ToNextSlot(c0.o.t);
@@ -12074,9 +12118,13 @@ function sp2Drop(e, unit, idx, k) {
 
   if (!loaded.length) {
     sp2Shake(held);
-    return sp2Toast(held.length
-      ? held.join(', ') + ' is scheduled on another driver — take it off that lane first'
-      : 'Nothing to load');
+    if (!held.length) return sp2Toast('Nothing to load', 'mute');
+    // WHOSE lane it is on is the reason, and it is what gets acted on
+    var h0 = SP2_ORDERS.filter(function (x) { return x.id === held[0]; })[0];
+    var hd = h0 && SP2_DRIVERS[h0.driver];
+    return sp2Toast(held.length > 1
+      ? held.length + ' of those orders are on other lanes'
+      : held[0] + ' is on ' + (hd ? hd.name : 'another driver') + '’s lane', 'bad');
   }
 
   // The minute just taken is gone, so the column moves on to the next one.
@@ -12090,14 +12138,13 @@ function sp2Drop(e, unit, idx, k) {
   // Everything that could bounce has bounced by now; what is left here was
   // already this rig's, so it stays on it.
   if (!gal)
-    sp2Toast(what + ' is already on ' + d.truck + ', and nothing on it fits the ' +
-             'compartments as they stand', 1);
+    sp2Toast(what + ' does not fit ' + d.truck + '’s bays as they stand', 'bad');
   else if (shortOf.length)
-    sp2Toast(what + ' on ' + d.truck + ' \u00b7 ' + gal.toLocaleString() + ' gal loaded.\n' +
-             shortOf.join(', ') + ' would not fit' +
-             (d.trailer ? '' : ' — hitch a trailer') + '.', 1);
+    sp2Toast(what + ' on ' + d.truck + ' \u00b7 ' + gal.toLocaleString() + ' gal loaded\n' +
+             sp2Few(shortOf) + ' would not fit' +
+             (d.trailer ? '' : ' — hitch a trailer'), 'warn');
   else
-    sp2Toast(what + ' loaded onto ' + d.truck + ' \u00b7 ' + gal.toLocaleString() + ' gal');
+    sp2Toast(what + ' loaded onto ' + d.truck + ' \u00b7 ' + gal.toLocaleString() + ' gal', 'ok');
 }
 
 // ── taking orders back off, and what to do when the rig is over ──
@@ -12640,7 +12687,7 @@ function sp2StopEdit(id) {
 function sp2ShowCard(id) {
   var w = document.getElementById('sp2TlWrap');
   var c = w && w.querySelector('.sp2-card[data-id="' + id + '"]');
-  if (!c) return sp2Toast(id + ' is not in this view \u2014 clear the filter to edit it');
+  if (!c) return sp2Toast(id + ' is not in this view \u2014 clear the filter to edit it', 'bad');
   var top = w.scrollTop + (c.getBoundingClientRect().top - w.getBoundingClientRect().top) - 24;
   w.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
 }
@@ -13261,7 +13308,7 @@ function sp2CompSet(k, u, i, what, v) {
     var want = Math.max(0, Math.round(parseFloat(String(v).replace(/[^0-9.]/g, '')) || 0));
     if (want > cell.cap) {
       want = cell.cap;
-      sp2Toast(sp2CompName(u, i) + ' holds ' + cell.cap.toLocaleString() + ' gal \u2014 that is its capacity');
+      sp2Toast(sp2CompName(u, i) + ' holds ' + cell.cap.toLocaleString() + ' gal \u2014 that is its capacity', 'bad');
     }
     cell.l.q = want;
     if (!want) { cell.l.by = []; }
@@ -13386,7 +13433,7 @@ function sp2CompTop(k, u, i) {
   sp2Render();
   sp2CompDraw();
   sp2Toast(take.toLocaleString() + ' gal topped off into ' + sp2CompName(u, i) +
-    ' \u2014 more than the orders ask for');
+    ' \u2014 more than the orders ask for', 'ok');
 }
 function sp2CompDone() {
   sp2CompFor = null;
@@ -13677,7 +13724,7 @@ function sp2RecsDo(e, id) {
   sp2FleetDraw();
   sp2Toast((n === 1 ? r.orders[0] : n + ' orders') +
     (r.from ? ' moved to ' : ' loaded onto ') + SP2_DRIVERS[r.k].truck +
-    ' \u00b7 ' + put.toLocaleString() + ' gal');
+    ' \u00b7 ' + put.toLocaleString() + ' gal', 'ok');
 }
 // every match can be taken back: off the rig it went to, and \u2014 where it was
 // moved off another one \u2014 back onto the rig it came from
@@ -14263,10 +14310,10 @@ function sp2ConfirmLoad(e, k) {
   sp2LoadOk[k] = 1;
   sp2Worked[k] = false;          // settled: moving off it has nothing to ask
   var next = sp2NextEmpty(k);
-  if (!next) { sp2Render(); return sp2Toast(SP2_DRIVERS[k].truck + said); }
+  if (!next) { sp2Render(); return sp2Toast(SP2_DRIVERS[k].truck + said, 'ok'); }
   sp2LaneClick(next);
   sp2TlTop();
-  sp2Toast(SP2_DRIVERS[k].truck + said + ' · now on ' + SP2_DRIVERS[next].truck);
+  sp2Toast(SP2_DRIVERS[k].truck + said + ' · now on ' + SP2_DRIVERS[next].truck, 'ok');
 }
 
 function sp2RenderLanes() {
@@ -14673,7 +14720,7 @@ function sp2LaneClick(k) {
     sp2OpenMotion(k, h0, function () { sp2FreeOrder(); sp2RankForRig(); });
   });
 }
-function sp2ViewDriver() { sp2Toast(SP2_DRIVERS[sp2Driver].name + ' — driver details would open here'); }
+function sp2ViewDriver() { sp2Toast(SP2_DRIVERS[sp2Driver].name + ' — driver details would open here', 'mute'); }
 
 // ══════════════════════════════════════════════════════════
 //  Shell
@@ -14936,13 +14983,21 @@ function sp2ShowSelected() {
   if (!sel || !host) return;
   host.scrollTop += sel.getBoundingClientRect().top - host.getBoundingClientRect().top - 12;
 }
-function sp2Toast(msg, warn) {
+// 'bad' red, 'warn' yellow, 'ok' green, 'mute' grey, nothing at all black.
+// A bare truthy second argument is the old "this is a warning" and still
+// reads as red.
+var SP2_TOAST_KIND = { bad:1, warn:1, ok:1, mute:1 };
+function sp2Toast(msg, kind) {
   var t = document.getElementById('sp2Toast');
+  if (kind === true || kind === 1) kind = 'bad';
   t.textContent = msg;
-  t.classList.toggle('warn', !!warn);
+  t.className = (SP2_TOAST_KIND[kind] ? 't-' + kind : '') +
+    (String(msg).indexOf('\n') >= 0 ? ' multi' : '');
   t.style.display = 'block';
   clearTimeout(t._h);
-  t._h = setTimeout(function(){ t.style.display = 'none'; }, warn ? 5200 : 2600);
+  // the two that ask something of the reader stay up twice as long
+  t._h = setTimeout(function () { t.style.display = 'none'; },
+    kind === 'bad' || kind === 'warn' ? 5200 : 2600);
 }
 
 (function () {
