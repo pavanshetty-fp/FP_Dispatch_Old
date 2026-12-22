@@ -686,7 +686,20 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    from. The two older names stay, pointing at the same thing. */
 .sp2-pill-ok{background:color-mix(in oklab,var(--status-success) 10%,transparent);color:var(--status-success);}
 .sp2-pill-warn{background:color-mix(in oklab,var(--status-caution) 10%,transparent);color:var(--status-caution);}
+.sp2-pill-bad{background:color-mix(in oklab,var(--status-failed) 10%,transparent);color:var(--status-failed);}
 .sp2-pill-neutral{background:var(--chip);color:var(--fp-ink-3);}
+/* THE SHIFT IS PART OF THE NAME (Pavan, 2026-12-22: "there should be the
+   shift mentioned along with the driver name"). Handing a truck over is
+   choosing a shift as much as a person, so the shift reads on the name's own
+   line \u2014 and at the end of that line, what the shift does to the drops already
+   on the truck: how many of their windows it can still meet. */
+.sp2-dsel-top{display:flex;align-items:center;gap:8px;width:100%;min-width:360px;}
+.sp2-dsel-sh{flex-shrink:0;display:inline-flex;align-items:center;height:20px;padding:0 8px;
+  border-radius:9999px;background:var(--chip);color:var(--fp-ink-1);
+  font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;}
+.sp2-dsel-fit{margin-left:auto;flex-shrink:0;height:20px;padding:0 8px;
+  font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;}
+.sp2-dsel .sp2-pop-item-sub{margin-top:3px;}
 /* an order that came out of a split, or had one taken out of it */
 .sp2-pill-split{background:var(--chip);color:var(--fp-ink-2);}
 .sp2-type{font-size:10px;font-weight:600;color:var(--fp-ink-3);text-transform:uppercase;letter-spacing:0.12em;white-space:nowrap;}
@@ -2402,6 +2415,11 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-bn.info{border-color:color-mix(in oklab,var(--status-info) 30%,var(--fp-surface-1b));
   background:color-mix(in oklab,var(--status-info) 7%,var(--fp-surface-1b));
   color:var(--fp-ink-1);}
+/* THE SAME BANNER, ON THE RIG IT IS ABOUT (Pavan, 2026-12-22). It is not a
+   reading of the list, so it does not sit over the column \u2014 it sits under the
+   bar that names the truck and the driver, which is this unit's own title. */
+.sp2-bn.ln{margin:8px 0 0;align-items:flex-start;}
+.sp2-bn.ln>svg{flex-shrink:0;margin-top:1px;}
 .sp2-bn-t{font-size:12px;color:var(--fp-ink-2,var(--fp-ink-1));}
 .sp2-bn-bands{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;
   margin-left:auto;}
@@ -6567,7 +6585,8 @@ function sp2Win(o) {
 function sp2WinClash(o, k) {
   var d = SP2_DRIVERS[k || sp2Driver]; if (!d) return null;
   var sh = SP2_SHIFTS[d.shift], w = sp2Win(o);
-  var first = d.name.split(' ')[0];
+  if (!sh) return null;
+  var first = (d.name || 'the').split(' ')[0];
   // A window that merely OPENS before the shift is not a clash — the delivery
   // still has hours inside the shift to happen in. Only a window that cannot be
   // met is one, and the last hour is what cannot be made up.
@@ -9704,9 +9723,19 @@ function sp2HosWorst(h) {
 // The shift time, what is left of it, and — on hover — everything about this
 // driver's clock: the shift drawn, the four Samsara boxes, and the way into
 // the record.
+// LIVE SIGNALS ARE A TODAY THING (Pavan, 2026-12-22). Off duty, running late
+// and the four Samsara clocks are readings of this minute. Most of the board
+// is planned for tomorrow, where not one of them is knowable \u2014 so on any day
+// but today the lane says the shift, which is a roster fact, and stops there.
+function sp2OnToday() {
+  var el = document.getElementById('sp2Date');
+  return !el || el.value === sp2Fmt(new Date(2026, 11, 17));
+}
+
 function sp2ShiftBlock(k) {
   var d = SP2_DRIVERS[k], st = sp2ShiftState(d);
   var off = d.state === 'off-duty';
+  var live = sp2OnToday();
   var read = off ? 'Off duty' : st ? st.note : '\u2014';
   var cls = off ? 'off' : st ? st.kind : '';
   return '<div class="sp2-hv">' +
@@ -9725,10 +9754,10 @@ function sp2ShiftBlock(k) {
               ', racked again, and goes out under ' + d.name + '">2nd trip</span>'
           : '') +
       '</div>' +
-      '<div class="sp2-ln-left ' + cls + '">' + read + '</div>' +
+      (live ? '<div class="sp2-ln-left ' + cls + '">' + read + '</div>' : '') +
       '<div class="sp2-hv-card" onclick="event.stopPropagation()">' +
         sp2ShiftStrip(d) +
-        sp2HosStrip(k, true) +
+        (live ? sp2HosStrip(k, true) : '') +
         '<button class="sp2-hv-cta" onclick="sp2CrewOpen(event,\'' + k + '\')">' +
           'Open driver details' +
           '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
@@ -11276,6 +11305,15 @@ function sp2ShiftState(d) {
 function sp2ShiftStrip(d) {
   var st = sp2ShiftState(d);
   if (!st) return '';
+  // on a day that is not today there is no "now" to draw the marker at, and
+  // nothing has been done or missed yet: the shift is a window, no more
+  if (!sp2OnToday())
+    return '<div class="sp2-shift">' +
+        '<div class="sp2-shift-top">' +
+          '<span class="sp2-shift-win">' + sp2ShiftLabel(d.shift) + '</span>' +
+          '<span class="sp2-shift-left">' + sp2Dur(st.span) + '</span>' +
+        '</div>' +
+      '</div>';
   var word = st.kind === 'before' ? 'Not started' : st.kind === 'over' ? 'Shift over' : 'Mid-shift';
   return '<div class="sp2-shift ' + st.kind + '">' +
       '<div class="sp2-shift-top">' +
@@ -11865,13 +11903,46 @@ function sp2PickTruck(k, id) {
   sp2Toast(SP2_DRIVERS[k].name + ' is on ' + id + (holder ? ' — ' + SP2_DRIVERS[holder].name + ' takes ' + SP2_DRIVERS[holder].truck : ''));
 }
 
+// What a shift does to the drops already on a truck: every delivery window it
+// can still be met in, out of all of them. The rule is the one the planner
+// already uses for the rig's own driver \u2014 a window that closes before the
+// shift opens, opens after it ends, or runs past its end, cannot be met.
+function sp2ShiftCover(k, x) {
+  var mine = SP2_ORDERS.filter(function (o) { return o.driver === k; });
+  var miss = mine.filter(function (o) { return Boolean(sp2WinClash(o, x)); });
+  return { n:mine.length, miss:miss, ok:mine.length - miss.length,
+           kind:!miss.length ? 'ok' : miss.length < mine.length ? 'warn' : 'bad' };
+}
+
 function sp2DriverPop(btn, k) {
+  var v3 = sp2Ver === 'v3', live = sp2OnToday();
   var rows = sp2DriverKeys().filter(function (x) { return x !== k; }).map(function (x) {
     var d = SP2_DRIVERS[x], st = sp2ShiftState(d);
-    return '<button class="sp2-pop-item" onclick="sp2PickDriverFor(\'' + k + '\',\'' + x + '\')">' +
-        '<span class="sp2-pop-item-id">' + d.name + '</span>' +
-        '<span class="sp2-pop-item-sub">' + sp2StateWord(d.state) + ' · ' + sp2ShiftLabel(d.shift) +
-          (st ? ' · ' + st.note : '') + ' · ' + d.truck + '</span></button>';
+    if (!v3)
+      return '<button class="sp2-pop-item" onclick="sp2PickDriverFor(\'' + k + '\',\'' + x + '\')">' +
+          '<span class="sp2-pop-item-id">' + d.name + '</span>' +
+          '<span class="sp2-pop-item-sub">' + sp2StateWord(d.state) + ' · ' + sp2ShiftLabel(d.shift) +
+            (st ? ' · ' + st.note : '') + ' · ' + d.truck + '</span></button>';
+    var c = sp2ShiftCover(k, x);
+    // off duty, driving, and how far through the shift they are are readings
+    // of this minute, so the row says them only on the day they are true
+    var sub = [d.truck];
+    if (live) { sub.push(sp2StateWord(d.state)); if (st) sub.push(st.note); }
+    return '<button class="sp2-pop-item sp2-dsel" ' +
+        'onclick="sp2PickDriverFor(\'' + k + '\',\'' + x + '\')">' +
+        '<span class="sp2-dsel-top">' +
+          '<span class="sp2-pop-item-id">' + d.name + '</span>' +
+          '<span class="sp2-dsel-sh">' + sp2ShiftLabel(d.shift) + '</span>' +
+          (c.n
+            ? '<span class="sp2-pill sp2-pill-' + c.kind + ' sp2-dsel-fit" title="' +
+                (c.kind === 'ok'
+                  ? 'Every delivery window on ' + SP2_DRIVERS[k].truck +
+                    ' can be met inside this shift'
+                  : c.miss.length + ' of ' + c.n + ' delivery windows fall outside it') +
+              '">Covers ' + c.ok + ' of ' + c.n + '</span>'
+            : '') +
+        '</span>' +
+        '<span class="sp2-pop-item-sub">' + sub.join(' · ') + '</span></button>';
   }).join('');
   document.getElementById('sp2TrlPop').innerHTML =
     '<div class="sp2-pop-ttl">Hand ' + SP2_DRIVERS[k].truck + ' and its orders to</div>' +
@@ -14876,6 +14947,23 @@ function sp2LaneHtml(k) {
       '</div>' +
     '</div>';
 
+  // DUE OUTSIDE THE SHIFT IS DUE LATE (Pavan, 2026-12-22: "there should be a
+  // banner which says that due to conflict in driver shift, the deliveries
+  // will not be delivered on time"). The dropdown says it before the handover;
+  // this says it after, on the rig it happened to, for as long as it is true.
+  var clash = (sp2Ver === 'v3' && d.name) ? sp2ShiftCover(k, k) : { n:0, miss:[] };
+  var clashBn = !clash.miss.length ? '' :
+    '<div class="sp2-bn ln">' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>' +
+        '<line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
+      '<span class="sp2-bn-t"><b>Driver shift clash</b> \u00b7 ' +
+        clash.miss.length + ' of ' + clash.n + ' drop' + (clash.n === 1 ? '' : 's') +
+        (clash.miss.length === 1 ? ' falls' : ' fall') + ' outside ' + d.name + '\u2019s ' +
+        sp2ShiftLabel(d.shift) + ' shift and will not be delivered on time.</span>' +
+    '</div>';
+
   // ===== V2: the open truck, re-laid (Pavan, 2026-12-18) =====
   // Which truck and which driver is a CHOICE, not part of the work, so it
   // leaves the left column and becomes a bar across the top. Under it the
@@ -14947,6 +15035,7 @@ function sp2LaneHtml(k) {
         'ondragover="sp2DragOver(event)" ondragleave="sp2DragLeave(event)" ' +
         'ondrop="sp2Drop(event,\'auto\',-1,\'' + k + '\')" onclick="sp2LaneClick(\'' + k + '\')">' +
       (sp2Ver === 'v2' ? '' : bar) +
+      clashBn +
       '<div class="sp2-ln-row v2">' +
         '<div class="sp2-ln-day">' +
           '<div class="sp2-ln-truck">' +

@@ -3252,6 +3252,116 @@
       sp2VerPick('v1'); await settle(600);
     });
 
+    // THE SHIFT IS PART OF CHOOSING A DRIVER, and what is live is only live
+    // today (Pavan, 2026-12-22).
+    await astep('the driver dropdown says the shift, and whether it reaches the drops', async () => {
+      sp2VerPick('v3'); await settle(600);
+      must(sp2OnToday(), 'the board did not open on today');
+      const k = allRigs().filter(x => SP2_ORDERS.some(o => o.driver === x))[0];
+      must(k, 'no rig in the day carries an order');
+      sp2Driver = k; sp2Render(); await settle(700);
+
+      const btn = q('.sp2-ln.on .sp2-v2-drv') || q('.sp2-ln.on .sp2-ln-assign');
+      must(btn, 'the open rig has no way to change the driver');
+      btn.click(); await settle(320);
+      const rows = qa('#sp2TrlPop .sp2-dsel');
+      must(rows.length > 3, 'the driver dropdown has ' + rows.length + ' rows');
+
+      // the shift reads on the name's own line, with its hours
+      rows.forEach(r => {
+        const sh = r.querySelector('.sp2-dsel-sh');
+        must(sh, 'a driver row does not say its shift');
+        must(/\d\d:\d\d.\d\d:\d\d/.test(sh.textContent),
+          'the shift on a driver row has no hours: ' + sh.textContent);
+        const top = r.querySelector('.sp2-dsel-top');
+        must(top && top.contains(sh) && top.contains(r.querySelector('.sp2-pop-item-id')),
+          'the shift is not on the same line as the name');
+      });
+
+      // and what that shift does to the drops already on this truck
+      const fits = rows.map(r => r.querySelector('.sp2-dsel-fit')).filter(Boolean);
+      must(fits.length === rows.length,
+        fits.length + ' of ' + rows.length + ' rows say what the shift covers');
+      fits.forEach(f => must(/^Covers \d+ of \d+$/.test(f.textContent.trim()),
+        'a coverage pill reads "' + f.textContent.trim() + '"'));
+      must(fits.some(f => f.classList.contains('sp2-pill-ok')),
+        'no driver in the fleet is offered as covering the run');
+      must(qa('#sp2TrlPop .sp2-pill-bad').length || qa('#sp2TrlPop .sp2-pill-warn').length,
+        'no driver is marked as missing any of the drops');
+      // the colour follows the numbers, not the other way round
+      fits.forEach(f => {
+        const m = f.textContent.match(/Covers (\d+) of (\d+)/);
+        const want = m[1] === m[2] ? 'sp2-pill-ok' : m[1] === '0' ? 'sp2-pill-bad' : 'sp2-pill-warn';
+        must(f.classList.contains(want),
+          f.textContent.trim() + ' is drawn as ' + f.className);
+      });
+
+      // today, a row says where the driver is in their day
+      must(rows.some(r => /left|starts in/.test(r.querySelector('.sp2-pop-item-sub').textContent)),
+        'no driver row carries a live reading on today');
+      q('#sp2TrlPop').classList.remove('on');
+
+      // ON ANY OTHER DAY none of that is knowable, so none of it is said
+      sp2Shift(1); await settle(600);
+      must(!sp2OnToday(), 'stepping a day on still reads as today');
+      must(!q('.sp2-ln.on .sp2-ln-left'),
+        'the lane still reads how much of the shift is left on another day');
+      must(!q('.sp2-ln.on .sp2-hv-card .sp2-hos'),
+        'the Samsara clocks are still read on another day');
+      must(!q('.sp2-ln.on .sp2-shift-now'),
+        'the shift still draws a now marker on a day that has no now');
+      must(q('.sp2-ln.on .sp2-ln-shift'), 'the lane stopped saying the shift as well');
+      const b2 = q('.sp2-ln.on .sp2-v2-drv') || q('.sp2-ln.on .sp2-ln-assign');
+      b2.click(); await settle(320);
+      const subs = qa('#sp2TrlPop .sp2-dsel .sp2-pop-item-sub').map(e => e.textContent);
+      must(subs.length, 'the driver dropdown emptied on another day');
+      must(!subs.some(t => /left|starts in|Driving|On duty|Off duty/.test(t)),
+        'a driver row still reads live on another day: ' + subs.filter(t => /left|starts in|Driving|On duty|Off duty/.test(t))[0]);
+      must(qa('#sp2TrlPop .sp2-dsel-sh').length === subs.length,
+        'the shift left the dropdown on another day');
+      q('#sp2TrlPop').classList.remove('on');
+      sp2Today(); await settle(600);
+      must(sp2OnToday(), 'Today did not come back to today');
+    });
+
+    // A SHIFT THAT CANNOT REACH THE DROPS SAYS SO ON THE RIG (Pavan, 2026-12-22).
+    await astep('a driver whose shift misses the windows is called out on the rig', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const k = allRigs().filter(x => SP2_ORDERS.filter(o => o.driver === x).length > 1 &&
+                                      SP2_DRIVERS[x].name)[0];
+      must(k, 'no rig in the day carries a driver and more than one order');
+      sp2Driver = k; sp2Render(); await settle(700);
+
+      const box = e => e.getBoundingClientRect();
+      const was = SP2_DRIVERS[k].shift;
+      try {
+        must(!q('.sp2-ln.on .sp2-bn.ln'),
+          'the rig cries shift clash while its own shift covers the run');
+        // the afternoon shift starts after every morning window has closed
+        SP2_DRIVERS[k].shift = 'a2'; sp2Render(); await settle(700);
+        const bn = q('.sp2-ln.on .sp2-bn.ln');
+        must(bn, 'a driver whose shift misses every drop raises no banner');
+        const t = bn.textContent.replace(/\s+/g, ' ');
+        must(/Driver shift clash/.test(t), 'the banner does not name the clash: ' + t);
+        must(/will not be delivered on time/.test(t),
+          'the banner does not say what it costs: ' + t);
+        must(t.indexOf(SP2_DRIVERS[k].name) > -1, 'the banner does not name the driver');
+        must(/\d+ of \d+ drops?/.test(t), 'the banner does not count the drops: ' + t);
+        // it sits under the bar that names the rig, above the work
+        const bar = q('.sp2-ln.on .sp2-v2-bar'), row = q('.sp2-ln.on .sp2-ln-row');
+        must(bar && row, 'the open rig lost its bar or its body');
+        must(box(bar).bottom <= box(bn).top + 1 && box(bn).bottom <= box(row).top + 1,
+          'the banner is not between the rig bar and the work');
+        must(Math.abs(box(bn).width - box(row).width) < 3,
+          'the banner is ' + Math.round(box(bn).width) + 'px against a ' +
+          Math.round(box(row).width) + 'px card');
+      } finally {
+        SP2_DRIVERS[k].shift = was; sp2Render(); await settle(600);
+      }
+      must(!q('.sp2-ln.on .sp2-bn.ln'), 'the banner stayed after the shift came back');
+      await home();
+    });
+
     await astep('the run hands the screen back as it found it', async () => {
       await home();
       sp2SetSort('time'); sp2Render(); await settle(500);
