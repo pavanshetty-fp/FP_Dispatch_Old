@@ -15633,7 +15633,9 @@ function sp2LaneHtml(k) {
           : 'Great utilization';
   var sub = !done
       ? onGal.toLocaleString() + ' of ' + rr.cap.toLocaleString() + ' gal \u00b7 ' + pct + '%'
-    : full && lds0.n > 1
+    // the load count left this line with the strip (Pavan, 2026-12-22): the
+    // tabs under the truck say how many loads there are, a load at a time
+    : full && lds0.n > 1 && sp2Ver !== 'v3'
       ? d.truck + ' is full \u00b7 ' + rr.cap.toLocaleString() + ' gal a load \u00b7 ' +
         lds0.n + ' loads'
     : full && rr.free <= 0
