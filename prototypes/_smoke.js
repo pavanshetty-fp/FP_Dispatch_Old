@@ -392,10 +392,29 @@
     sp2SetSort('time'); sp2VrPick('vAvail'); await settle(600);
 
     // ── the day, and the two columns ──────────────────────────────
-    await astep('the planner opens on a rig that can still be planned', async () => {
+    // A BARE TRUCK IS WHERE PLANNING STARTS (Pavan, 2026-12-22). The planner
+    // used to open on the rig the hour called for, which at half past six is
+    // always one already out on the road with half a load in it and a trailer
+    // behind it. Opening is tested through sp2OpenRig, not through whatever
+    // rig this run happens to have left selected.
+    await astep('the planner opens on a bare truck, no trailer behind it', async () => {
       await settle(400);
       must(sp2Driver, 'no rig is open');
       must(sp2RigRoom(sp2Driver).free > 0, sp2Driver + ' opened with no room to plan into');
+
+      const k = sp2OpenRig();
+      must(k, 'the planner would open on no rig at all');
+      const d = SP2_DRIVERS[k], r = sp2RigRoom(k);
+      must(!d.trailer, 'it opens on ' + d.truck + ', which is pulling ' + d.trailer);
+      must(d.state !== 'off-duty', 'it opens on ' + d.truck + ', whose driver is off duty');
+      must(r.used === 0 && r.free === r.cap,
+        'it opens on ' + d.truck + ' with ' + r.used + ' of ' + r.cap + ' gal already racked');
+      must(!SP2_ORDERS.some(o => o.driver === k),
+        'it opens on ' + d.truck + ', which already has orders on it');
+      must(sp2Cells(k).every(c => !c.l.p && !c.l.q),
+        'it opens on ' + d.truck + ' with a compartment already holding something');
+      must(sp2DriverKeys()[0] === k,
+        'it opens on ' + d.truck + ', which is not the lane at the head of the column');
     });
 
     step('four saved views, each one a question about the day', () => {

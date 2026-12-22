@@ -16156,13 +16156,27 @@ function sp2FirstPlannable() {
     return r.free > 0 && !r.over;
   })[0];
 }
-// THE RIG THE PLANNER OPENS ON (Pavan, 2026-12-16). Not a rig chosen once and
-// written down — the one this hour calls for: a driver is on it, the shift
-// covers the clock right now, and of those, the one with most of its tanks
-// still to fill. A rig nobody is on cannot take an order; a shift that has
-// not started or has ended is not this hour's work; and the emptiest rig is
-// where the day's unassigned orders have most room to go.
+// THE RIG THE PLANNER OPENS ON (Pavan, 2026-12-22). A BARE TRUCK. Opening on
+// the rig this hour called for meant opening, at half past six, on one already
+// out on the road with half a load in it and a trailer behind it — the screen
+// arrived mid-job, with nothing to build and no room to build it in. Planning
+// starts from an empty truck and the orders column, so that is what it opens
+// on: a driver on it, nothing racked, nothing scheduled onto it, and no
+// trailer. The column's own order decides which of those, so the rig that
+// leads the list leads here too.
+//
+// Only if the yard holds no such rig does it fall back to the old reading —
+// the rig this hour calls for, then the first in the column with room.
 function sp2OpenRig() {
+  var bare = sp2DriverKeys().filter(function (k) {
+    var d = SP2_DRIVERS[k];
+    if (!d || !d.name || d.state === 'off-duty' || d.trailer) return false;
+    if (SP2_ORDERS.some(function (o) { return o.driver === k; })) return false;
+    var r = sp2RigRoom(k);
+    return r.used === 0 && !r.over && r.free === r.cap;
+  });
+  if (bare.length) return bare[0];
+
   var live = sp2DriverKeys().filter(function (k) {
     var d = SP2_DRIVERS[k], sh = SP2_SHIFTS[d.shift];
     if (!d || !d.name || d.state === 'off-duty') return false;
