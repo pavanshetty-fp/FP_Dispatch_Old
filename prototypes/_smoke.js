@@ -3687,6 +3687,61 @@
       await resetDay();
     });
 
+    // TWO TANKS, TWO TABLES, AND THE TABS ARE WORDS (Pavan, 2026-12-22).
+    await astep('the trailer gets its own table, under the truck\'s headings', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const k = sp2OpenRig();
+      sp2PickDriver(k); await settle(700);
+      const tables = () => qa('.sp2-two-l .sp2-ct');
+      const cols = t => getComputedStyle(t).gridTemplateColumns;
+
+      must(tables().length === 1, 'a bobtail is already drawn as two tables');
+      const run = SP2_LADDER_IDS.concat(SP2_FIRST_RUN_IDS)
+        .map(id => SP2_ORDERS.filter(o => o.id === id)[0])
+        .filter(o => o && o.fitRig === k).sort((a, b) => a.t - b.t);
+      for (const o of run.slice(0, 4)) {
+        must(await putOn(k, o), o.id + ' would not go on');
+        if (q('#sp2CfmScrim.on')) { q('#sp2CfmOk').click(); await settle(430); }
+        await settle(330);
+      }
+
+      // the tabs are words under the truck, not a control
+      const tb = qa('.sp2-ld-tabs .sp2-seg-btn');
+      if (tb.length) {
+        tb.forEach(b => {
+          const cs = getComputedStyle(b);
+          must(cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.borderTopWidth === '0px',
+            'a load tab is still drawn as a box');
+          must(parseFloat(cs.fontSize) <= 12,
+            'a load tab is ' + cs.fontSize + ', which is not small');
+        });
+        must(tb.filter(b => getComputedStyle(b).fontWeight >= '600').length === 1,
+          'the load on show is not the one in ink');
+      }
+
+      sp2AddTrailer('TR-200', k); await settle(900);
+      const t = tables();
+      must(t.length === 2, SP2_DRIVERS[k].trailer + ' did not get its own table');
+      must(qa('.sp2-two-l .sp2-ct-head').length === 1, 'the headings are said twice');
+      must(cols(t[0]) === cols(t[1]), 'the two tables do not line up');
+      must(!qa('.sp2-ct-split').length, 'the old split row is still in the grid');
+
+      // the right bays in the right table, and they read as two units
+      const nT = SP2_TRUCKS[SP2_DRIVERS[k].truck].comps.length;
+      const nR = SP2_TRAILERS[SP2_DRIVERS[k].trailer].caps.length;
+      must(t[0].querySelectorAll('.sp2-ct-row').length === nT,
+        'the truck table does not hold the truck\'s ' + nT + ' bays');
+      must(t[1].querySelectorAll('.sp2-ct-row').length === nR,
+        'the trailer table does not hold its ' + nR + ' bays');
+      must(/Trailer/.test(t[1].textContent) && !/Trailer/.test(t[0].textContent),
+        'the trailer bays are in the wrong table');
+      must(t[1].getBoundingClientRect().top - t[0].getBoundingClientRect().bottom >= 10,
+        'the two tables are not separated');
+
+      SP2_DRIVERS[k].trailer = null; SP2_DRIVERS[k].tload = [];
+      await resetDay();
+    });
+
     // A LOAD IS NOT A STILL (Pavan, 2026-12-22). The tab says what the truck
     // leaves the rack with; the rail under it says what the day does with
     // that. A load carrying one order is the case that makes the point: the

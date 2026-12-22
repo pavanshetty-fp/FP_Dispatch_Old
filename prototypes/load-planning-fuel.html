@@ -2629,14 +2629,28 @@ select.sp2-dt-c{padding-right:26px;
    It sits under the drawing and over the compartments, because it names what
    both of them are showing. A later load is a plan and not a rack, so its
    table is read and not worked on. */
-.sp2-ld-tabs{align-self:flex-start;margin:0;flex:0 0 auto;}
-/* inside the drawing's box now, so they take its gutter, and the rule below
-   gets its air back (Pavan, 2026-12-22: "some padding from the line and the
-   segment control") */
+/* PLAIN TEXT, NOT A CONTROL (Pavan, 2026-12-22: "just keep it simple text
+   tabs and make it smaller"). A segmented control is a box with its own
+   spacing to argue with, sitting directly under a drawing that wants to be
+   the thing you look at. These are words under the truck: the load on show
+   in ink, the others quiet beside it. */
+.sp2-ld-tabs{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;
+  align-self:flex-start;margin:0;flex:0 0 auto;background:none;border:0;
+  padding:0;border-radius:0;}
+.sp2-ld-tabs .sp2-seg-btn{height:auto;padding:0;border:0;border-radius:0;
+  background:none;font-size:12px;font-weight:500;color:var(--fp-ink-3);
+  gap:5px;line-height:1.3;}
+.sp2-ld-tabs .sp2-seg-btn:hover{background:none;color:var(--fp-ink-1);}
+.sp2-ld-tabs .sp2-seg-btn.on{background:none;color:var(--fp-ink-1);
+  font-weight:600;box-shadow:none;}
+.sp2-ld-tabs .sp2-seg-n{font-size:11px;font-weight:400;color:var(--fp-ink-3);}
+.sp2-ld-tabs .sp2-seg-btn.on .sp2-seg-n{color:var(--fp-ink-2);}
+/* inside the drawing's box, so they take its gutter; words sit closer to the
+   thing they label than a control would */
 .sp2-v2-art .sp2-ld-tabs,.sp2-v2-art .sp2-ld-stops{margin:0 10px;}
-.sp2-v2-art .sp2-ld-tabs{margin-top:4px;}
-.sp2-v2-art>:last-child{margin-bottom:12px;}
-.sp2-ld-tabs .sp2-seg-btn{height:28px;padding:0 10px;font-size:13px;gap:6px;}
+.sp2-v2-art .sp2-ld-tabs{margin-top:2px;}
+.sp2-v2-art .sp2-ld-stops{margin-top:7px;}
+.sp2-v2-art>:last-child{margin-bottom:11px;}
 /* THE DROPS OF THE LOAD, UNDER ITS TAB (Pavan, 2026-12-22). A rail, not a
    second segmented control: the tabs pick which load, and this picks a moment
    inside it, so it must not read as the same kind of choice. */
@@ -3523,8 +3537,16 @@ select.sp2-dt-c{padding-right:26px;
 /* Where the truck's tank ends and the trailer's begins: air across the whole
    table, closed by a rule, so the rows below read as a second unit under the
    same headers rather than as more of the same tank. */
-.sp2-ct-split{grid-column:1 / -1;height:14px;
-  border-bottom:1px solid var(--fp-outline-1);}
+/* TWO TANKS, TWO TABLES (Pavan, 2026-12-22). The trailer is its own unit
+   under the truck's, not a gap ruled across one grid. Same column template,
+   so the two line up; the headings are said once, at the top. */
+.sp2-ct-stack{display:flex;flex-direction:column;min-height:0;}
+.sp2-ct-stack>.sp2-ct{margin:0;}
+.sp2-ct-stack>.sp2-ct-next{margin-top:14px;
+  border-top:1px solid var(--fp-outline-1);}
+.sp2-two-l .sp2-ct-stack{flex:1;}
+.sp2-two-l .sp2-ct-stack>.sp2-ct{flex:0 0 auto;}
+.sp2-two-l .sp2-ct-stack>.sp2-ct:last-child{flex:1;}
 .sp2-ct-n{padding:0 12px;font-size:13px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 .sp2-ct-p{gap:8px;padding:0 12px;font-size:13px;color:var(--fp-ink-1);overflow:hidden;
   white-space:nowrap;text-overflow:ellipsis;}
@@ -12286,15 +12308,17 @@ function sp2CompTable(k) {
           : comp + prod + qty + unit + fill) + '</div>';
   };
 
-  // The truck's compartments and the trailer's are two tanks, not one list of
-  // ten. They keep the one set of column headers and break into two units
-  // under it, the way the drawing beside them now draws two vehicles.
-  var rows = '', last = null;
-  cells.forEach(function (c, n) {
-    if (last !== null && c.u !== last)
-      rows += '<div class="sp2-ct-split" aria-hidden="true"></div>';
-    last = c.u;
-    rows += row(c, n);
+  // TWO TANKS, TWO TABLES (Pavan, 2026-12-22). The truck's compartments and
+  // the trailer's were one grid with a gap ruled across it, which reads as
+  // one table that has been interrupted — but they are two vehicles, and a
+  // bay on one has nothing to do with a bay on the other. Each gets its own
+  // table. The columns are the same and line up, because both grids are laid
+  // on the same template, and the headers are not said twice: the second
+  // table sits under the first and borrows its headings.
+  var parts = [], cur = null, last = null, n = 0;
+  cells.forEach(function (c) {
+    if (c.u !== last) { cur = { u:c.u, rows:'' }; parts.push(cur); last = c.u; }
+    cur.rows += row(c, n++);
   });
 
   // The level needs no word over it: a bar in a row about a compartment,
@@ -12310,10 +12334,19 @@ function sp2CompTable(k) {
       '<span>Type</span><span title="Tank monitor">TM</span>';
 
   var loose = sp2Pend && sp2Pend.k === k ? sp2Pend : null;
-  return '<div class="sp2-ct' + (v2 ? ' v2' : '') + (loose ? ' loose' : '') + '">' +
-      '<div class="sp2-ct-head">' + head + '</div>' +
-      rows +
-    '</div>';
+  var tbl = function (pt, i) {
+    return '<div class="sp2-ct' + (v2 ? ' v2' : '') + (loose ? ' loose' : '') +
+        (i ? ' sp2-ct-next' : '') + '" ' +
+        (i ? 'aria-label="' + (pt.u === 'trailer'
+              ? SP2_DRIVERS[k].trailer + ' compartments'
+              : SP2_TRUCKS[SP2_DRIVERS[k].truck].type + ' compartments') +
+             '" role="group" ' : '') + '>' +
+        (i ? '' : '<div class="sp2-ct-head">' + head + '</div>') +
+        pt.rows +
+      '</div>';
+  };
+  if (parts.length < 2) return tbl(parts[0] || { u:'truck', rows:'' }, 0);
+  return '<div class="sp2-ct-stack">' + parts.map(tbl).join('') + '</div>';
 }
 
 function sp2CompClick(e, k, unit, i) {
