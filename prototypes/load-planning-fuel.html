@@ -5108,6 +5108,7 @@ var SP2_ORDERS = (function buildOrders() {
   cut(10 * 60, 2, 4, 5157150, ['CLR DSL', 'UNL87', 'Htg oil #2'], [1800, 1100, 900]);
 })();
 
+
 // Every seeder above has had its say, and the runs have re-timed the stops
 // they own. What is left over — the orders nobody has taken, which is the
 // list a dispatcher actually chooses from — is pulled into the morning rush
@@ -5312,6 +5313,104 @@ function sp2PickGrades(pool, want, h) {
     d.load = lay(t.comps.map(function (c) { return c.cap; }));
     d.tload = trl ? lay(trl.caps.slice()) : [];
   });
+})();
+
+// ── The demo ladder ────────────────────────────────────
+// SIX FILL LEVELS, TWO TRUCKS EACH (Pavan, 2026-12-22). Showing this screen
+// means showing what the fill reading DOES — a truck taken to the brim, one
+// left a sliver short, one at four fifths, one at seven tenths, and the two
+// edge cases where a small order lands on a big rig. The day as seeded had no
+// reliable way to reach any of them: whether a truck could be taken to exactly
+// 95% depended on what its compartments happened to hold.
+//
+// So the twelve rigs that stand free — nothing racked, nothing scheduled — are
+// each given ONE unassigned order, cut to that rig's own compartments, which
+// takes it to exactly its number and no other. Smallest rigs carry the high
+// fills and the biggest carry the low ones, so the edge cases read as edge
+// cases: 1,050 gal in a 10,500 gal transport is the picture, not 280 in a
+// bobtail. The twelve lead the fleet list in that order, so a demo reads
+// straight down the column.
+var SP2_LADDER = [100, 100, 95, 95, 80, 80, 70, 70, 20, 20, 10, 10];
+var SP2_LADDER_IDS = [];
+(function buildTheDemoLadder() {
+  var free = Object.keys(SP2_DRIVERS).filter(function (k) {
+    var d = SP2_DRIVERS[k];
+    if (!d || d.state === 'off-duty' || !SP2_TRUCKS[d.truck]) return false;
+    if (SP2_ORDERS.some(function (o) { return o.driver === k; })) return false;
+    var rr = sp2RigRoom(k);
+    return rr.used === 0 && !rr.over && rr.free === rr.cap;
+  }).sort(function (a, b) { return sp2RigCap(a) - sp2RigCap(b); });
+
+  // What an order has to be to take THIS rig to THAT number: its compartments,
+  // filled in turn until the gallons run out. At 100% every tank is full; at
+  // 10% one tank carries the lot, which is the whole point of that case.
+  var linesFor = function (k, pct) {
+    var d = SP2_DRIVERS[k], t = SP2_TRUCKS[d.truck];
+    var caps = t.comps.map(function (c) { return c.cap; })
+      .concat(d.trailer ? SP2_TRAILERS[d.trailer].caps : []);
+    var cap = caps.reduce(function (a, b) { return a + b; }, 0);
+    var want = Math.round(cap * pct / 100 / 10) * 10;
+    var grades = sp2ClassProds(t.type, false);
+    var lines = [], left = want;
+    caps.forEach(function (c, i) {
+      if (left <= 0) return;
+      var take = Math.min(c, left);
+      left -= take;
+      lines.push({ p:grades[i % grades.length], q:take });
+    });
+    // a tail of a few gallons is not an order line — borrow from the one before
+    var last = lines[lines.length - 1];
+    if (lines.length > 1 && last.q < 200) {
+      var need = 200 - last.q;
+      lines[lines.length - 2].q -= need;
+      last.q += need;
+    }
+    return lines;
+  };
+
+  // Where and when it can actually be delivered. A stop this planner can reach
+  // is NOT a stop in the driver's region — the map is a real map, and Phoenix
+  // to Tucson is a hundred miles of it. So the region's stops are tried
+  // nearest first, each against every start the shift allows, and the first
+  // pairing the rig can genuinely run is the one the order gets.
+  var place = function (k, lines, gal) {
+    var d = SP2_DRIVERS[k], sh = SP2_SHIFTS[d.shift], ll = SP2_HUB_LL[d.hub];
+    var cands = SP2_SHIPTOS
+      .filter(function (st) { return sp2InRegion(d.hub, st[1]); })
+      .map(function (st) {
+        var p = sp2LL(st[0]);
+        return { st:st, mi:(ll && p) ? sp2Miles(ll, p) : 1e4 };
+      })
+      .sort(function (a, b) { return a.mi - b.mi; });
+    var load = Math.round(gal / SP2_GPM_LOAD + 25);
+    for (var c = 0; c < cands.length; c++) {
+      for (var t = Math.max(sh.from, SP2_NOW) + load; t <= sh.to - 60; t += 15) {
+        var o = { id:'', ship:cands[c].st[0], addr:cands[c].st[1],
+                  t:Math.round(t / 5) * 5, type:'', driver:'', prods:lines };
+        if (!sp2CanRun(k, o)) return o;
+      }
+    }
+    return null;
+  };
+
+  // the ground is measured the way V2 and V3 measure it, whichever version
+  // the screen happens to open in
+  var was = sp2Ver;
+  sp2Ver = 'v3';
+  free.slice(0, SP2_LADDER.length).forEach(function (k, n) {
+    var pct = SP2_LADDER[n];
+    var lines = linesFor(k, pct);
+    var gal = lines.reduce(function (a, l) { return a + l.q; }, 0);
+    var o = place(k, lines, gal);
+    if (!o) return;                           // no stop this rig can run: leave it out
+    o.id = 'D-' + (5157300 + n);
+    o.type = SP2_TYPES[n % SP2_TYPES.length];
+    o.fitRig = k;
+    SP2_ORDERS.push(o);
+    SP2_LADDER_IDS.push(o.id);
+    SP2_DRIVERS[k].demo = n;                  // where this rig stands on the ladder
+  });
+  sp2Ver = was;
 })();
 
 // ══════════════════════════════════════════════════════════
@@ -8146,6 +8245,10 @@ function sp2VerPick(v) {
   // V3's column is ordered by the four validations, so there is no sort to
   // carry in from a version that still has one.
   if (v === 'v3') sp2Sort = 'time';
+  // The Available order is frozen once and held, and the demo ladder only
+  // leads it in V3 — so switching version asks for it afresh rather than
+  // carrying one version's order into another.
+  sp2AvailOrder = null;
   try { sessionStorage.setItem('sp2Ver', v); } catch (e) {}
   sp2Render();
 }
@@ -9830,9 +9933,21 @@ function sp2RoomRank(k) {
   return { free: r.over ? -r.over : r.free, cap: r.cap };
 }
 function sp2AvailRank() {
+  // THE LADDER READS DOWN THE COLUMN (Pavan, 2026-12-22: "from top to bottom
+  // I should be able to create all these kind of scenarios"). The twelve rigs
+  // the demo ladder was cut for lead the list in ladder order — 100, 95, 80,
+  // 70, 20, 10, two trucks each — and the rest of the fleet follows on room,
+  // as it always has.
+  // V3 only: V1 and V2 keep the order they have always had.
+  var rank = function (k) {
+    var d = SP2_DRIVERS[k];
+    return sp2Ver === 'v3' && d && d.demo !== undefined ? d.demo : 1e6;
+  };
   return Object.keys(SP2_DRIVERS)
     .filter(function (k) { return sp2Avail(SP2_DRIVERS[k]); })
     .sort(function (a, b) {
+      var da = rank(a), db = rank(b);
+      if (da !== db) return da - db;
       var fa = sp2RoomRank(a), fb = sp2RoomRank(b);
       return fb.free - fa.free || fb.cap - fa.cap;
     });

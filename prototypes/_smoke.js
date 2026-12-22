@@ -3488,6 +3488,57 @@
       await home();
     });
 
+    // SIX FILL LEVELS, TWO TRUCKS EACH (Pavan, 2026-12-22). The day is seeded
+    // so that twelve free rigs can each be taken to exactly one number, and
+    // the twelve lead the fleet column in that order. This walks the ladder:
+    // every order lands on its rig whole, takes it to its number and no other,
+    // and puts the day back as it found it.
+    await astep('twelve trucks stand at the six fill levels, and lead the column', async () => {
+      sp2VerPick('v3'); await settle(600);
+      must(SP2_LADDER.join() === '100,100,95,95,80,80,70,70,20,20,10,10',
+        'the ladder reads ' + SP2_LADDER.join());
+      must(SP2_LADDER_IDS.length === SP2_LADDER.length,
+        'only ' + SP2_LADDER_IDS.length + ' of ' + SP2_LADDER.length + ' rungs were cut');
+
+      // the column leads with the twelve, in ladder order
+      const lead = sp2DriverKeys().slice(0, SP2_LADDER.length);
+      lead.forEach((k, i) => must(SP2_DRIVERS[k].demo === i,
+        'lane ' + (i + 1) + ' is ' + SP2_DRIVERS[k].truck + ', which is not rung ' + (i + 1)));
+
+      for (const id of SP2_LADDER_IDS) {
+        const o = SP2_ORDERS.filter(x => x.id === id)[0];
+        must(o, id + ' is not in the day');
+        must(!o.driver, id + ' is already on a rig');
+        const k = o.fitRig, d = SP2_DRIVERS[k], want = SP2_LADDER[d.demo];
+        const cap = sp2RigCap(k), rr = sp2RigRoom(k);
+        must(rr.used === 0 && rr.free === cap,
+          d.truck + ' does not stand free, so it cannot be taken to ' + want + '%');
+        must(!sp2CanRun(k, o), d.truck + ' cannot run ' + id + ': ' + sp2CanRun(k, o));
+        const gal = sp2Gal(o);
+        must(Math.round(gal / cap * 100) === want,
+          id + ' is ' + gal + ' of ' + cap + ' gal, which is not ' + want + '%');
+        must(sp2FitFor(k, o).fits === gal,
+          id + ' does not go into ' + d.truck + ' whole');
+
+        must(await putOn(k, o), id + ' would not go on ' + d.truck);
+        const after = sp2RigRoom(k);
+        must(!after.over, d.truck + ' came out over by ' + after.over + ' gal');
+        must(Math.round((after.plan + after.top) / after.cap * 100) === want,
+          d.truck + ' reads ' +
+            Math.round((after.plan + after.top) / after.cap * 100) + '%, not ' + want + '%');
+        await resetDay();
+      }
+
+      // V1 and V2 keep the column they have always had
+      ['v1', 'v2'].forEach(v => {
+        sp2VerPick(v);
+        const head = sp2DriverKeys().slice(0, SP2_LADDER.length);
+        must(head.some(k => SP2_DRIVERS[k].demo === undefined),
+          v.toUpperCase() + ' leads with the demo ladder, which belongs to V3');
+      });
+      sp2VerPick('v3'); await settle(500);
+    });
+
     await astep('the run hands the screen back as it found it', async () => {
       await home();
       sp2SetSort('time'); sp2Render(); await settle(500);
