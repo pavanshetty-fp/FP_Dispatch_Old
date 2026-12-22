@@ -3569,9 +3569,13 @@
       sp2VerPick('v3'); await settle(500);
     });
 
-    // THE FIRST MOVE OF THE DEMO (Pavan, 2026-12-22): three orders, three
-    // times, three bays, and the truck reads full when the third goes on.
-    await astep('the first truck is filled by the first order of three bands', async () => {
+    // THE FIRST MOVE OF THE DEMO (Pavan, 2026-12-22, said twice). The three
+    // cards at the head of the column fill the truck the planner opens on,
+    // and none of them asks for a second load. "First three" means the first
+    // three rows, not the first row of three crowds — so they hold three
+    // early slots of their own, ahead of the day's rush, and nothing can come
+    // between them however the column re-ranks as the truck fills.
+    await astep('the first three cards fill the first truck, with no second load', async () => {
       sp2VerPick('v3'); await settle(600);
       const k = sp2OpenRig();
       sp2Driver = null; sp2Render(); await settle(300);
@@ -3579,47 +3583,80 @@
       const d = SP2_DRIVERS[k];
       must(d.demo === 0, 'the planner opens on ' + d.truck + ', which is not rung one');
 
+      const idOf = r => (r.textContent.match(/D-\d+/) || [''])[0];
+      const top3 = () => qa('#sp2Tl .sp2-vrow').slice(0, 3).map(idOf);
       const mine = SP2_LADDER_IDS
         .filter(id => SP2_ORDERS.filter(o => o.id === id)[0].fitRig === k)
         .map(id => SP2_ORDERS.filter(o => o.id === id)[0])
         .sort((a, b) => a.t - b.t);
       must(mine.length === 3, d.truck + ' is cut for ' + mine.length + ' orders, not three');
+
+      // three times of their own, each alone in its band, nothing earlier
       must(new Set(mine.map(o => o.t)).size === 3, 'the three share a time');
-      must(mine.reduce((n, o) => n + sp2Gal(o), 0) === sp2RigCap(k),
-        'the three make ' + mine.reduce((n, o) => n + sp2Gal(o), 0) +
-        ' gal, not ' + d.truck + "'s " + sp2RigCap(k));
+      mine.forEach(o => must(
+        SP2_ORDERS.filter(x => !x.driver && x.t === o.t).length === 1,
+        o.id + ' shares its time band with another order'));
+      const earliest = Math.min.apply(null, SP2_ORDERS.filter(o => !o.driver).map(o => o.t));
+      must(mine[0].t === earliest, 'the day opens at ' + sp2Hhmm(earliest) +
+        ', before the first of the three');
+
+      // one bay each, and together exactly the truck
+      const cap = sp2RigCap(k);
+      must(mine.reduce((n, o) => n + sp2Gal(o), 0) === cap,
+        'the three make ' + mine.reduce((n, o) => n + sp2Gal(o), 0) + ' gal, not ' + cap);
       mine.forEach(o => must(o.prods.length === 1,
         o.id + ' carries ' + o.prods.length + ' products, so it is not one bay'));
 
-      // each one leads its own band — the first card you would reach for
-      const all = qa('#sp2Tl .sp2-vseq, #sp2Tl .sp2-vrow');
-      const leads = [];
-      let band = -1;
-      all.forEach(e => {
-        if (e.classList.contains('sp2-vseq')) { band++; return; }
-        if (band >= 0 && leads[band] === undefined)
-          leads[band] = (e.textContent.match(/D-\d+/) || [''])[0];
-      });
-      mine.forEach((o, i) => must(leads[i] === o.id,
-        'band ' + (i + 1) + ' opens with ' + leads[i] + ', not ' + o.id));
+      // they ARE the first three cards, and none of them starts a load
+      const head = top3();
+      mine.forEach((o, i) => must(head[i] === o.id,
+        'card ' + (i + 1) + ' is ' + head[i] + ', not ' + o.id));
+      head.forEach(id => must(sp2LoadNoFor(k, SP2_ORDERS.filter(o => o.id === id)[0]) === 1,
+        id + ' sits in the top three and asks ' + d.truck + ' for a second load'));
 
-      // and nothing about them asks for a second load
-      mine.forEach(o => must(sp2LoadNoFor(k, o) === 1,
-        o.id + ' would start a second load on ' + d.truck));
-
-      // three drops, and the truck is full
+      // pull the top card three times running, and the truck comes out full
       const pct = () => { const r = sp2RigRoom(k);
         return Math.round((r.plan + r.top) / r.cap * 100); };
       must(pct() === 0, d.truck + ' does not start empty');
-      for (const o of mine) {
-        must(await putOn(k, o), o.id + ' would not go on ' + d.truck);
-        must(!q('#sp2CfmScrim.on'), o.id + ' opened the second-load question');
+      for (let i = 0; i < 3; i++) {
+        const id = top3()[0];
+        must(id === mine[i].id, 'pull ' + (i + 1) + ' takes ' + id + ', not ' + mine[i].id);
+        must(await putOn(k, SP2_ORDERS.filter(o => o.id === id)[0]),
+          id + ' would not go on ' + d.truck);
+        must(!q('#sp2CfmScrim.on'), id + ' opened the second-load question');
       }
       must(pct() === 100, d.truck + ' reads ' + pct() + '% after all three, not 100');
-      must(sp2Cells(k).every(c => c.l.q === c.cap),
-        'a compartment is still short with all three on');
+      sp2Cells(k).forEach((c, i) => must(c.l.q === c.cap,
+        'bay ' + (i + 1) + ' holds ' + c.l.q + ' of ' + c.cap + ' gal'));
       must(sp2Route(k).length === 3,
         'the run has ' + sp2Route(k).length + ' stops, not three');
+      await resetDay();
+    });
+
+    // AN ORDER TOO BIG FOR THE ROOM IS NOT A CANDIDATE (Pavan, 2026-12-22).
+    // It sinks with the fuel the rig cannot carry, before distance is read —
+    // otherwise a 4,800 gal order two miles out outranks a 900 gal order two
+    // and a half miles out on a truck that holds 2,800.
+    await astep('what the open truck cannot take sinks below what it can', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const k = sp2OpenRig();
+      sp2PickDriver(k); await settle(700);
+      const free = sp2RigRoom(k).free;
+      const col = qa('#sp2Tl .sp2-vrow')
+        .map(r => (r.textContent.match(/D-\d+/) || [''])[0])
+        .map(id => SP2_ORDERS.filter(o => o.id === id)[0])
+        .filter(Boolean);
+      must(col.length > 10, 'only ' + col.length + ' cards to read');
+      const fits = o => sp2OrderFits(k, o) && sp2Gal(o) <= free;
+      // inside any one time band, everything that fits comes before anything
+      // that does not
+      let band = null, seenBad = null;
+      col.forEach(o => {
+        if (o.t !== band) { band = o.t; seenBad = null; }
+        if (!fits(o)) { seenBad = o; return; }
+        must(!seenBad, o.id + ' (' + sp2Gal(o) + ' gal, fits) sits below ' +
+          seenBad.id + ' (' + sp2Gal(seenBad) + ' gal, does not) at ' + sp2Hhmm(o.t));
+      });
       await resetDay();
     });
 

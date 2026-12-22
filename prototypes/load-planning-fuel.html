@@ -5408,14 +5408,23 @@ var SP2_LADDER_IDS = [];
 
   // The same, at a time the demo asks for rather than the first one that works:
   // the three rush slots the day already clusters around.
-  var placeAt = function (k, lines, t, taken) {
+  // THE THREE READ AS ONE RUN, NOT THREE ERRANDS (Pavan, 2026-12-22). The
+  // third validation measures from wherever the run has reached — the rack
+  // while the truck is empty, the last stop once something is on it. Cut by
+  // the rack alone, the second and third orders were the nearest things to
+  // the YARD and so fell behind whatever happened to be nearest the stop just
+  // added: the third card the demo needed was the fifth one down. So each is
+  // cut nearest to the one before it, which is also what a dispatcher would
+  // load: three stops that chain.
+  var placeAt = function (k, lines, t, taken, from) {
     var d = SP2_DRIVERS[k];
     var cands = SP2_SHIPTOS
       .filter(function (st) {
         return sp2InRegion(d.hub, st[1]) && taken.indexOf(st[0]) < 0;
       })
       .map(function (st) {
-        return { st:st, mi:sp2FromTerminal({ ship:st[0], addr:st[1] }, k) };
+        return { st:st, mi: from ? sp2Leg(from, st[0])
+                                 : sp2FromTerminal({ ship:st[0], addr:st[1] }, k) };
       })
       .sort(function (a, b) { return a.mi - b.mi; });
     for (var c = 0; c < cands.length; c++) {
@@ -5440,22 +5449,41 @@ var SP2_LADDER_IDS = [];
     // screen was asking for a SECOND load before the first one existed. That
     // is the wrong first move to show anybody.
     //
-    // So rung one is cut into one order per compartment, at the day's three
-    // rush slots, and its driver is put on the shift that covers them. Each
-    // is the only order in its slot this truck can take whole, so each leads
-    // its own time band: three cards, three times, three bays, and the truck
-    // reads 100% when the third goes on. The other eleven rungs stay one
-    // order each — that case is worth showing too, on the rig beside it.
+    // So rung one is cut into one order per compartment — three cards, three
+    // times, three bays, and the truck reads 100% when the third goes on.
+    //
+    // THEY ARE THE FIRST THREE CARDS, NOT THE FIRST OF THREE CROWDS (Pavan,
+    // 2026-12-22, twice). Cut at the day's own rush slots they led bands of
+    // sixteen, so the three the demo needs were cards 1, 18 and 33 and the
+    // card under the first one belonged to somebody else. Time is the first
+    // validation and nothing re-orders it, so the only way three orders read
+    // one-two-three down the column is to hold three times of their own.
+    // They sit ahead of the rush, each alone in its own band — 05:30, 05:45,
+    // 05:55 — and the driver moves to the shift that opens at five. The third
+    // one held a slot of the rush at first, where it led the band only while
+    // the run was measured from the stop before it: at a standing start the
+    // column measured from the rack instead and somebody else's order took
+    // card three. A slot of its own is true at every point in the flow. The
+    // other eleven rungs stay one order each — that case is worth showing
+    // too, on the rig beside it.
+    //
+    // ONE ORDER PER BAY, IN THE BAYS' OWN ORDER. A drop fills the first bay
+    // that can take the fuel, not the bay the order was cut for, so handing
+    // the three out in any other order strands gallons: the 1,200 gal order
+    // put last found only a 700 gal bay still open, 500 gal fell on the floor
+    // and the strip still called the truck full. The cuts follow the
+    // compartments down the truck, and every bay comes out exact.
     if (n === 0 && lines.length === 3) {
-      SP2_DRIVERS[k].shift = 'e6';            // 06:00–14:00, the slots' own shift
+      SP2_DRIVERS[k].shift = 'e5';            // 05:00–13:00, the slots' own shift
+      var slots = [5 * 60 + 30, 5 * 60 + 45, 5 * 60 + 55];
       var taken = [], cut = [];
-      SP2_RUSH.forEach(function (t, i) {
-        var o = placeAt(k, [lines[i]], t, taken);
+      slots.forEach(function (t, i) {
+        var o = placeAt(k, [lines[i]], t, taken, taken[taken.length - 1]);
         if (!o) return;
         taken.push(o.ship);
         cut.push(o);
       });
-      if (cut.length === SP2_RUSH.length) {
+      if (cut.length === slots.length) {
         cut.forEach(function (o, i) {
           o.id = 'D-' + (5157320 + i);
           o.type = SP2_TYPES[i % SP2_TYPES.length];
@@ -5960,15 +5988,28 @@ function sp2RankCmp(k) {
     if (leg[o.id] === undefined) { var x = sp2PrevLeg(k, o); leg[o.id] = x ? x.mi : 1e9; }
     return leg[o.id];
   };
+  // "HIGHER CANNOT BE MOVED" IS PART OF THE TRUCK TEST, NOT A TIEBREAK
+  // (Pavan, 2026-12-22). This read the fourth validation too literally and
+  // sorted on the gallons only after the ground, so a 4,800 gal order two
+  // miles out sat ABOVE a 900 gal order two and a half miles out — on a
+  // 2,800 gal bobtail, where it can never ride at all. The second card on
+  // the screen said "Starts load 2", and the second thing the demo did was
+  // open a load the first one had not filled yet.
+  //
+  // An order larger than the room left is not a near candidate and a far
+  // one: it is not a candidate. It belongs with the fuel the rig cannot
+  // carry — sunk before distance is read, not after. What is left of the
+  // fourth validation is the part that ranks: of the orders that DO fit,
+  // the fullest first.
   var ok = function (o) {
-    if (fit[o.id] === undefined) fit[o.id] = sp2OrderFits(k, o) ? 1 : 0;
+    if (fit[o.id] === undefined)
+      fit[o.id] = (sp2OrderFits(k, o) && sp2Gal(o) <= free) ? 1 : 0;
     return fit[o.id];
   };
   return function (a, b) {
     return (a.t - b.t) ||
            (ok(b) - ok(a)) ||
            (mi(a) - mi(b)) ||
-           ((sp2Gal(a) > free ? 1 : 0) - (sp2Gal(b) > free ? 1 : 0)) ||
            (sp2Gal(b) - sp2Gal(a));
   };
 }
