@@ -5701,6 +5701,135 @@ var SP2_REFUSE_IDS = [];
 })();
 
 // ══════════════════════════════════════════════════════════
+//  The two trucks the Scheduled view opens on
+// ══════════════════════════════════════════════════════════
+// (Pavan, 2026-12-23) The Unassigned view opens on a bare truck and the day
+// is built forward from nothing. Scheduled is the other half of the job: a
+// truck that already has work on it, and the question of what else it can
+// take. Two cases carry that, and they are the first two lanes the view
+// shows, so the demo starts on them without hunting.
+//
+//   BT-4   60% spoken for.  Two more stops fill it to exactly 100%.
+//   TW-7   40% spoken for.  The stops that fit stop it at 83%, and the
+//          one left over cannot ride, which is the honest ceiling.
+//
+// WHAT MAKES THE CEILING TRUE IS THE BAYS, NOT THE GALLONS. A bay holds one
+// grade, so once every bay on a rig is holding something, the only stops that
+// can join are the ones whose grades are already aboard. Both rigs are cut
+// onto three grades that almost nothing else in the day asks for, so the
+// arithmetic cannot be spoilt by some unrelated order happening to fit: what
+// can be added to these two trucks is exactly what is cut for them here.
+(function theScheduledPair() {
+  var was = sp2Ver;
+  sp2Ver = 'v3';
+  var seat = {};
+  var place = function (k, lines, id, t0) {
+    var d = SP2_DRIVERS[k], sh = SP2_SHIFTS[d.shift];
+    var gal = lines.reduce(function (a, l) { return a + l.q; }, 0);
+    var load = Math.round(gal / SP2_GPM_LOAD + 25);
+    var cands = SP2_SHIPTOS
+      .filter(function (st) {
+        return sp2InRegion(d.hub, st[1]) && !(seat[k] || {})[st[0]];
+      })
+      .map(function (st) {
+        return { st:st, mi:sp2FromTerminal({ ship:st[0], addr:st[1] }, k) };
+      })
+      .sort(function (a, b) { return a.mi - b.mi; });
+    for (var c = 0; c < cands.length; c++)
+      for (var t = Math.max(sh.from, SP2_NOW, t0 || 0) + load; t <= sh.to - 60; t += 5) {
+        var o = { id:id, ship:cands[c].st[0], addr:cands[c].st[1],
+                  t:Math.round(t / 5) * 5, type:'Delivery', driver:'', prods:lines };
+        if (!sp2CanRun(k, o)) {
+          seat[k] = seat[k] || {};
+          seat[k][o.ship] = 1;
+          return o;
+        }
+      }
+    return null;
+  };
+  var G = {
+    k1:'Kerosene K-1 low sulfur (clear)',
+    mgo:'Marine gas oil (ISO 8217 DMA)',
+    ho:'No. 2 heating oil (residential)',
+    ord:'Off-road dyed diesel #2 (red dye)',
+    e85:'E85 flex fuel (85% ethanol)',
+    rec:'REC90'
+  };
+  var cut = function (gs, qs) {
+    return gs.map(function (g, i) { return { p:G[g], q:qs[i] }; });
+  };
+  window.SP2_SCHED_IDS = { 'd0':{ on:[], add:[] }, 'd1':{ on:[], add:[] } };
+  [
+    // BT-4 · 1,200 · 900 · 700 = 2,800 gal
+    //   on   720 + 540 + 420 = 1,680  ·  60% of the truck
+    //   add  480 + 360 + 280 = 1,120  ·  the other 40%, in two stops
+    { k:'d0', gs:['k1', 'mgo', 'ho'], t0:7 * 60,
+      on:[[360, 270, 210], [360, 270, 210]],
+      add:[[240, 180, 140], [240, 180, 140]] },
+    // TW-7 · 2,000 · 2,000 · 1,000 = 5,000 gal
+    //   on    800 +  800 + 400 = 2,000  ·  40% of the truck
+    //   add  1,250 and 900 = 2,150, which is 4,150 — exactly 83%
+    //   last 2,300 in three grades, and the biggest bay has 300 gal of
+    //        room: it cannot ride, and that is why 83% is the ceiling
+    { k:'d1', gs:['ord', 'e85', 'rec'], t0:7 * 60,
+      on:[[400, 400, 200], [400, 400, 200]],
+      add:[[500, 500, 250], [400, 300, 200], [900, 900, 500]] }
+  ].forEach(function (r, ri) {
+    // THE DAY GAVE THESE TWO RIGS ORDINARY WORK; THIS CASE REPLACES IT, so
+    // that work LEAVES the day rather than going back on the pile. Sent back
+    // to the column it was still there to be planned — nine stops nobody
+    // meant to add, sitting among the ones the Unassigned demo is cut from
+    // and outranking them, so the fifth card of that run was somebody else's.
+    for (var x = SP2_ORDERS.length - 1; x >= 0; x--)
+      if (SP2_ORDERS[x].driver === r.k) SP2_ORDERS.splice(x, 1);
+    // AND IT ARRIVES AT THE RACK EMPTY. Rigs are seeded with fuel already in
+    // their tanks, which is right for the yard at large and wrong here: both
+    // bays and grades were spoken for before the case began, so the stops cut
+    // to fill these two trucks had nowhere to be poured and the percentages
+    // on the card did not match the tanks under them.
+    var dd = SP2_DRIVERS[r.k];
+    dd.trailer = null;
+    dd.tload = [];
+    dd.load = SP2_TRUCKS[dd.truck].comps.map(function () {
+      return { p:'', q:0, by:[] };
+    });
+    // EVERY STOP ITS OWN MINUTE. A truck cannot be at two yards at once, so
+    // four stops cut from the same starting time were all refused as "truck
+    // is somewhere else" the moment they were dragged on.
+    var n = 0, at = r.t0;
+    r.on.forEach(function (qs) {
+      var o = place(r.k, cut(r.gs, qs), 'D-' + (5157400 + ri * 10 + n), at);
+      if (!o) return;
+      o.driver = r.k;
+      o.type = SP2_TYPES[n % SP2_TYPES.length];
+      SP2_ORDERS.push(o);
+      SP2_SCHED_IDS[r.k].on.push(o.id);
+      at = o.t + 20;
+      n++;
+    });
+    // AND WHAT IS SCHEDULED IS IN THE TANKS. Giving an order a driver says
+    // who is carrying it; racking it is what the drop does, and the drawing
+    // reads the rack. Without this the card said 60% over three empty bays.
+    sp2PourPlan(sp2Cells(r.k), SP2_ORDERS.filter(function (o) {
+      return o.driver === r.k;
+    }));
+    r.add.forEach(function (qs) {
+      var o = place(r.k, cut(r.gs, qs), 'D-' + (5157400 + ri * 10 + n), at);
+      if (!o) return;
+      o.driver = null;
+      o.fitRig = r.k;
+      o.only = r.k;           // this stop belongs to this truck's case
+      o.type = SP2_TYPES[n % SP2_TYPES.length];
+      SP2_ORDERS.push(o);
+      SP2_SCHED_IDS[r.k].add.push(o.id);
+      at = o.t + 20;
+      n++;
+    });
+  });
+  sp2Ver = was;
+})();
+
+// ══════════════════════════════════════════════════════════
 //  State
 // ══════════════════════════════════════════════════════════
 var sp2Quick = 'unassigned';    // unassigned · scheduled · outside · all — the column is the
@@ -6101,10 +6230,20 @@ function sp2RelSync() {
 // What the day comes to before the truck is asked about: the window, the
 // head's facets, the search and any band. Everything that counts orders reads
 // this, so the counts in the relevance pop agree with the list.
+// A STOP CUT FOR ONE TRUCK IS ONLY EVER OFFERED TO THAT TRUCK. The two
+// Scheduled cases are arithmetic — 60% that two stops finish, 40% that stops
+// at 83% — and that only holds while their stops stay theirs. Left in the
+// common pool they were recommended to the bare bobtail the Unassigned demo
+// opens on, ahead of the stops that demo is cut from. (Pavan, 2026-12-23)
+function sp2ForThisRig(o, k) {
+  return !o.only || o.only === (k || sp2Driver);
+}
+
 function sp2VisibleRaw() {
   var w = sp2Window();
   var list = SP2_ORDERS.filter(function(o) {
     if (o.t < w.from || o.t > w.to) return false;
+    if (!sp2ForThisRig(o)) return false;
     if (!sp2OrderMatch(o, sp2Facet)) return false;
     // the head's search runs over both columns; an order answers to its own
     // number, its ship-to and its address
@@ -6315,7 +6454,9 @@ function sp2Suggest(k, max) {
   if (room <= 0) return { picks:[], room:0, cap:cap, full:true, why:'' };
 
   var best0 = sp2BestRoom(cells);
-  var pool = SP2_ORDERS.filter(function (o) { return !o.driver; });
+  var pool = SP2_ORDERS.filter(function (o) {
+    return !o.driver && sp2ForThisRig(o, k);
+  });
   var smallest = pool.reduce(function (m, o) {
     var g = sp2Gal(o); return g && (!m || g < m) ? g : m;
   }, 0);
@@ -12614,21 +12755,70 @@ function sp2TrailerPop(btn, k) {
 // the point of hitching one, and it happened silently — the day re-cut itself
 // under the dispatcher while the toast said only that a trailer was on. It
 // now counts the trips before and after and says so.
+// WHAT HITCHING WOULD DO, WORKED OUT BEFORE IT IS DONE. The trailer goes on,
+// the day is cut again against the longer rig, and everything is put back —
+// so the question can be put to the dispatcher with the answer already in it
+// rather than as a change they have to undo to understand.
+function sp2TrailerPlan(trl, k) {
+  var d = SP2_DRIVERS[k], keep = d.trailer, keepT = d.tload;
+  var wasN = sp2Loads(k).n, wasAt = {};
+  sp2LoadOrders(k).forEach(function (g, i) {
+    g.forEach(function (o) { wasAt[o.id] = i + 1; });
+  });
+  d.trailer = trl;
+  d.tload = SP2_TRAILERS[trl].caps.map(function () { return { p:'', q:0, by:[] }; });
+  var nowN = sp2Loads(k).n, moved = [];
+  sp2LoadOrders(k).forEach(function (g, i) {
+    g.forEach(function (o) {
+      if (wasAt[o.id] > i + 1) moved.push({ o:o, from:wasAt[o.id], to:i + 1 });
+    });
+  });
+  d.trailer = keep; d.tload = keepT;
+  return { was:wasN, now:nowN, moved:moved };
+}
+
+// HITCHING IS ASKED FOR FIRST (Pavan, 2026-12-23). A trailer is not a bigger
+// number on a card — it moves stops off later loads and takes trips out of
+// the day, and the dispatcher should see which stops and how many trips
+// before it happens, not read it in a toast afterwards.
 function sp2AddTrailer(trl, k) {
   k = k || sp2TrlFor || sp2Driver;
-  var d = SP2_DRIVERS[k];
-  var was = sp2Loads(k).n;
-  d.trailer = trl;
-  d.tload = SP2_TRAILERS[trl].caps.map(function () { return { p:'', q:0 }; });
-  var now = sp2Loads(k).n;
-  if (now < was) sp2Rerack(k);     // trips merged, so trip one is racked afresh
-  sp2LoadTab = 1;
-  document.getElementById('sp2TrlPop').classList.remove('on');
-  sp2Render();
-  sp2Toast(trl + ' hitched to ' + d.truck +
-    (now < was
-      ? ' \u00b7 ' + was + ' loads become ' + (now === 1 ? 'one' : now)
-      : ''), 'ok');
+  var d = SP2_DRIVERS[k], tr = SP2_TRAILERS[trl];
+  var cap = tr.caps.reduce(function (a, b) { return a + b; }, 0);
+  var pl = sp2TrailerPlan(trl, k);
+  var fewer = pl.now < pl.was;
+  var parts = [{ k:'Trailer', v:trl + ' \u00b7 ' + cap.toLocaleString() + ' gal',
+    s:tr.caps.length + ' more bays \u00b7 ' +
+      tr.caps.map(function (c) { return c.toLocaleString(); }).join(' \u00b7 ') + ' gal' }];
+  if (fewer) {
+    parts.push({ k:'Loads', v:pl.was + ' become ' + pl.now, move:true,
+      s:(pl.was - pl.now) + (pl.was - pl.now === 1 ? ' fewer trip' : ' fewer trips') +
+        ' out of the rack' });
+    if (pl.moved.length) parts.push({ k:'Rides sooner', move:true,
+      v:pl.moved.length + (pl.moved.length === 1 ? ' stop' : ' stops'),
+      s:pl.moved.map(function (m) {
+        return sp2YardName(m.o.ship) + ' \u00b7 load ' + m.from + ' \u2192 ' + m.to;
+      }).join(', ') });
+  } else {
+    parts.push({ k:'Loads', v:'still ' + pl.was,
+      s:'A bay holds one grade, so the day needs more bays than this trailer adds' });
+  }
+  var lead = fewer
+    ? 'The trailer carries what the later loads were waiting for, so the day comes down to ' +
+      (pl.now === 1 ? 'one load.' : pl.now + ' loads.')
+    : 'It adds room for the stops still to come. The loads already cut stay as they are.';
+  sp2Confirm('Hitch ' + trl + ' to ' + d.truck, { lead:lead, parts:parts },
+    'Yes, hitch it', function () {
+      d.trailer = trl;
+      d.tload = tr.caps.map(function () { return { p:'', q:0 }; });
+      if (fewer) sp2Rerack(k);     // trips merged, so trip one is racked afresh
+      sp2LoadTab = 1;
+      document.getElementById('sp2TrlPop').classList.remove('on');
+      sp2Render();
+      sp2Toast(trl + ' hitched to ' + d.truck +
+        (fewer ? ' \u00b7 ' + pl.was + ' loads become ' + (pl.now === 1 ? 'one' : pl.now) : ''),
+        'ok');
+    });
 }
 function sp2DropTrailer(k) {
   var d = SP2_DRIVERS[k || sp2Driver], had = d.trailer;
@@ -13106,7 +13296,7 @@ function sp2LoadOrders(k) {
 }
 function sp2LoadCells(k, n) {
   var cells = sp2BareCells(k);
-  (sp2LoadOrders(k)[n - 1] || []).forEach(function (o) { sp2PourInto(cells, o); });
+  sp2PourPlan(cells, sp2LoadOrders(k)[n - 1] || []);
   return cells;
 }
 // THE RACK HAS TO FOLLOW THE CUT. Load one's compartments are the real tanks,
@@ -13503,6 +13693,117 @@ function sp2PourInto(cells, o) {
   });
   return over;
 }
+// WHICH BAY TAKES WHICH GRADE IS A CHOICE, AND POURING IN BAY ORDER MAKES IT
+// BADLY (Pavan, 2026-12-23: "the number of loads should reduce because load
+// 2's gallons might be accommodated in the trailer, however it can"). A bay
+// holds one grade, so a load is only carryable if the grades can be laid out
+// across the bays — and filling each bay as it comes to hand decides that
+// layout by accident. Hitching a 3,000 gal trailer to a bobtail already
+// holding three grades put the first grade into the big 1,800 gal trailer
+// bay, wasted 1,300 gal of it, and left the third grade homeless: two loads
+// that genuinely fit on one rig stayed two, and the trailer bought the day
+// nothing.
+//
+// So the layout is SEARCHED rather than stumbled into. Bays are taken
+// largest first and each is offered to every grade that still wants fuel,
+// backtracking when a branch strands one. Two grades wanting the same
+// gallons are the same branch, and a branch whose remaining bays cannot hold
+// what is left is abandoned, which keeps a rig of eight bays and six grades
+// well inside a frame.
+//
+//   bays 1800 1200 1200 900 700   ·   grades 2400 1800 1400
+//   in bay order   1800+1200 to the first, 1200+900 to the second, 700 left
+//                  for a grade wanting 1400 — 700 gal on the floor
+//   searched       1200+1200 · 1800 · 900+700 — all 5,600 gal aboard
+//
+// It answers only "can this be laid out", and sp2PourPlan is what lays it
+// out, so the drawing and the tables show the layout the cut was decided on.
+function sp2PackFit(caps, need) {
+  var bays = caps.slice().sort(function (a, b) { return b - a; });
+  var left = need.slice(), n = bays.length;
+  var tail = [], sum = 0;                   // gallons the bays from i on hold
+  for (var j = n - 1; j >= 0; j--) { sum += bays[j]; tail[j] = sum; }
+  tail[n] = 0;
+  var put = [];
+  var go = function (i) {
+    var rem = 0;
+    for (var g = 0; g < left.length; g++) rem += left[g];
+    if (rem <= 0) return true;
+    if (i >= n || tail[i] < rem) return false;
+    var tried = {};
+    for (var g2 = 0; g2 < left.length; g2++) {
+      if (left[g2] <= 0 || tried[left[g2]]) continue;
+      tried[left[g2]] = 1;
+      var was = left[g2];
+      left[g2] = Math.max(0, was - bays[i]);
+      put[i] = g2;
+      if (go(i + 1)) return true;
+      left[g2] = was;
+    }
+    put[i] = -1;                            // this bay carries nothing
+    return go(i + 1);
+  };
+  return go(0) ? { bays:bays, put:put } : null;
+}
+
+// THE LAYOUT, AND THE ORDERS POURED INTO IT. sp2PackFit answers in sorted
+// bays; this maps that answer back onto the rig's own compartments, biggest
+// first so the same bay keeps the same grade however the list is read, then
+// pours each order into the bays its grades were given. Returns the gallons
+// that found nowhere to go, which is 0 whenever a layout exists.
+function sp2PourPlan(cells, orders) {
+  var need = {}, names = [];
+  orders.forEach(function (o) {
+    o.prods.forEach(function (pr) {
+      if (need[pr.p] === undefined) { need[pr.p] = 0; names.push(pr.p); }
+      need[pr.p] += pr.q;
+    });
+  });
+  // bays the rig already holds fuel in keep it: this lays out an empty rack
+  var free = cells.filter(function (c) { return !c.l.p || !c.l.q; });
+  cells.forEach(function (c) {
+    if (c.l.p && c.l.q && need[c.l.p] !== undefined)
+      need[c.l.p] = Math.max(0, need[c.l.p] - (c.cap - c.l.q));
+  });
+  // BIGGEST THIRST, BIGGEST BAY. The search tries grades in the order it is
+  // given them, so leaving that order to however the stops happened to sort
+  // made the layout — and with it how much head room each grade has — depend
+  // on the route. The same rig and the same fuel could come out with the
+  // 1,200 gal bay under a grade wanting 540 and the grade wanting 720 in the
+  // 900, which strands fuel a dispatcher can see there is room for. Sorted,
+  // it is the same layout every time and the least is left over.
+  names.sort(function (a, b) { return need[b] - need[a]; });
+  var fit = sp2PackFit(free.map(function (c) { return c.cap; }),
+                       names.map(function (p) { return need[p]; }));
+  if (!fit) {                               // no layout: fall back to pouring
+    var over = 0;
+    orders.forEach(function (o) { over += sp2PourInto(cells, o); });
+    return over || 1;
+  }
+  // the sorted bays, back onto the rig's own compartments
+  var order = free.slice().sort(function (a, b) { return b.cap - a.cap; });
+  order.forEach(function (c, j) {
+    var g = fit.put[j];
+    if (g !== undefined && g >= 0) c.l.p = names[g];
+  });
+  var over2 = 0;
+  orders.forEach(function (o) {
+    o.prods.forEach(function (pr) {
+      var want = pr.q;
+      cells.forEach(function (c) {
+        if (!want || c.l.p !== pr.p) return;
+        var take = Math.min(c.cap - c.l.q, want);
+        if (take <= 0) return;
+        c.l.q += take; want -= take;
+        sp2ByAdd(c.l, o.id, take);
+      });
+      over2 += want;
+    });
+  });
+  cells.forEach(function (c) { if (!c.l.q) c.l.p = c.l.p && 0 ? c.l.p : ''; });
+  return over2;
+}
+
 // A LOAD IS WHAT THE TANKS CAN TAKE, NOT JUST WHAT THE GALLONS ADD UP TO
 // (Pavan, 2026-12-22). The cut counted gallons against capacity, and one bay
 // holds one product: five orders worth 5,600 gal landed on a 5,800 gal rig
@@ -13513,19 +13814,21 @@ function sp2PourInto(cells, o) {
 function sp2Loads(k) {
   var cap = sp2RigCap(k);
   var rs = SP2_ORDERS.filter(function (o) { return o.driver === k; }).sort(sp2RtCmp(k));
-  var breaks = [], run = 0, n = 1, cells = sp2BareCells(k);
+  // THE LOAD SO FAR IS LAID OUT AFRESH EACH TIME, not added to. Whether a
+  // stop can join this load is a question about the whole load — every grade
+  // on it against every bay — and the answer can be yes for a set that no
+  // order-by-order pour would have reached, which is exactly what hitching a
+  // trailer buys. (2026-12-23)
+  var breaks = [], run = 0, n = 1, on = [];
   rs.forEach(function (o) {
     var g = sp2Gal(o);
-    var tight = JSON.parse(JSON.stringify(cells));
-    // a stop bigger than the whole truck still starts its own load
-    var over = sp2PourInto(tight, o);
+    var tight = sp2BareCells(k);
+    var over = sp2PourPlan(tight, on.concat([o]));
     if (run && ((cap && run + g > cap) || over)) {
       breaks.push({ id:o.id, n:++n });
-      run = 0;
-      cells = sp2BareCells(k);
-      sp2PourInto(cells, o);
+      run = 0; on = [o];
     } else {
-      cells = tight;
+      on = on.concat([o]);
     }
     run += g;
   });

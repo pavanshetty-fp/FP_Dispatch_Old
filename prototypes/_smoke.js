@@ -425,6 +425,13 @@
       // so three steps whose whole subject is that the planner ASKS before it
       // cuts a second load were reading a planner that had been told not to.
       // All three passed on their own and failed in the suite.
+      // nothing is left standing in front of the screen (2026-12-23)
+      const scrim = document.getElementById('sp2CfmScrim');
+      if (scrim && scrim.classList.contains('on')) {
+        const no = document.getElementById('sp2CfmNo');
+        if (no) no.click();
+        scrim.classList.remove('on');
+      }
       if (typeof sp2MultiOk === 'object') Object.keys(sp2MultiOk)
         .forEach(k => { delete sp2MultiOk[k]; });
       // AND THE COLUMN IS SHOWING WHAT IT SHOWS WHEN THE PLANNER OPENS. The
@@ -477,6 +484,19 @@
         q('#sp2CfmOk').click(); await settle(300);
       }
       return o.driver === k;
+    };
+
+    // THE DEMO TRUCK IS THE ONE THE DEMO RUN IS CUT FOR, which is a fact
+    // about the day and not a guess about the screen. sp2OpenRig answers
+    // "the rig the planner would open on", and that answer moves with how
+    // much room every other rig in the yard happens to have — so a step
+    // asking it for "the first truck" could be handed a bare rig the eight
+    // seeded stops were never cut for, drop none of them, and report that
+    // the truck would not fill. (2026-12-23)
+    const demoRig = () => {
+      const o = SP2_ORDERS.filter(x => x.id === SP2_FIRST_RUN_IDS[0])[0] ||
+                SP2_ORDERS.filter(x => x.id === SP2_LADDER_IDS[0])[0];
+      return (o && o.fitRig) || sp2OpenRig();
     };
 
     // The suite is run more than once in a page — after a change, after a
@@ -3780,7 +3800,7 @@
     // between them however the column re-ranks as the truck fills.
     await astep('the first three cards fill the first truck, with no second load', async () => {
       sp2VerPick('v3'); await settle(600);
-      const k = sp2OpenRig();
+      const k = demoRig();
       sp2Driver = null; sp2Render(); await settle(300);
       sp2PickDriver(k); await settle(800);
       const d = SP2_DRIVERS[k];
@@ -3858,7 +3878,7 @@
     // when a load is created and not when an order merely joins one.
     await astep('the first truck fills three loads, three orders then two then one', async () => {
       sp2VerPick('v3'); await settle(600);
-      const k = sp2OpenRig();
+      const k = demoRig();
       sp2Driver = null; sp2Render(); await settle(300);
       sp2PickDriver(k); await settle(800);
       const d = SP2_DRIVERS[k], cap = sp2RigCap(k);
@@ -3913,7 +3933,7 @@
     // TWO TANKS, TWO TABLES, AND THE TABS ARE WORDS (Pavan, 2026-12-22).
     await astep('the trailer gets its own table, under the truck\'s headings', async () => {
       sp2VerPick('v3'); await settle(600);
-      const k = sp2OpenRig();
+      const k = demoRig();
       sp2PickDriver(k); await settle(700);
       const tables = () => qa('.sp2-two-l .sp2-ct');
       const cols = t => getComputedStyle(t).gridTemplateColumns;
@@ -3942,7 +3962,8 @@
           'the load on show is not the one in ink');
       }
 
-      sp2AddTrailer('TR-200', k); await settle(900);
+      sp2AddTrailer('TR-200', k); await settle(420);
+      if (q('#sp2CfmScrim.on')) { q('#sp2CfmOk').click(); await settle(520); }
       const t = tables();
       must(t.length === 2, SP2_DRIVERS[k].trailer + ' did not get its own table');
       must(qa('.sp2-two-l .sp2-ct-head').length === 1, 'the headings are said twice');
@@ -3972,7 +3993,7 @@
     // show the first half of it.
     await astep('the rail walks a load from the rack to empty', async () => {
       sp2VerPick('v3'); await settle(600);
-      const k = sp2OpenRig();
+      const k = demoRig();
       sp2PickDriver(k); await settle(700);
       must(!q('.sp2-ld-stops'), 'an empty truck is already showing a stop rail');
 
@@ -4085,7 +4106,7 @@
     // not carry, and how long the whole thing takes.
     await astep('a tab per load, and each one draws its own truck', async () => {
       sp2VerPick('v3'); await settle(600);
-      const k = sp2OpenRig();
+      const k = demoRig();
       sp2Driver = null; sp2Render(); await settle(300);
       sp2PickDriver(k); await settle(800);
       const d = SP2_DRIVERS[k];
@@ -4128,9 +4149,77 @@
       await resetDay();
     });
 
+    await astep('the Scheduled view opens on two trucks that add up', async () => {
+      await resetDay();
+      // (Pavan, 2026-12-23) Scheduled is the half of the job where the truck
+      // already has work on it. Two cases carry it, and both are arithmetic:
+      // one truck two stops short of full, one that stops at 83% because a
+      // bay holds one grade and the stop left over has nowhere to go.
+      sp2VerPick('v3'); await settle(500);
+      sp2VrPick('vPlanned'); await settle(700);
+      const pct = k => {
+        const c = sp2Cells(k);
+        return Math.round(c.reduce((a, x) => a + x.l.q, 0) /
+                          c.reduce((a, x) => a + x.cap, 0) * 100);
+      };
+      must(window.SP2_SCHED_IDS, 'the Scheduled pair was never cut');
+      const cases = [
+        { k:'d0', from:60, to:100, every:true },
+        { k:'d1', from:40, to:83,  every:false }
+      ];
+      for (const c of cases) {
+        const t = SP2_DRIVERS[c.k].truck;
+        sp2LaneClick(c.k); await settle(800);
+        must(pct(c.k) === c.from,
+          t + ' opens at ' + pct(c.k) + '%, not ' + c.from + '%');
+        must(sp2Loads(c.k).n === 1, t + ' opens on more than one load');
+        const add = SP2_SCHED_IDS[c.k].add;
+        must(add.length >= 2, t + ' was cut only ' + add.length + ' stops to add');
+        let last = null;
+        for (const id of add) {
+          dragOnto([id], c.k); await settle(420);
+          const sc = q('#sp2CfmScrim');
+          if (sc && sc.classList.contains('on')) {
+            last = (q('#sp2CfmT').textContent || '').trim();
+            q('#sp2CfmNo').click(); await settle(380);
+          }
+        }
+        must(pct(c.k) === c.to,
+          t + ' tops out at ' + pct(c.k) + '%, not ' + c.to + '%');
+        if (c.every) {
+          must(!last, t + ' was asked to cut a load to reach ' + c.to + '%');
+          must(sp2Cells(c.k).every(x => x.l.q === x.cap),
+            t + ' reads ' + c.to + '% with a bay that is not full');
+        } else {
+          // the ceiling is honest: the stop left over cannot ride, and
+          // nothing else in the whole day can join either
+          must(last, t + ' took every stop, so ' + c.to + '% is not a ceiling');
+          const room = {};
+          sp2Cells(c.k).forEach(x => {
+            if (x.l.p) room[x.l.p] = (room[x.l.p] || 0) + (x.cap - x.l.q);
+          });
+          must(sp2Cells(c.k).every(x => x.l.p && x.l.q),
+            t + ' still has a bay nothing is poured into');
+          const could = SP2_ORDERS.filter(o => !o.driver && sp2OrderFits(c.k, o) &&
+            o.prods.every(pr => room[pr.p] !== undefined && pr.q <= room[pr.p]));
+          must(!could.length, t + ' could still take ' +
+            could.length + ' more stops, so ' + c.to + '% is not the ceiling');
+        }
+      }
+      // and the case's own stops are never offered to anybody else
+      const mine = SP2_SCHED_IDS.d0.add.concat(SP2_SCHED_IDS.d1.add);
+      await resetDay();
+      allRigs().filter(k => k !== 'd0' && k !== 'd1').forEach(k => {
+        (sp2Suggest(k, 5).picks || []).forEach(o => {
+          must(mine.indexOf(o.id) < 0, SP2_DRIVERS[k].truck +
+            ' is offered ' + o.id + ', which is cut for another truck');
+        });
+      });
+    });
+
     await astep('hitching a trailer says what it did to the day', async () => {
       sp2VerPick('v3'); await settle(600);
-      const k = sp2OpenRig();
+      const k = demoRig();
       sp2PickDriver(k); await settle(700);
       const run = SP2_LADDER_IDS.concat(SP2_FIRST_RUN_IDS)
         .map(id => SP2_ORDERS.filter(o => o.id === id)[0])
@@ -4152,7 +4241,12 @@
       const trl = 'TR-410';
       must(SP2_TRAILERS[trl].caps.length >= 3,
         trl + ' has ' + SP2_TRAILERS[trl].caps.length + ' bays, too few to merge a three-grade load');
-      sp2AddTrailer(trl, k); await settle(800);
+      sp2AddTrailer(trl, k); await settle(420);
+      // HITCHING ASKS FIRST now (2026-12-23), so the step has to answer it.
+      // Left unanswered the dialog stayed up, nothing was hitched, and every
+      // step after this one ran against a screen with a scrim over it.
+      must(q('#sp2CfmScrim.on'), 'hitching ' + trl + ' did not ask first');
+      q('#sp2CfmOk').click(); await settle(620);
       const now = sp2Loads(k).n;
       must(now < was, was + ' loads are still ' + now + ' with ' +
         SP2_TRAILERS[trl].caps.reduce((a, c) => a + c, 0).toLocaleString() +
@@ -4200,7 +4294,7 @@
 
     await astep('the map says how long the run takes, and when it runs long', async () => {
       sp2VerPick('v3'); await settle(600);
-      const k = sp2OpenRig();
+      const k = demoRig();
       sp2PickDriver(k); await settle(700);
       must(!sp2RunTime(k), 'an empty truck is already being given a run time');
       const run = SP2_LADDER_IDS.concat(SP2_FIRST_RUN_IDS)
