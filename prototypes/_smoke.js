@@ -234,8 +234,12 @@
       // Open a truck whichever planner this is, by clicking the lane the way a
       // reader does: the planners name their own functions, and the lanes are
       // not always drawn the moment the page settles.
+      // V3 MOVED THE READINGS ONTO THE TRUCK'S OWN BAR (Pavan, 2026-12-22)
+      // and stopped drawing the foot they used to sit in, so "is a truck
+      // open" is asked of either place.
+      const READ = '.sp2-rig-read, .sp2-v2-room, .sp2-bq';
       const openOne = () => {
-        if (document.querySelector('.sp2-rig-read')) return true;
+        if (document.querySelector(READ)) return true;
         const lane = [].slice.call(document.querySelectorAll('[onclick]'))
           .filter(e => /^(sp2LaneClick|lbLaneOpen)\(/.test(e.getAttribute('onclick') || ''))[0];
         if (lane) { lane.click(); return true; }
@@ -245,51 +249,75 @@
       for (let i = 0; i < 8 && !read; i++) {
         openOne();
         await settle(400);
-        read = document.querySelector('.sp2-rig-read');
+        read = document.querySelector(READ);
       }
       must(read, 'no truck bar on the open truck');
-      // The readings are .sp2-rig-plan / .sp2-rig-free wherever the version
-      // puts them: V1 keeps them in the bar, V3 moved them to the panel's
-      // head and left the word ("scheduled", "free") OUTSIDE the <b>. So the
-      // line that holds them is what gets read, not the bar it used to be in.
-      const plan = document.querySelector('.sp2-rig-plan');
-      const free = document.querySelector('.sp2-rig-free');
-      must(plan, 'nothing on the open truck says what is scheduled');
-      const lineOf = e => (e.closest('.sp2-fold-c,.sp2-rig-read,.sp2-rig-tail') || e.parentNode)
-        .textContent.replace(/\s+/g, ' ').trim();
 
-      // the share comes first, then the quantity, then the word
-      const shape = /\d+%\s*\u00b7\s*[\d,]+\s*(gal|lb)\s*(scheduled|planned)/;
-      must(shape.test(lineOf(plan)),
-        'the scheduled reading is not "38% \u00b7 5,900 gal scheduled": "' +
-        lineOf(plan) + '"');
-      if (free)
-        must(/\d+%\s*\u00b7\s*[\d,]+\s*(gal|lb)\s*free/.test(lineOf(free)),
-          'the free reading is not "62% \u00b7 9,600 gal free": "' + lineOf(free) + '"');
-
-      // it reads bigger, and apart, from the line it sits on
+      // WHAT THE BAR SAYS DEPENDS ON THE VERSION, and both ways are right.
+      // V1 keeps "38% · 5,900 gal scheduled" in the rig's own foot. V3 moved
+      // the pair onto the truck's head and dropped the percent on purpose
+      // (Pavan, 2026-12-18: "38% of 15,500 gal asked the reader to do the
+      // subtraction to learn the one thing they wanted") — free and
+      // scheduled are each said outright, in gallons, free leading.
+      const v3bar = document.querySelector('.sp2-v2-room');
       const px = e => parseFloat(getComputedStyle(e).fontSize);
-      const host = plan.parentNode;
-      must(px(plan) >= 13, 'the readings are still at ' + px(plan) + 'px');
-      must(getComputedStyle(plan).fontWeight >= 600 || px(plan) > px(host),
-        'the readings do not stand out from the words around them');
-
-      // the swatch is V1's; where there is one, it must agree with its text
       const ink = e => getComputedStyle(e).color;
-      const grey = ink(host);
-      must(ink(plan) !== grey || getComputedStyle(plan).fontWeight >= 600,
-        'what is scheduled does not stand out from its own line');
-      const sw = plan.querySelector('i');
-      if (sw) must(getComputedStyle(sw).backgroundColor === ink(plan),
-        'the scheduled swatch and its text disagree');
-      if (free) {
-        must(ink(free) !== grey || getComputedStyle(free).fontWeight >= 600,
-          'what is free does not stand out from its own line');
-        const sw2 = free.querySelector('i');
-        if (sw2) {
-          must(ink(free) !== ink(plan), 'scheduled and free read in the same colour');
-          must(getComputedStyle(sw2).backgroundColor === ink(free),
-            'the free swatch and its text disagree');
+
+      if (v3bar) {
+        const plan = v3bar.querySelector('.sp2-bq.plan');
+        const free = v3bar.querySelector('.sp2-bq.free');
+        const txt = e => e.textContent.replace(/\s+/g, ' ').trim();
+        must(plan, 'nothing on the open truck says what is scheduled');
+        must(free, 'nothing on the open truck says what is free');
+        must(/^[\d,]+ (gal|lb) scheduled$/.test(txt(plan)),
+          'the scheduled reading is not "4,000 gal scheduled": "' + txt(plan) + '"');
+        must(/^[\d,]+ (gal|lb) free$/.test(txt(free)),
+          'the free reading is not "2,800 gal free": "' + txt(free) + '"');
+        // free leads, because it is what may still be added
+        must(free.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING,
+          'what is scheduled is read before what is free');
+        // each stands out from the words it sits among, and from the other
+        const host = v3bar;
+        must(getComputedStyle(plan).fontWeight >= 600 || px(plan) > px(host),
+          'the readings do not stand out from the words around them');
+        must(ink(plan) !== ink(free),
+          'scheduled and free read in the same colour');
+      } else {
+        const plan = document.querySelector('.sp2-rig-plan');
+        const free = document.querySelector('.sp2-rig-free');
+        must(plan, 'nothing on the open truck says what is scheduled');
+        const lineOf = e => (e.closest('.sp2-fold-c,.sp2-rig-read,.sp2-rig-tail') || e.parentNode)
+          .textContent.replace(/\s+/g, ' ').trim();
+
+        // the share comes first, then the quantity, then the word
+        const shape = /\d+%\s*\u00b7\s*[\d,]+\s*(gal|lb)\s*(scheduled|planned)/;
+        must(shape.test(lineOf(plan)),
+          'the scheduled reading is not "38% \u00b7 5,900 gal scheduled": "' +
+          lineOf(plan) + '"');
+        if (free)
+          must(/\d+%\s*\u00b7\s*[\d,]+\s*(gal|lb)\s*free/.test(lineOf(free)),
+            'the free reading is not "62% \u00b7 9,600 gal free": "' + lineOf(free) + '"');
+
+        const host = plan.parentNode;
+        must(px(plan) >= 13, 'the readings are still at ' + px(plan) + 'px');
+        must(getComputedStyle(plan).fontWeight >= 600 || px(plan) > px(host),
+          'the readings do not stand out from the words around them');
+
+        const grey = ink(host);
+        must(ink(plan) !== grey || getComputedStyle(plan).fontWeight >= 600,
+          'what is scheduled does not stand out from its own line');
+        const sw = plan.querySelector('i');
+        if (sw) must(getComputedStyle(sw).backgroundColor === ink(plan),
+          'the scheduled swatch and its text disagree');
+        if (free) {
+          must(ink(free) !== grey || getComputedStyle(free).fontWeight >= 600,
+            'what is free does not stand out from its own line');
+          const sw2 = free.querySelector('i');
+          if (sw2) {
+            must(ink(free) !== ink(plan), 'scheduled and free read in the same colour');
+            must(getComputedStyle(sw2).backgroundColor === ink(free),
+              'the free swatch and its text disagree');
+          }
         }
       }
     });
@@ -586,26 +614,51 @@
         no.length + ' orders this rig cannot take are not marked as such');
     });
 
-    step('what is racked decides what the rig may take', () => {
-      // Asked of sp2RigTakes, which is what the orders column and the
-      // recommendations both use. sp2CompTakes answers a different question —
-      // what a compartment is PLUMBED for — and knows nothing of contents.
+    step('what is racked does NOT decide what the rig may take', () => {
+      // THE INVERSE OF WHAT THIS STEP USED TO ASSERT (Pavan, 2026-12-22, a
+      // rule). It used to hold that a rig whose every bay was full refused
+      // the next product — and that is how the column came to file all
+      // seventy-seven remaining orders of the day under Incompatible products
+      // the moment three orders went onto BT-34. A full truck is not a truck
+      // that cannot carry diesel; it is a truck that has to go back to the
+      // rack first, which is what a second load is for.
+      //
+      // Two questions, kept apart: sp2RigPlumbed is the placard and never
+      // changes all day; room is asked separately, of sp2RigRoom. sp2CompTakes
+      // answers a third — what one compartment is plumbed for.
+      must(typeof sp2RigTakes === 'undefined',
+        'sp2RigTakes is back, and with it the conflation it caused');
       const k = sp2DriverKeys()[0];
       const cells = sp2Cells(k);
       const was = cells.map(c => ({ p: c.l.p, q: c.l.q }));
-      const mine = SP2_PRODS[0];
-      const other = SP2_PRODS.filter(x => sp2Fam(x) !== sp2Fam(mine))[0];
-      must(other, 'the catalogue holds one family only, so there is nothing to refuse');
+      const mine = SP2_PRODS.filter(p => sp2RigPlumbed(k, p))[0];
+      must(mine, SP2_DRIVERS[k].truck + ' is placarded for nothing at all');
+      const other = SP2_PRODS.filter(x =>
+        sp2Fam(x) !== sp2Fam(mine) && sp2RigPlumbed(k, x))[0];
+      must(other, 'this rig is placarded for one family only, so there is ' +
+        'nothing to tell the two questions apart with');
+      const never = SP2_PRODS.filter(x => !sp2RigPlumbed(k, x))[0];
       try {
-        // every compartment part-loaded with the same product
-        cells.forEach(c => { c.l.p = mine; c.l.q = Math.max(1, Math.floor(c.cap / 2)); c.l.by = []; });
-        must(sp2RigTakes(k, mine), mine + ' is refused by a rig racked with it');
-        must(!sp2RigTakes(k, other),
-          other + ' would go on a rig whose every compartment holds ' + mine);
-        // and a rig with nothing in it is open to both
+        // fill every compartment to the brim with one product
+        // full in the TANKS: sp2RigRoom reads the orders on the rig, which
+        // is a different question again, and not the one being asked here
+        cells.forEach(c => { c.l.p = mine; c.l.q = c.cap; c.l.by = []; });
+        must(sp2Cells(k).every(c => c.l.q === c.cap), 'the tanks did not fill');
+        must(sp2RigPlumbed(k, mine) && sp2RigPlumbed(k, other),
+          'a full rig went un-placarded for what it is plumbed for');
+        // and the column agrees: an order of either is still compatible
+        const pick = pr => ({ id:'X', ship:'', addr:'', t:360, prods:[{ p:pr, q:10 }] });
+        must(sp2OrderFits(k, pick(other)),
+          'an order of ' + other + ' reads incompatible on a rig that is merely full');
+        // what the rig is NOT placarded for is refused, full or empty
+        if (never) must(!sp2OrderFits(k, pick(never)),
+          never + ' is accepted by a rig that is not placarded for it');
+        // empty again, and nothing about the placard has moved
         cells.forEach(c => { c.l.p = ''; c.l.q = 0; c.l.by = []; });
-        must(sp2RigTakes(k, mine) && sp2RigTakes(k, other),
-          'an empty rig refuses a product its compartments are plumbed for');
+        must(sp2RigPlumbed(k, mine) && sp2RigPlumbed(k, other),
+          'emptying the rig changed what it is placarded for');
+        if (never) must(!sp2RigPlumbed(k, never),
+          'emptying the rig placarded it for ' + never);
       } finally {
         cells.forEach((c, i) => { c.l.p = was[i].p; c.l.q = was[i].q; c.l.by = []; });
       }
@@ -1402,7 +1455,7 @@
 
       // Ask for one the rig CAN take: the line goes, and what it held goes
       // with it — the list is shorter than the one before the rule ran.
-      const takes = SP2_PRODS.filter(p => sp2RigTakes(k, p));
+      const takes = SP2_PRODS.filter(p => sp2RigPlumbed(k, p));
       must(takes.length, SP2_DRIVERS[k].truck + ' can take no product at all');
       sp2Facet.oprod = [takes[0]]; sp2Render(); await settle(350);
       must(!q('.sp2-incmp'),
@@ -1412,7 +1465,7 @@
 
       // Ask for one it CANNOT take at all: nothing is left, so the banner
       // says so — and it is the ONLY thing that says so.
-      const cant = SP2_PRODS.filter(p => !sp2RigTakes(k, p));
+      const cant = SP2_PRODS.filter(p => !sp2RigPlumbed(k, p));
       must(cant.length, SP2_DRIVERS[k].truck + ' can take every product');
       sp2Facet.oprod = [cant[0]]; sp2Render(); await settle(350);
       const bn = q('#sp2Bn');
@@ -2057,7 +2110,13 @@
       // product to one drop is the TRANSPORT case, which is a screen we have
       // not built. So every order on the day carries three to six.
       await resetDay(); await home();
-      SP2_ORDERS.forEach(o => {
+      // ONE ORDER IS CUT TO BE REFUSED OUTRIGHT, and it can only carry what
+      // the demo rig is not placarded for — two grades in the whole
+      // catalogue. Three of them do not exist, so it is the one drop on the
+      // day that cannot obey this rule, and it says so here rather than
+      // being quietly skipped. (Pavan, 2026-12-22)
+      const nowt = SP2_REFUSE_IDS[1];
+      SP2_ORDERS.filter(o => o.id !== nowt).forEach(o => {
         must(o.prods.length >= 3 && o.prods.length <= 6,
           o.id + ' carries ' + o.prods.length + ' product' +
           (o.prods.length === 1 ? '' : 's') + ', not three to six');
@@ -2068,7 +2127,8 @@
           o.id + ' has a line of ' + pr.q + ' gal, which nobody is sent out to deliver'));
       });
       // all four counts are used, rather than every order coming out the same
-      const spread = new Set(SP2_ORDERS.map(o => o.prods.length));
+      const spread = new Set(SP2_ORDERS.filter(o => o.id !== nowt)
+        .map(o => o.prods.length));
       must(spread.size === 4, 'the day only has ' + spread.size + ' of the four sizes');
 
       // A RUN CANNOT RACK MORE GRADES THAN IT HAS TANKS, and what the run
@@ -2788,7 +2848,7 @@
         return Object.keys(by).some(g => {
           const os = by[g];
           if (os.length < 2) return false;
-          if (!os[0].prods.every(pr => sp2RigTakes(k, pr.p))) return false;
+          if (!os[0].prods.every(pr => sp2RigPlumbed(k, pr.p))) return false;
           for (let i = 0; i < os.length; i++) for (let j = i + 1; j < os.length; j++)
             if (sp2Gal(os[i]) <= cap && sp2Gal(os[i]) + sp2Gal(os[j]) > cap) {
               pick = { k, a:os[i].id, b:os[j].id }; return true;
@@ -2925,7 +2985,7 @@
         return Object.keys(by).some(g => {
           const os = by[g];
           if (os.length < 2) return false;
-          if (!os[0].prods.every(pr => sp2RigTakes(k, pr.p))) return false;
+          if (!os[0].prods.every(pr => sp2RigPlumbed(k, pr.p))) return false;
           for (let i = 0; i < os.length; i++) for (let j = i + 1; j < os.length; j++)
             if (sp2Gal(os[i]) <= cap && sp2Gal(os[i]) + sp2Gal(os[j]) > cap) {
               pick = { k, a:os[i].id, b:os[j].id }; return true;
@@ -3171,7 +3231,7 @@
         SP2_ORDERS.filter(o => !o.driver).forEach(o => {
           if (pair) return;
           if (sp2Gal(o) <= room &&
-              o.prods.every(pr => !sp2RigTakes(k, pr.p)) && !sp2StopClash(k, o))
+              o.prods.every(pr => !sp2RigPlumbed(k, pr.p)) && !sp2StopClash(k, o))
             pair = { id:o.id, k:k };
         });
       });
@@ -3604,8 +3664,23 @@
       const cap = sp2RigCap(k);
       must(mine.reduce((n, o) => n + sp2Gal(o), 0) === cap,
         'the three make ' + mine.reduce((n, o) => n + sp2Gal(o), 0) + ' gal, not ' + cap);
-      mine.forEach(o => must(o.prods.length === 1,
-        o.id + ' carries ' + o.prods.length + ' products, so it is not one bay'));
+      // NOT ONE GRADE AN ORDER — ONE BAYFUL (Pavan, 2026-12-22). Cut as a
+      // single product each, the three did fill the three bays, but every
+      // card on the demo then read as one product, which is not what a tank
+      // wagon does. They carry three grades apiece now and STILL come to
+      // exactly one bayful each, because a bay takes the same grade from
+      // every order that brings it. What has to hold is the sums.
+      mine.forEach(o => must(o.prods.length >= 3 && o.prods.length <= 6,
+        o.id + ' carries ' + o.prods.length + ' products, not three to six'));
+      const bays = SP2_TRUCKS[d.truck].comps.map(c => c.cap).sort((a, b) => a - b);
+      const byGrade = {};
+      mine.forEach(o => o.prods.forEach(pr => {
+        byGrade[pr.p] = (byGrade[pr.p] || 0) + pr.q;
+      }));
+      const got = Object.keys(byGrade).map(g => byGrade[g]).sort((a, b) => a - b);
+      must(got.length === bays.length && got.every((g, i) => g === bays[i]),
+        'the three orders come to ' + got.join('/') + ' by grade, which is not ' +
+        d.truck + '\'s ' + bays.join('/'));
 
       // they ARE the first three cards, and none of them starts a load
       const head = top3();
@@ -3676,8 +3751,14 @@
       });
       loads.push(acc);
       must(loads.length === 3, d.truck + ' makes ' + loads.length + ' loads, not three');
-      loads.forEach((g, i) => must(g === cap,
+      // THE LAST LOAD IS WHAT IS LEFT, not a full one: six orders in, the
+      // third trip is still being built and holds only the order that
+      // started it. The two trips BEHIND it are the ones that had to come
+      // out exactly full, and they are what this step is really about.
+      loads.slice(0, -1).forEach((g, i) => must(g === cap,
         'load ' + (i + 1) + ' carries ' + g + ' gal, not ' + cap));
+      must(loads[2] > 0 && loads[2] <= cap,
+        'the third load carries ' + loads[2] + ' gal, which no trip can');
 
       // asked once per load created, never for an order that joins one
       must(asked.length === 2,
@@ -3919,9 +4000,21 @@
       }
       const was = sp2Loads(k).n;
       must(was >= 3, 'only ' + was + ' loads before the trailer');
-      sp2AddTrailer('TR-200', k); await settle(800);
+      // A BAY HOLDS ONE GRADE, so a trailer buys room AND grade slots, and a
+      // drop of three grades needs both (Pavan, 2026-12-22). Hitched to the
+      // two-bay TR-200 a bobtail has five bays, and three of them are full of
+      // load one's three grades before the trailer is reached — two bays left
+      // for three grades, so the loads cannot merge however many gallons are
+      // free. The three-bay trailers can, and do: four loads become two. This
+      // is the rig the merge is demonstrated on.
+      const trl = 'TR-410';
+      must(SP2_TRAILERS[trl].caps.length >= 3,
+        trl + ' has ' + SP2_TRAILERS[trl].caps.length + ' bays, too few to merge a three-grade load');
+      sp2AddTrailer(trl, k); await settle(800);
       const now = sp2Loads(k).n;
-      must(now < was, was + ' loads are still ' + now + ' with 3,000 gal behind the truck');
+      must(now < was, was + ' loads are still ' + now + ' with ' +
+        SP2_TRAILERS[trl].caps.reduce((a, c) => a + c, 0).toLocaleString() +
+        ' gal and ' + SP2_TRAILERS[trl].caps.length + ' more bays behind the truck');
       const toast = (q('#sp2Toast') || { textContent:'' }).textContent;
       must(/loads become/.test(toast), 'the toast reads "' + toast + '"');
       // every load still fits its bays, and the tanks match load one

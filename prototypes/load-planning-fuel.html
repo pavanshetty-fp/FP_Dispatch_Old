@@ -5587,15 +5587,43 @@ var SP2_REFUSE_IDS = [];
       SP2_DRIVERS[k].shift = 'e5';            // 05:00–13:00, the run's own shift
       var G = sp2ClassProds(SP2_TRUCKS[SP2_DRIVERS[k].truck].type, false);
       var bay = SP2_TRUCKS[SP2_DRIVERS[k].truck].comps.map(function (c) { return c.cap; });
+      // A TANK WAGON DROP IS THREE TO SIX PRODUCTS (Pavan's standing rule for
+      // this use case), AND THE FIRST THREE STILL FILL THE TRUCK EXACTLY
+      // (Pavan, 2026-12-22). Cut as one grade an order, the three orders did
+      // fill the three bays — but every card on the demo read as a single
+      // product, which is not what a tank wagon does and not what the rest of
+      // the day looks like.
+      //
+      // The two rules are only in tension if an order has to own a bay. It
+      // does not: three orders each carrying the same three grades in
+      // different amounts still come to exactly one bayful each, because a
+      // bay takes the same grade from every order that brings it. The sums
+      // are what matters, and they are the bays:
+      //   C1  500 + 400 + 300 = 1,200     C2  400 + 300 + 200 = 900
+      //   C3  300 + 200 + 200 = 700                     — 2,800 gal, exactly
+      // Every load after it is cut the same way: its own gallons, spread over
+      // three grades, landing in bays it can pack into.
+      var cut3 = function (a, b, c, g) {
+        return [{ p:G[g[0]], q:a }, { p:G[g[1]], q:b }, { p:G[g[2]], q:c }];
+      };
       var day = [
-        { L:1, t:5 * 60 + 20, ls:[{ p:G[0], q:bay[0] }] },
-        { L:1, t:5 * 60 + 25, ls:[{ p:G[1], q:bay[1] }] },
-        { L:1, t:5 * 60 + 30, ls:[{ p:G[2], q:bay[2] }] },
-        { L:2, t:5 * 60 + 35, ls:[{ p:G[7], q:bay[0] }] },
-        { L:2, t:5 * 60 + 40, ls:[{ p:G[8], q:bay[1] }, { p:G[9], q:bay[2] }] },
-        { L:3, t:5 * 60 + 45, ls:[{ p:G[3], q:bay[0] }, { p:G[4], q:800 }] },
-        { L:4, t:5 * 60 + 50, ls:[{ p:G[11], q:1500 }] },   // behind a trailer
-        { L:4, t:5 * 60 + 55, ls:[{ p:G[12], q:1500 }] },
+        { L:1, t:5 * 60 + 20, ls:cut3(500, 400, 300, [0, 1, 2]) },   // 1,200
+        { L:1, t:5 * 60 + 25, ls:cut3(400, 300, 200, [0, 1, 2]) },   //   900
+        { L:1, t:5 * 60 + 30, ls:cut3(300, 200, 200, [0, 1, 2]) },   //   700
+        // LOAD 2 CARRIES LOAD 1'S GRADES, so that hitching a trailer can
+        // actually merge the two (Pavan, 2026-12-22: "if multiple loads can
+        // be converted into a single load depending on the trailer ... reduce
+        // the number of load orders"). A bay holds one grade, so two loads of
+        // three DIFFERENT grades need six bays and a hitched bobtail has
+        // five: the merge was arithmetically impossible and the toast had
+        // nothing to announce. On the same three grades the two trips pack
+        // into five bays with room over, and the trailer does what it is
+        // hitched for.
+        { L:2, t:5 * 60 + 35, ls:cut3(500, 400, 300, [0, 1, 2]) },   // 1,200
+        { L:2, t:5 * 60 + 40, ls:cut3(700, 500, 400, [0, 1, 2]) },   // 1,600
+        { L:3, t:5 * 60 + 45, ls:cut3(1000, 600, 400, [3, 4, 5]) },  // 2,000
+        { L:4, t:5 * 60 + 50, ls:cut3(700, 500, 300, [11, 12, 13]) },// 1,500
+        { L:4, t:5 * 60 + 55, ls:cut3(700, 500, 300, [11, 12, 13]) },// 1,500
         // TWO THE TRUCK CANNOT TAKE (Pavan, 2026-12-22), sitting right under
         // the run so the refusals are a step of the demo and not something
         // to go hunting for. The first is the near miss: three products, two
