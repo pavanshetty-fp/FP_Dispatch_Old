@@ -2625,6 +2625,13 @@ select.sp2-dt-c{padding-right:26px;
   background:var(--fp-outline-1);}
 .sp2-dg-body .sp2-vrow:last-child{margin-bottom:0;}
 .sp2-dg-body .sp2-vclust:last-child .sp2-vrow:last-child{margin-bottom:0;}
+/* ONE TAB PER LOAD (Pavan, 2026-12-22): the day, said on the truck itself.
+   It sits under the drawing and over the compartments, because it names what
+   both of them are showing. A later load is a plan and not a rack, so its
+   table is read and not worked on. */
+.sp2-ld-tabs{align-self:flex-start;margin:0 0 12px;flex:0 0 auto;}
+.sp2-ld-tabs .sp2-seg-btn{height:28px;padding:0 10px;font-size:13px;gap:6px;}
+.sp2-two-l.plan button,.sp2-two-l.plan input{pointer-events:none;opacity:.55;}
 .sp2-seg-btn:disabled{opacity:.4;cursor:not-allowed;}
 .sp2-seg-btn:disabled:hover{background:transparent;color:var(--fp-ink-3);}
 /* ── the order card ────────────────────────────────────── */
@@ -3341,6 +3348,8 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-v2-pin{cursor:default;}
 .sp2-v2-map-f{padding:0 10px 7px;font-size:11px;color:var(--fp-ink-3);
   text-align:center;}
+/* past what the driver has left is a warning, not a reading (2026-12-22) */
+.sp2-v2-map-f.over{color:var(--status-caution);font-weight:500;}
 .sp2-v2-map-none{flex:1;display:flex;align-items:center;justify-content:center;
   padding:16px 10px;font-size:12px;color:var(--fp-ink-3);text-align:center;}
 /* The product column was taking room the readings and the controls needed.
@@ -5344,6 +5353,8 @@ var SP2_LADDER = [100, 100, 95, 95, 80, 80, 70, 70, 20, 20, 10, 10];
 var SP2_LADDER_IDS = [];
 // BT-34's day past its first load: loads 2, 3 and 4, in the order they run
 var SP2_FIRST_RUN_IDS = [];
+// and the two it cannot take: one product of three wrong, then nothing right
+var SP2_REFUSE_IDS = [];
 (function buildTheDemoLadder() {
   var free = Object.keys(SP2_DRIVERS).filter(function (k) {
     var d = SP2_DRIVERS[k];
@@ -5423,14 +5434,23 @@ var SP2_FIRST_RUN_IDS = [];
   // id was still blank was measured against a window that was not its own:
   // one of these came out of the seeder reading "too far to make the window"
   // the moment it was given a number. The id goes on first, then the test.
-  var placeAt = function (k, lines, t, taken, from, id) {
+  // FAR ENOUGH OUT TO BE A DAY (Pavan, 2026-12-22: three loads should run
+  // about twelve hours). Cut to the nearest yards the rack could reach, the
+  // whole eight-order day came to under eight hours — five minutes out, drop,
+  // five minutes back. Each of these eight holds a minute of its own, so
+  // nothing about where they are decides where they read in the column any
+  // more, and they are cut to the FARTHEST stop the delivery window still
+  // allows instead. The window is what keeps it honest: a stop the truck
+  // cannot reach in time is still refused.
+  var placeAt = function (k, lines, t, taken, from, id, far) {
     var d = SP2_DRIVERS[k];
     var cands = SP2_SHIPTOS
       .filter(function (st) {
         return sp2InRegion(d.hub, st[1]) && taken.indexOf(st[0]) < 0;
       })
       .map(function (st) {
-        return { st:st, mi: from ? sp2Leg(from, st[0])
+        return { st:st, mi: far ? -sp2Trip({ ship:st[0], addr:st[1] }, k).mi
+                          : from ? sp2Leg(from, st[0])
                                  : sp2FromTerminal({ ship:st[0], addr:st[1] }, k) };
       })
       .sort(function (a, b) { return a.mi - b.mi; });
@@ -5487,10 +5507,17 @@ var SP2_FIRST_RUN_IDS = [];
     // it. The whole run is cut ahead of the day's rush, one card after
     // another, so a demo never has to go looking for the next order.
     //
-    //   05:20 · 05:25 · 05:30   load 1 — one bay each, 1,200 + 900 + 700
-    //   05:35 · 05:40            load 2 — 1,200, then 900 + 700 in one order
-    //   05:45                    load 3 — 2,800 in a single order
+    //   05:20 · 05:25 · 05:30   load 1 — one bay each, 1,200 + 900 + 700, full
+    //   05:35 · 05:40            load 2 — 1,200, then 900 + 700, full again
+    //   05:45                    load 3 — one order of 2,000: NOT full
     //   05:50 · 05:55            load 4 — 1,500 and 1,500: half a TR-200 each
+    //
+    // Each load carries its own grades, and load three is left short. The
+    // tabs draw the truck a load at a time, and three tabs showing the same
+    // three bays full of the same three fuels is three pictures of one
+    // truck. Load three reads 1,200 and 800 in two bays with the third
+    // standing empty — "if I create load 1 it will be full, and if I create
+    // load 2 it will be less".
     //
     // Eight slots, no two alike. Two orders of one load cannot share a minute
     // — a truck cannot be at two yards at once, and the drop is refused with
@@ -5507,15 +5534,28 @@ var SP2_FIRST_RUN_IDS = [];
     // column shows a load as a set rather than as two unrelated cards.
     if (n === 0 && lines.length === 3) {
       SP2_DRIVERS[k].shift = 'e5';            // 05:00–13:00, the run's own shift
+      var G = sp2ClassProds(SP2_TRUCKS[SP2_DRIVERS[k].truck].type, false);
+      var bay = SP2_TRUCKS[SP2_DRIVERS[k].truck].comps.map(function (c) { return c.cap; });
       var day = [
-        { L:1, t:5 * 60 + 20, take:[0] },
-        { L:1, t:5 * 60 + 25, take:[1] },
-        { L:1, t:5 * 60 + 30, take:[2] },
-        { L:2, t:5 * 60 + 35, take:[0] },
-        { L:2, t:5 * 60 + 40, take:[1, 2] },
-        { L:3, t:5 * 60 + 45, take:[0, 1, 2] },
-        { L:4, t:5 * 60 + 50, qty:1500 },     // behind a trailer
-        { L:4, t:5 * 60 + 55, qty:1500 }
+        { L:1, t:5 * 60 + 20, ls:[{ p:G[0], q:bay[0] }] },
+        { L:1, t:5 * 60 + 25, ls:[{ p:G[1], q:bay[1] }] },
+        { L:1, t:5 * 60 + 30, ls:[{ p:G[2], q:bay[2] }] },
+        { L:2, t:5 * 60 + 35, ls:[{ p:G[7], q:bay[0] }] },
+        { L:2, t:5 * 60 + 40, ls:[{ p:G[8], q:bay[1] }, { p:G[9], q:bay[2] }] },
+        { L:3, t:5 * 60 + 45, ls:[{ p:G[3], q:bay[0] }, { p:G[4], q:800 }] },
+        { L:4, t:5 * 60 + 50, ls:[{ p:G[11], q:1500 }] },   // behind a trailer
+        { L:4, t:5 * 60 + 55, ls:[{ p:G[12], q:1500 }] },
+        // TWO THE TRUCK CANNOT TAKE (Pavan, 2026-12-22), sitting right under
+        // the run so the refusals are a step of the demo and not something
+        // to go hunting for. The first is the near miss: three products, two
+        // of which this bobtail carries all day, and one it is not placarded
+        // for — an order is a whole order, so the whole thing is refused and
+        // the refusal has to say which product did it. The second is the
+        // plain case: nothing on it can ride, so it reads under
+        // "Incompatible products" and says so when it is pulled.
+        { L:5, t:5 * 60 + 56, ls:[{ p:G[0], q:600 }, { p:'CLR DSL', q:500 },
+                                  { p:'Jet A', q:400 }] },
+        { L:5, t:5 * 60 + 58, ls:[{ p:'Jet A', q:900 }, { p:'Avgas 100LL', q:600 }] }
       ];
       var ids = day.map(function (sl, i) { return 'D-' + (5157320 + i); });
       // A STOP IS TAKEN FOR THE LOAD, NOT FOR THE DAY. This hub works ten
@@ -5527,9 +5567,7 @@ var SP2_FIRST_RUN_IDS = [];
       var taken = [], last = null, cut = [], load = 0;
       day.forEach(function (sl) {
         if (sl.L !== load) { load = sl.L; taken = []; }
-        var ls = sl.take ? sl.take.map(function (i) { return lines[i]; })
-                         : [{ p:lines[0].p, q:sl.qty }];
-        var o = placeAt(k, ls, sl.t, taken, last, ids[cut.length]);
+        var o = placeAt(k, sl.ls, sl.t, taken, last, ids[cut.length], true);
         if (!o) return;
         taken.push(o.ship);
         last = o.ship;
@@ -5541,9 +5579,10 @@ var SP2_FIRST_RUN_IDS = [];
           o.type = SP2_TYPES[i % SP2_TYPES.length];
           o.fitRig = k;
           SP2_ORDERS.push(o);
-          // only load 1 is a rung of the fill ladder; the rest are the day
-          // that follows it
-          (i < 3 ? SP2_LADDER_IDS : SP2_FIRST_RUN_IDS).push(o.id);
+          // only load 1 is a rung of the fill ladder; the five after it are
+          // the day that follows, and the last two are the ones it refuses
+          (i < 3 ? SP2_LADDER_IDS
+                 : i < 8 ? SP2_FIRST_RUN_IDS : SP2_REFUSE_IDS).push(o.id);
         });
         SP2_DRIVERS[k].demo = n;
         return;
@@ -12441,14 +12480,27 @@ function sp2TrailerPop(btn, k) {
     }).join('');
   sp2PopAt('sp2TrlPop', btn);
 }
+// HITCHING SAYS WHAT IT DID TO THE DAY (Pavan, 2026-12-22). A trailer is not
+// just more room: the loads are cut on what the rig can carry in one trip, so
+// putting 3,000 gal behind the truck can turn three trips into two. That is
+// the point of hitching one, and it happened silently — the day re-cut itself
+// under the dispatcher while the toast said only that a trailer was on. It
+// now counts the trips before and after and says so.
 function sp2AddTrailer(trl, k) {
   k = k || sp2TrlFor || sp2Driver;
   var d = SP2_DRIVERS[k];
+  var was = sp2Loads(k).n;
   d.trailer = trl;
   d.tload = SP2_TRAILERS[trl].caps.map(function () { return { p:'', q:0 }; });
+  var now = sp2Loads(k).n;
+  if (now < was) sp2Rerack(k);     // trips merged, so trip one is racked afresh
+  sp2LoadTab = 1;
   document.getElementById('sp2TrlPop').classList.remove('on');
   sp2Render();
-  sp2Toast(trl + ' hitched to ' + d.truck, 'ok');
+  sp2Toast(trl + ' hitched to ' + d.truck +
+    (now < was
+      ? ' \u00b7 ' + was + ' loads become ' + (now === 1 ? 'one' : now)
+      : ''), 'ok');
 }
 function sp2DropTrailer(k) {
   var d = SP2_DRIVERS[k || sp2Driver], had = d.trailer;
@@ -12852,7 +12904,69 @@ function sp2WhyNot(k, prods, ids) {
 // One product per compartment — the rule only bends for a blend, and none of
 // these are blends. So a line fills what already holds it, then takes an empty.
 // Every compartment on the rig, rear to front, as somewhere to put fuel.
+// WHICH LOAD THE TRUCK IS SHOWING (Pavan, 2026-12-22). The compartments on
+// the screen are load one's — the rack as it stands, the tanks the table
+// edits. A later load is not racked yet: the truck runs load one, comes back
+// to the terminal and is racked again, so what it holds on load two is worked
+// out from that load's own orders packed into empty tanks, the way a drop
+// would pack them.
+//
+// Both pictures are drawn by the same two functions, the drawing and the
+// table, each of which reads sp2Cells several levels down. Rather than thread
+// a load number through all of that, the load being DRAWN is said here and
+// sp2Cells answers for it; it is zero everywhere else, so every fit, room and
+// capacity reading still reads the rack itself.
+var sp2LoadTab = 1;        // the tab the open rig is showing
+var sp2ShowLoad = 0;       // 0 = the rack; n = load n, worked out
+function sp2AtLoad(n, fn) {
+  var was = sp2ShowLoad;
+  sp2ShowLoad = n > 1 ? n : 0;
+  try { return fn(); } finally { sp2ShowLoad = was; }
+}
+// the rig's orders split into the loads they ride, in the order the day runs
+function sp2LoadOrders(k) {
+  var l = sp2Loads(k), out = [], cur = [];
+  SP2_ORDERS.filter(function (o) { return o.driver === k; }).sort(sp2RtCmp(k))
+    .forEach(function (o) {
+      if (cur.length && l.breaks.some(function (b) { return b.id === o.id; })) {
+        out.push(cur); cur = [];
+      }
+      cur.push(o);
+    });
+  if (cur.length) out.push(cur);
+  return out;
+}
+function sp2LoadCells(k, n) {
+  var cells = sp2BareCells(k);
+  (sp2LoadOrders(k)[n - 1] || []).forEach(function (o) { sp2PourInto(cells, o); });
+  return cells;
+}
+// THE RACK HAS TO FOLLOW THE CUT. Load one's compartments are the real tanks,
+// the ones the table edits — but which orders ride load one is decided by what
+// the rig can carry in one trip, and hitching a trailer changes that. Five
+// orders landed on load one while only the first three were in the tanks, so
+// the tab read 5,600 gal over a truck holding 2,800. Re-racking lays load
+// one's orders into the tanks again, the way a drop would, so the picture and
+// the number are one thing. Fuel nobody ordered — a topped-off compartment —
+// is not carried over: the trip it was poured for is not this trip.
+function sp2Rerack(k) {
+  var d = SP2_DRIVERS[k], fresh = sp2LoadCells(k, 1), at = 0;
+  d.load.forEach(function (l, i) {
+    var c = fresh[at++];
+    l.p = c ? c.l.p : ''; l.q = c ? c.l.q : 0; l.by = c ? c.l.by : [];
+  });
+  (d.tload || []).forEach(function (l, i) {
+    var c = fresh[at++];
+    l.p = c ? c.l.p : ''; l.q = c ? c.l.q : 0; l.by = c ? c.l.by : [];
+  });
+}
+function sp2PickLoad(e, n) {
+  e.stopPropagation();
+  sp2LoadTab = n;
+  sp2Render();
+}
 function sp2Cells(k) {
+  if (sp2ShowLoad > 1) return sp2LoadCells(k, sp2ShowLoad);
   var d = SP2_DRIVERS[k], out = [];
   SP2_TRUCKS[d.truck].comps.forEach(function (c, i) { out.push({ cap:c.cap, l:d.load[i], u:'truck', i:i }); });
   if (d.trailer) SP2_TRAILERS[d.trailer].caps.forEach(function (c, i) {
@@ -12992,7 +13106,7 @@ function sp2Drop(e, unit, idx, k) {
   var room = cap - SP2_ORDERS.filter(function (o) { return o.driver === k; })
                              .reduce(function (a, o) { return a + sp2Gal(o); }, 0);
   var loaded = [], gal = 0, shortOf = [], held = [], over = [], last = null;
-  var clashes = [], lastT = null;
+  var clashes = [], wrong = [], lastT = null;
   // what was placed, and whether it was already this rig's — so a drop that
   // turns out to go nowhere can be put back exactly as it was, ticks included
   var placed = [], wasPicked = {};
@@ -13018,7 +13132,23 @@ function sp2Drop(e, unit, idx, k) {
     // a block onto its own truck. Planning it is placing it in the
     // compartments, not handing it to a driver who already has it, so its
     // gallons are not taken off the room a second time.
+    // AN ORDER IS A WHOLE ORDER, AND THE DROP NEVER ASKED (Pavan, 2026-12-22).
+    // Nothing on the way in tested what the rig may carry: the tanks took
+    // whatever of the order they could hold and the rest quietly vanished, so
+    // three products — two of them ordinary for this bobtail and 400 gal of
+    // Jet A, which it is not placarded for — went on as a 1,500 gal load with
+    // no word said. The column has always known this (it is why there is an
+    // "Incompatible products" list), but the column is not the only way an
+    // order reaches a truck. One grade the rig cannot carry stops the order.
+    //
+    // WHAT IT MAY CARRY, NOT WHAT IS IN THE TANKS. The test is the placard,
+    // not the free bays: a full truck can carry anything it is plumbed for,
+    // it just has to come back to the rack first, and that is the second
+    // load's job. Asking "is there a bay free" here refused the fourth order
+    // of the day with "no bay free" and never offered the second load at all.
     var mine = o.driver === k;
+    if (!mine && !o.prods.every(function (pr) { return sp2RigPlumbed(k, pr.p); }))
+      return wrong.push(o);
     if (mine && sp2OnRig(k, o.id)) return;
     if (!mine && sp2Gal(o) > room) return over.push(o);
     var r = sp2PackInto(k, o.prods, n === 0 ? unit : 'auto', n === 0 ? idx : -1, o.id);
@@ -13064,6 +13194,24 @@ function sp2Drop(e, unit, idx, k) {
   }
 
   if (loaded.length) { sp2Driver = k; sp2SelOrder = last; sp2Render(); }
+
+  // Said before the gallons, because what the rig may carry is settled before
+  // how much of it fits: a "no room" toast over an order the truck could never
+  // have taken points at the wrong thing.
+  if (wrong.length) {
+    sp2Driver = k;
+    sp2Render();
+    var bad = [];
+    wrong.forEach(function (o) {
+      o.prods.forEach(function (pr) {
+        if (!sp2RigPlumbed(k, pr.p) && bad.indexOf(pr.p) < 0) bad.push(pr.p);
+      });
+    });
+    var wn = sp2WhyNot(k, bad, wrong.map(function (o) { return o.id; }));
+    sp2Toast(wn.s, 'bad', wn.h);
+    sp2Shake(wrong.map(function (o) { return o.id; }));
+    if (!loaded.length) return;
+  }
 
   // What there was no room for. One of them is offered as a split, because a
   // dialog per order is a queue nobody asked for.
@@ -13153,14 +13301,62 @@ function sp2RigCap(k) {
 // tanks are not an overflow to be removed — they are the next load. This cuts
 // the run into loads in the sequence the route runs it, and says which stop
 // each new load begins at. (Pavan, 2026-12-15)
+// empty tanks, as the rig is built: the shape every load is packed into
+function sp2BareCells(k) {
+  var d = SP2_DRIVERS[k], cells = [];
+  SP2_TRUCKS[d.truck].comps.forEach(function (c, i) {
+    cells.push({ cap:c.cap, l:{ p:'', q:0, by:[] }, u:'truck', i:i });
+  });
+  if (d.trailer) SP2_TRAILERS[d.trailer].caps.forEach(function (c, i) {
+    cells.push({ cap:c, l:{ p:'', q:0, by:[] }, u:'trailer', i:i });
+  });
+  return cells;
+}
+// pour an order into a set of cells the way a drop would; returns what was
+// left over with nowhere to go
+function sp2PourInto(cells, o) {
+  var over = 0;
+  o.prods.forEach(function (pr) {
+    var left = pr.q;
+    [1, 2].forEach(function (pass) {
+      cells.forEach(function (c) {
+        if (!left) return;
+        var same = c.l.p === pr.p, empty = !c.l.p || c.l.q === 0;
+        if (pass === 1 ? !(same && c.l.q > 0) : !empty) return;
+        if (pass === 2) c.l.p = pr.p;
+        var take = Math.min(c.cap - c.l.q, left);
+        c.l.q += take; left -= take;
+        sp2ByAdd(c.l, o.id, take);
+      });
+    });
+    over += left;
+  });
+  return over;
+}
+// A LOAD IS WHAT THE TANKS CAN TAKE, NOT JUST WHAT THE GALLONS ADD UP TO
+// (Pavan, 2026-12-22). The cut counted gallons against capacity, and one bay
+// holds one product: five orders worth 5,600 gal landed on a 5,800 gal rig
+// whose bays could only take 4,900 of them, and 700 gal fell out of the
+// picture. An order that cannot be poured into the load being built starts
+// the next one — which is the same rule the second-load question has always
+// used for the first trip, now read the same way for every trip.
 function sp2Loads(k) {
   var cap = sp2RigCap(k);
   var rs = SP2_ORDERS.filter(function (o) { return o.driver === k; }).sort(sp2RtCmp(k));
-  var breaks = [], run = 0, n = 1;
+  var breaks = [], run = 0, n = 1, cells = sp2BareCells(k);
   rs.forEach(function (o) {
     var g = sp2Gal(o);
+    var tight = JSON.parse(JSON.stringify(cells));
     // a stop bigger than the whole truck still starts its own load
-    if (cap && run && run + g > cap) { breaks.push({ id:o.id, n:++n }); run = 0; }
+    var over = sp2PourInto(tight, o);
+    if (run && ((cap && run + g > cap) || over)) {
+      breaks.push({ id:o.id, n:++n });
+      run = 0;
+      cells = sp2BareCells(k);
+      sp2PourInto(cells, o);
+    } else {
+      cells = tight;
+    }
     run += g;
   });
   return { n:n, cap:cap, breaks:breaks,
@@ -13595,6 +13791,40 @@ function sp2Route(k) {
 
 // When the rig is back at the hub, and whether that is inside the shift.
 // The return leg always counts, and so does any waiting at the last stop.
+// HOW LONG THE DAY TAKES (Pavan, 2026-12-22). A run is not its stops: it is
+// the drive out of the terminal, the hose at each yard, the drive back to
+// rack the next load, and that again for every load. Every load starts and
+// ends at the terminal — the truck cannot carry trip two's fuel while it is
+// delivering trip one's — so a second load is not a few more stops, it is
+// another round trip. Three loads run most of a shift; a fourth runs past
+// the end of one, which is what the reading is for.
+function sp2RunTime(k) {
+  var groups = sp2LoadOrders(k);
+  if (!groups.length) return null;
+  var mins = 0, stops = 0;
+  groups.forEach(function (g) {
+    mins += sp2LoadOut(k);                       // racking, once a load
+    var from = null;
+    g.forEach(function (o) {
+      var out = sp2Trip(o, k);
+      mins += from ? sp2Drive(sp2Leg(from, o.ship), k) : (out ? out.min : 30);
+      mins += sp2OnSite(o, k);
+      from = o.ship;
+      stops++;
+    });
+    var back = sp2Trip(g[g.length - 1], k);      // and home to the rack
+    mins += back ? back.min : 30;
+  });
+  // AGAINST THE WHOLE SHIFT, NOT WHAT IS LEFT OF IT. This is the day being
+  // planned, not the day being dispatched: the run starts when the shift
+  // does. Measured against the hours still on the clock at half past six,
+  // a two-load day already read as past the shift, which says nothing about
+  // whether the day was plannable.
+  var d = SP2_DRIVERS[k], sh = SP2_SHIFTS[d.shift];
+  var span = sh ? sh.to - sh.from : 480;
+  return { mins:Math.round(mins), loads:groups.length, stops:stops,
+           left:span, over:Math.max(0, Math.round(mins) - span) };
+}
 function sp2RunEnd(k) {
   var rs = sp2Route(k);
   if (!rs.length) return null;
@@ -13917,6 +14147,27 @@ function sp2MapHtml(k, big) {
             '<line x1="3" y1="21" x2="10" y2="14"/></svg></button>' +
       '</div>' +
       canvas +
+      // HOW LONG THIS RUN TAKES, UNDER THE MAP THAT DRAWS IT (Pavan,
+      // 2026-12-22). The map showed where the truck goes and the route showed
+      // when each drop is due, and nothing said what the whole day comes to —
+      // which is the number that decides whether a fourth load is a plan or a
+      // wish. Every load is a round trip out of the terminal, so the count of
+      // loads is said beside the hours: it is why the number jumps the way it
+      // does. When it runs past what the driver has left, it says that too.
+      sp2RunFoot(k) +
+    '</div>';
+}
+function sp2RunFoot(k) {
+  var r = sp2RunTime(k);
+  if (!r) return '';
+  var hub = (SP2_DRIVERS[k].hub || '').replace(' Hub', '');
+  return '<div class="sp2-v2-map-f' + (r.over ? ' over' : '') + '" title="' +
+      'Racking, the drive out, the hose at each yard and the drive back, ' +
+      'for every load">' +
+      '\u2248 ' + sp2Dur(r.mins) + ' \u00b7 ' + r.loads + ' load' +
+      (r.loads === 1 ? '' : 's') + ' out of ' + hub + ' \u00b7 ' +
+      r.stops + ' stop' + (r.stops === 1 ? '' : 's') +
+      (r.over ? ' \u00b7 ' + sp2Dur(r.over) + ' past the shift' : '') +
     '</div>';
 }
 
@@ -15415,7 +15666,13 @@ function sp2LaneHtml(k) {
 
   var over = sp2Overload(k);
   var lds = sp2Loads(k), later = sp2LaterLoads(k);
-  var warn = lds.n < 2 ? '' :
+  // THE LOAD STRIP COMES OFF IN V3 (Pavan, 2026-12-22: "the bottom banner
+  // which is the two loads 2,800 gallons 4,000 gallons — we can remove it
+  // completely"). It said how many loads, how big each one is and what the
+  // run carries, then listed the later orders by number. The tabs under the
+  // truck say the first three on the truck itself, a load at a time, so the
+  // strip was the same day written twice. V2 keeps it.
+  var warn = (lds.n < 2 || sp2Ver === 'v3') ? '' :
     '<div class="sp2-over-warn loads">' +
       '<div class="sp2-over-head">' +
         '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
@@ -15474,6 +15731,27 @@ function sp2LaneHtml(k) {
       return '<button class="sp2-ico-sm' + (cls ? ' ' + cls : '') + '" title="' + title +
         '" onclick="' + onclick + '">' + svg + '</button>';
     };
+    // ONE TAB PER LOAD, UNDER THE TRUCK (Pavan, 2026-12-22). A truck making
+    // three trips was drawn once, holding the first trip's fuel, with the
+    // rest of the day written out underneath as a list of order numbers. The
+    // tabs put the day back on the truck itself: press Load 2 and the
+    // compartments show what it carries on load 2. Load one is the rack and
+    // can be worked on; a later load is a plan, so its table is shown and not
+    // edited — there is nothing in those tanks yet to edit.
+    var view = (sp2Ver === 'v3' && lds.n > 1) ? Math.min(sp2LoadTab, lds.n) : 1;
+    var ldTabs = (sp2Ver === 'v3' && lds.n > 1)
+      ? '<div class="sp2-seg sp2-ld-tabs" onclick="event.stopPropagation()">' +
+          sp2LoadOrders(k).map(function (g, i) {
+            var n = i + 1;
+            var gal = g.reduce(function (a, o) { return a + sp2Gal(o); }, 0);
+            return '<button class="sp2-seg-btn' + (view === n ? ' on' : '') + '" ' +
+              'title="What ' + d.truck + ' carries on load ' + n + '" ' +
+              'onclick="sp2PickLoad(event,' + n + ')">Load ' + n +
+              '<span class="sp2-seg-n">' + gal.toLocaleString() + ' gal</span></button>';
+          }).join('') +
+        '</div>'
+      : '';
+
     var bar =
       '<div class="sp2-v2-bar">' +
         '<button class="sp2-grip" title="Move this lane to where its space puts it" ' +
@@ -15558,10 +15836,15 @@ function sp2LaneHtml(k) {
             // the rig drawn, across the whole card, above what it holds
             '<div class="sp2-v2-art"><div class="sp2-rig-box">' +
               (sp2Ver === 'v3' ? '' : sp2RigRatio(k)) +
-              '<div class="sp2-rig-mid">' + sp2RigBareArt(k, 300) + '</div>' +
+              '<div class="sp2-rig-mid">' +
+                sp2AtLoad(view, function () { return sp2RigBareArt(k, 300); }) +
+              '</div>' +
             '</div></div>' +
+            ldTabs +
             '<div class="sp2-two-row">' +
-              '<div class="sp2-two-l">' + sp2CompTable(k) + '</div>' +
+              '<div class="sp2-two-l' + (view > 1 ? ' plan' : '') + '">' +
+                sp2AtLoad(view, function () { return sp2CompTable(k); }) +
+              '</div>' +
             '</div>' +
             sp2RigRoomFoot(k) +
           '</div>' +
@@ -16158,6 +16441,7 @@ function sp2Render(){
   // its lane to the top of the column, every time, not only at startup.
   if (sp2Driver !== sp2ShownRig) {
     sp2ShownRig = sp2Driver;
+    sp2LoadTab = 1;                  // a new rig opens on the load it is racking
     // after the frame, not during it: the drawing and the map settle their
     // heights first, and a scroll taken before that lands a few pixels out
     if (sp2Driver) requestAnimationFrame(function () { sp2ShowSelected(); });

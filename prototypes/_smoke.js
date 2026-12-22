@@ -3687,6 +3687,151 @@
       await resetDay();
     });
 
+    // THE DAY IS SAID ON THE TRUCK (Pavan, 2026-12-22): one tab per load, the
+    // trailer announcing what it did to the cut, the two orders the rig may
+    // not carry, and how long the whole thing takes.
+    await astep('a tab per load, and each one draws its own truck', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const k = sp2OpenRig();
+      sp2Driver = null; sp2Render(); await settle(300);
+      sp2PickDriver(k); await settle(800);
+      const d = SP2_DRIVERS[k];
+      const run = SP2_LADDER_IDS.concat(SP2_FIRST_RUN_IDS)
+        .map(id => SP2_ORDERS.filter(o => o.id === id)[0])
+        .filter(o => o && o.fitRig === k).sort((a, b) => a.t - b.t);
+
+      must(!qa('.sp2-ld-tabs').length, 'one load, and the tabs are already up');
+      for (const o of run.slice(0, 6)) {
+        must(await putOn(k, o), o.id + ' would not go on ' + d.truck);
+        if (q('#sp2CfmScrim.on')) q('#sp2CfmOk').click();
+        await settle(400);
+      }
+      const tabs = qa('.sp2-ld-tabs .sp2-seg-btn');
+      must(tabs.length === sp2Loads(k).n,
+        tabs.length + ' tabs for ' + sp2Loads(k).n + ' loads');
+      must(!qa('.sp2-over-warn.loads').length,
+        'the load strip is still under the table in V3');
+
+      // every tab's gallons are that load's, and its bays hold them
+      sp2LoadOrders(k).forEach((g, i) => {
+        const want = g.reduce((a, o) => a + sp2Gal(o), 0);
+        must(tabs[i].textContent.indexOf(want.toLocaleString()) >= 0,
+          'tab ' + (i + 1) + ' reads "' + tabs[i].textContent + '", not ' + want + ' gal');
+        const held = sp2LoadCells(k, i + 1).reduce((a, c) => a + c.l.q, 0);
+        must(held === want,
+          'load ' + (i + 1) + ' holds ' + held + ' of its ' + want + ' gal in the bays');
+      });
+
+      // load one IS the rack; a later load is shown and not worked on
+      const rack = sp2Cells(k).reduce((a, c) => a + c.l.q, 0);
+      must(rack === sp2LoadCells(k, 1).reduce((a, c) => a + c.l.q, 0),
+        'the tanks hold ' + rack + ' gal, which is not load one');
+      sp2PickLoad({ stopPropagation() {} }, 2); await settle(500);
+      must(q('.sp2-two-l.plan'), 'load two can still be edited');
+      sp2PickLoad({ stopPropagation() {} }, 1); await settle(400);
+      must(!q('.sp2-two-l.plan'), 'load one cannot be edited');
+      must(sp2Cells(k).reduce((a, c) => a + c.l.q, 0) === rack,
+        'looking at load two changed the tanks');
+      await resetDay();
+    });
+
+    await astep('hitching a trailer says what it did to the day', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const k = sp2OpenRig();
+      sp2PickDriver(k); await settle(700);
+      const run = SP2_LADDER_IDS.concat(SP2_FIRST_RUN_IDS)
+        .map(id => SP2_ORDERS.filter(o => o.id === id)[0])
+        .filter(o => o && o.fitRig === k).sort((a, b) => a.t - b.t);
+      for (const o of run.slice(0, 7)) {
+        must(await putOn(k, o), o.id + ' would not go on');
+        if (q('#sp2CfmScrim.on')) q('#sp2CfmOk').click();
+        await settle(380);
+      }
+      const was = sp2Loads(k).n;
+      must(was >= 3, 'only ' + was + ' loads before the trailer');
+      sp2AddTrailer('TR-200', k); await settle(800);
+      const now = sp2Loads(k).n;
+      must(now < was, was + ' loads are still ' + now + ' with 3,000 gal behind the truck');
+      const toast = (q('#sp2Toast') || { textContent:'' }).textContent;
+      must(/loads become/.test(toast), 'the toast reads "' + toast + '"');
+      // every load still fits its bays, and the tanks match load one
+      sp2LoadOrders(k).forEach((g, i) => {
+        const want = g.reduce((a, o) => a + sp2Gal(o), 0);
+        must(sp2LoadCells(k, i + 1).reduce((a, c) => a + c.l.q, 0) === want,
+          'load ' + (i + 1) + ' strands gallons after the merge');
+      });
+      must(sp2Cells(k).reduce((a, c) => a + c.l.q, 0) ===
+           sp2LoadCells(k, 1).reduce((a, c) => a + c.l.q, 0),
+        'the tanks were not re-racked when the loads merged');
+      SP2_DRIVERS[k].trailer = null; SP2_DRIVERS[k].tload = [];
+      await resetDay();
+    });
+
+    await astep('a grade the rig is not placarded for stops the whole order', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const k = sp2OpenRig();
+      sp2PickDriver(k); await settle(700);
+      must(SP2_REFUSE_IDS.length === 2,
+        SP2_REFUSE_IDS.length + ' orders cut for the refusals, not two');
+      for (const id of SP2_REFUSE_IDS) {
+        const o = SP2_ORDERS.filter(x => x.id === id)[0];
+        const bad = o.prods.filter(pr => !sp2RigPlumbed(k, pr.p));
+        must(bad.length, id + ' is something ' + SP2_DRIVERS[k].truck + ' can carry');
+        await putOn(k, o); await settle(600);
+        must(o.driver !== k, id + ' went on anyway');
+        must(sp2Cells(k).every(c => !c.l.q), 'part of ' + id + ' reached the tanks');
+        const toast = (q('#sp2Toast') || { textContent:'' }).textContent;
+        must(/not placarded/.test(toast), id + ' said "' + toast + '"');
+        bad.forEach(pr => must(toast.indexOf(pr.p) >= 0,
+          'the refusal never names ' + pr.p));
+      }
+      // one of the two is the near miss: most of it would have been fine
+      const near = SP2_ORDERS.filter(x => x.id === SP2_REFUSE_IDS[0])[0];
+      must(near.prods.length === 3 &&
+           near.prods.filter(pr => sp2RigPlumbed(k, pr.p)).length === 2,
+        'the near miss is not two products right and one wrong');
+      await resetDay();
+    });
+
+    await astep('the map says how long the run takes, and when it runs long', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const k = sp2OpenRig();
+      sp2PickDriver(k); await settle(700);
+      must(!sp2RunTime(k), 'an empty truck is already being given a run time');
+      const run = SP2_LADDER_IDS.concat(SP2_FIRST_RUN_IDS)
+        .map(id => SP2_ORDERS.filter(o => o.id === id)[0])
+        .filter(o => o && o.fitRig === k).sort((a, b) => a.t - b.t);
+      const seen = [];
+      for (const o of run.slice(0, 7)) {
+        must(await putOn(k, o), o.id + ' would not go on');
+        if (q('#sp2CfmScrim.on')) q('#sp2CfmOk').click();
+        await settle(380);
+        seen.push(sp2RunTime(k));
+      }
+      // it only ever grows, and a new load costs a round trip
+      seen.forEach((r, i) => { if (i) must(r.mins > seen[i - 1].mins,
+        'the run got shorter when order ' + (i + 1) + ' went on'); });
+      const jump = seen.filter((r, i) => i && r.loads > seen[i - 1].loads);
+      must(jump.length >= 2, 'the day never added a second and third load');
+
+      const last = seen[seen.length - 1];
+      must(last.loads >= 4, 'seven orders made only ' + last.loads + ' loads');
+      must(last.mins >= 11 * 60 && last.mins <= 14 * 60,
+        'four loads come to ' + sp2Dur(last.mins) + ', not something near twelve hours');
+      must(last.over > 0, 'four loads fit the shift, which they should not');
+      must(q('.sp2-v2-map-f.over'), 'the map foot never says it runs long');
+      must(/past the shift/.test(q('.sp2-v2-map-f').textContent),
+        'the foot reads "' + q('.sp2-v2-map-f').textContent + '"');
+      // one load is a day that fits
+      await resetDay();
+      sp2PickDriver(k); await settle(500);
+      for (const o of run.slice(0, 3)) { await putOn(k, o); await settle(350); }
+      const one = sp2RunTime(k);
+      must(one.loads === 1 && !one.over,
+        'one load already runs past the shift at ' + sp2Dur(one.mins));
+      await resetDay();
+    });
+
     // AN ORDER TOO BIG FOR THE ROOM IS NOT A CANDIDATE (Pavan, 2026-12-22).
     // It sinks with the fuel the rig cannot carry, before distance is read —
     // otherwise a 4,800 gal order two miles out outranks a 900 gal order two
