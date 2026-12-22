@@ -3687,6 +3687,69 @@
       await resetDay();
     });
 
+    // A LOAD IS NOT A STILL (Pavan, 2026-12-22). The tab says what the truck
+    // leaves the rack with; the rail under it says what the day does with
+    // that. A load carrying one order is the case that makes the point: the
+    // truck leaves full and comes back empty, and the tab used only ever to
+    // show the first half of it.
+    await astep('the rail walks a load from the rack to empty', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const k = sp2OpenRig();
+      sp2PickDriver(k); await settle(700);
+      must(!q('.sp2-ld-stops'), 'an empty truck is already showing a stop rail');
+
+      const run = SP2_LADDER_IDS.concat(SP2_FIRST_RUN_IDS)
+        .map(id => SP2_ORDERS.filter(o => o.id === id)[0])
+        .filter(o => o && o.fitRig === k).sort((a, b) => a.t - b.t);
+      for (const o of run.slice(0, 4)) {
+        must(await putOn(k, o), o.id + ' would not go on');
+        if (q('#sp2CfmScrim.on')) { q('#sp2CfmOk').click(); await settle(430); }
+        await settle(330);
+      }
+      const gal = (n, i) => sp2AtStop(k, n, i, () =>
+        sp2Cells(k).reduce((a, c) => a + c.l.q, 0));
+
+      // every load falls by what each stop takes off it, and ends at nothing
+      sp2LoadOrders(k).forEach((g, li) => {
+        const n = li + 1, stops = sp2LoadStops(k, n);
+        must(stops.length === g.length,
+          'load ' + n + ' has ' + g.length + ' orders and ' + stops.length + ' stops');
+        let was = gal(n, 0);
+        must(was === g.reduce((a, o) => a + sp2Gal(o), 0),
+          'load ' + n + ' does not leave the rack with its own gallons');
+        stops.forEach((r, i) => {
+          const now = gal(n, i + 1);
+          must(now < was, 'stop ' + (i + 1) + ' of load ' + n + ' took nothing off');
+          was = now;
+        });
+        must(was === 0, 'load ' + n + ' comes home with ' + was + ' gal still aboard');
+      });
+
+      // the one-order load: full, then empty, and nothing in between
+      const one = sp2LoadOrders(k).map((g, i) => ({ g:g, n:i + 1 }))
+        .filter(x => x.g.length === 1)[0];
+      must(one, 'no load in this day carries a single order');
+      must(gal(one.n, 0) === sp2Gal(one.g[0]) && gal(one.n, 1) === 0,
+        'load ' + one.n + ' reads ' + gal(one.n, 0) + ' then ' + gal(one.n, 1));
+
+      // and the drawing follows the rail, not just the table — it is painted
+      // twice and the second pass used to put the fuel back
+      const art = () => q('.sp2-v2-art .sp2-sv').innerHTML.length;
+      sp2PickLoad({ stopPropagation() {} }, 1); await settle(500);
+      const rack = art();
+      sp2PickStop({ stopPropagation() {} }, sp2LoadStops(k, 1).length);
+      await settle(650);
+      must(art() < rack, 'the drawing did not empty with the rail');
+      sp2PickLoad({ stopPropagation() {} }, 2); await settle(650);
+      must(art() !== rack, 'both load tabs draw the same truck');
+
+      // the tabs belong to the drawing, and nothing rules off an empty strip
+      must(q('.sp2-v2-art .sp2-ld-tabs'), 'the tabs are still under the rule');
+      must(q('.sp2-v2-art .sp2-ld-stops'), 'the rail is not with the tabs');
+      must(!q('.sp2-two .sp2-rig-foot'), 'the empty foot still rules off the card');
+      await resetDay();
+    });
+
     // INCOMPATIBLE IS THE PLACARD, NOT THE TANKS (Pavan, 2026-12-22, a rule):
     // "If I need to add more orders, it's obvious that it cannot be
     // incompatible products." A truck with no room left is not a truck that

@@ -2629,8 +2629,33 @@ select.sp2-dt-c{padding-right:26px;
    It sits under the drawing and over the compartments, because it names what
    both of them are showing. A later load is a plan and not a rack, so its
    table is read and not worked on. */
-.sp2-ld-tabs{align-self:flex-start;margin:0 0 12px;flex:0 0 auto;}
+.sp2-ld-tabs{align-self:flex-start;margin:0;flex:0 0 auto;}
+/* inside the drawing's box now, so they take its gutter, and the rule below
+   gets its air back (Pavan, 2026-12-22: "some padding from the line and the
+   segment control") */
+.sp2-v2-art .sp2-ld-tabs,.sp2-v2-art .sp2-ld-stops{margin:0 10px;}
+.sp2-v2-art .sp2-ld-tabs{margin-top:4px;}
+.sp2-v2-art>:last-child{margin-bottom:12px;}
 .sp2-ld-tabs .sp2-seg-btn{height:28px;padding:0 10px;font-size:13px;gap:6px;}
+/* THE DROPS OF THE LOAD, UNDER ITS TAB (Pavan, 2026-12-22). A rail, not a
+   second segmented control: the tabs pick which load, and this picks a moment
+   inside it, so it must not read as the same kind of choice. */
+.sp2-ld-stops{display:flex;align-items:center;flex-wrap:wrap;gap:6px;
+  margin:8px 0 0;flex:0 0 auto;align-self:flex-start;max-width:100%;}
+.sp2-ld-stops-l{font-size:11px;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--fp-ink-3);margin-right:2px;}
+.sp2-ld-stop{display:inline-flex;align-items:center;gap:5px;height:24px;
+  padding:0 9px;border:1px solid var(--fp-outline-1);border-radius:999px;
+  background:transparent;font:inherit;font-size:12px;color:var(--fp-ink-2);
+  cursor:pointer;white-space:nowrap;max-width:168px;overflow:hidden;
+  text-overflow:ellipsis;}
+.sp2-ld-stop:hover{background:var(--fp-surface-1a);color:var(--fp-ink-1);}
+.sp2-ld-stop.on{background:var(--fp-selected);border-color:var(--fp-emphasis);
+  color:var(--fp-ink-1);font-weight:500;}
+.sp2-ld-stop-n{display:inline-flex;align-items:center;justify-content:center;
+  width:15px;height:15px;border-radius:50%;background:var(--chip);
+  font-size:10px;font-weight:600;color:var(--fp-ink-2);flex:0 0 auto;}
+.sp2-ld-stop.on .sp2-ld-stop-n{background:var(--fp-emphasis);color:#fff;}
 .sp2-two-l.plan button,.sp2-two-l.plan input{pointer-events:none;opacity:.55;}
 .sp2-seg-btn:disabled{opacity:.4;cursor:not-allowed;}
 .sp2-seg-btn:disabled:hover{background:transparent;color:var(--fp-ink-3);}
@@ -12931,7 +12956,47 @@ function sp2WhyNot(k, prods, ids) {
 // sp2Cells answers for it; it is zero everywhere else, so every fit, room and
 // capacity reading still reads the rack itself.
 var sp2LoadTab = 1;        // the tab the open rig is showing
+var sp2LoadStop = 0;       // 0 = at the rack; i = after the i-th drop of that load
 var sp2ShowLoad = 0;       // 0 = the rack; n = load n, worked out
+var sp2ShowStop = 0;       // the drop sp2Cells answers for, when one is picked
+
+// A LOAD IS NOT A STILL (Pavan, 2026-12-22). The tab drew the truck as it
+// leaves the rack and stopped there, so a load with one order on it showed a
+// truck brim-full of fuel that has nowhere to go but the single yard it is
+// bound for — the tab said what was loaded and never what the day does with
+// it. The drops are what the load IS: pick one and the tanks read as they
+// stand after it, so the last drop shows what comes back empty and what
+// rides home.
+//
+// Not a second model of a truck. The depletion sheet already works every
+// gallon down to the order that put it there and takes that order's entries
+// out of the bays they actually sit in; this reads the same functions, so
+// the tab and the sheet can never disagree about the same truck.
+function sp2LoadCellsAt(k, n, stop) {
+  var d = SP2_DRIVERS[k];
+  var dl = sp2DepLoads(k, n - 1, stop);
+  var nT = SP2_TRUCKS[d.truck].comps.length;
+  var caps = SP2_TRUCKS[d.truck].comps.map(function (c) { return c.cap; })
+    .concat(d.trailer ? SP2_TRAILERS[d.trailer].caps : []);
+  return dl.load.concat(dl.tload).map(function (l, i) {
+    return { cap:caps[i], l:l, u:i < nT ? 'truck' : 'trailer', i:i < nT ? i : i - nT };
+  });
+}
+// the yard without its site suffix — "Arapahoe Schools — Bus Depot" is
+// "Arapahoe Schools" on a rail this narrow
+function sp2YardName(ship) {
+  return String(ship).split(/\s[\u2013\u2014-]\s/)[0];
+}
+// the stops of one load, for the rail and for the drawing
+function sp2LoadStops(k, n) {
+  return ((sp2DepSets(k)[n - 1] || { stops:[] }).stops) || [];
+}
+function sp2AtStop(k, n, stop, fn) {
+  var wl = sp2ShowLoad, ws = sp2ShowStop;
+  sp2ShowLoad = n; sp2ShowStop = stop;
+  try { return fn(); } finally { sp2ShowLoad = wl; sp2ShowStop = ws; }
+}
+function sp2PickStop(e, i) { e.stopPropagation(); sp2LoadStop = i; sp2Render(); }
 function sp2AtLoad(n, fn) {
   var was = sp2ShowLoad;
   sp2ShowLoad = n > 1 ? n : 0;
@@ -12977,9 +13042,11 @@ function sp2Rerack(k) {
 function sp2PickLoad(e, n) {
   e.stopPropagation();
   sp2LoadTab = n;
+  sp2LoadStop = 0;      // a new load is read from the rack forward
   sp2Render();
 }
 function sp2Cells(k) {
+  if (sp2ShowStop > 0) return sp2LoadCellsAt(k, sp2ShowLoad || 1, sp2ShowStop);
   if (sp2ShowLoad > 1) return sp2LoadCells(k, sp2ShowLoad);
   var d = SP2_DRIVERS[k], out = [];
   SP2_TRUCKS[d.truck].comps.forEach(function (c, i) { out.push({ cap:c.cap, l:d.load[i], u:'truck', i:i }); });
@@ -13644,6 +13711,38 @@ function sp2RigSvg(k, availPx) {
   return out;
 }
 
+// WHAT THE BAND IS SHOWING HAS TO SURVIVE THE REFIT (Pavan, 2026-12-22).
+// The drawing is painted straight from the driver's own load — not through
+// sp2Cells — and it is painted twice: once in the render, and again by
+// sp2FitRig the moment the lane's real width is known. The second pass read
+// the live rack, so a load tab or a picked drop lasted exactly one frame
+// before the tanks filled themselves back up. Both passes go through here
+// now, and the load being shown is stood in for the length of the draw.
+function sp2AtDep(k, li, n, fn) {
+  var d = SP2_DRIVERS[k], keep = d.load, keepT = d.tload, dl = sp2DepLoads(k, li, n);
+  d.load = dl.load; d.tload = dl.tload;
+  try { return fn(); } finally { d.load = keep; d.tload = keepT; }
+}
+function sp2BandArt(k, avail) {
+  var n = sp2Loads(k).n;
+  var on = sp2Ver === 'v3' && k === sp2Driver && n > 1;
+  var view = on ? Math.min(sp2LoadTab, n) : 1;
+  var at = on ? Math.min(sp2LoadStop, sp2LoadStops(k, view).length) : 0;
+  if (!on || (view === 1 && at === 0)) return sp2RigSvg(k, avail);
+  return sp2AtDep(k, view - 1, at, function () { return sp2RigSvg(k, avail); });
+}
+function sp2BandBareArt(k, wide) {
+  sp2RigBare = true;
+  var html = '<div class="sp2-rig" ondragover="sp2DragOver(event)" ' +
+      'ondragleave="sp2DragLeave(event)" ' +
+      'ondrop="sp2Drop(event,\'auto\',-1,\'' + k + '\')" data-k="' + k + '">' +
+    sp2BandArt(k, wide || 640) +
+    '<div class="sp2-drop-hint">Drop the order here to load it</div>' +
+  '</div>';
+  sp2RigBare = false;
+  return html;
+}
+
 var sp2RigBare = false;      // the drawing beside the table drops its numbers
 function sp2RigBareArt(k, wide) {
   sp2RigBare = true;
@@ -13686,7 +13785,7 @@ function sp2FitRig() {
   var had = [].slice.call(box.querySelectorAll('.sp2-sv'));
   if (had.length && Math.abs(+had[0].getAttribute('width') - avail) < 2) return;
   sp2RigBare = !!col;
-  var html = sp2RigSvg(box.dataset.k, avail);
+  var html = sp2BandArt(box.dataset.k, avail);
   sp2RigBare = false;
   box.insertAdjacentHTML('afterbegin', html);
   // a hitched rig is two drawings now, so every one of the old ones goes
@@ -14296,10 +14395,7 @@ function sp2DepLoads(k, li, n) {
 // reads the driver's load, so the depleted load stands in for a moment and
 // is put back whatever happens.
 function sp2DepArt(k, li, n, wide) {
-  var d = SP2_DRIVERS[k], keep = d.load, keepT = d.tload, dl = sp2DepLoads(k, li, n);
-  d.load = dl.load; d.tload = dl.tload;
-  try { return sp2RigBareArt(k, wide || 520); }
-  finally { d.load = keep; d.tload = keepT; }
+  return sp2AtDep(k, li, n, function () { return sp2RigBareArt(k, wide || 520); });
 }
 function sp2DepSum(k, li, n) {
   var dl = sp2DepLoads(k, li, n), ls = dl.load.concat(dl.tload);
@@ -14774,6 +14870,14 @@ function sp2RigRoomFoot(k) {
           r.free.toLocaleString() + ' gal</b> free</span>';
   // Two readings, not three: loaded said the same thing as scheduled on every rig
   // whose orders fit, and the compartment table is where the tanks are read.
+  //
+  // A RULE WITH NOTHING UNDER IT IS JUST A RULE (Pavan, 2026-12-22: "there is
+  // a line at the bottom that needs to be removed"). In V3 the foot's three
+  // readings have all moved — scheduled and free onto the truck's own bar,
+  // the load count onto the tabs — and the tools into the drawing's corner,
+  // so the line it draws across the bottom of the card was ruling off an
+  // empty strip. It is drawn only when it still has something to say.
+  if (!scheduled && !last && !act && v2) return '';
   // the readings lead the line; what is in hand and the marks close it
   return '<div class="sp2-rig-foot' + (loose ? ' acting' : '') + '">' +
       '<span class="sp2-rig-read">' + scheduled + last + '</span>' +
@@ -15768,6 +15872,35 @@ function sp2LaneHtml(k) {
         '</div>'
       : '';
 
+    // THE DROPS OF THE LOAD ON SHOW, UNDER ITS TAB (Pavan, 2026-12-22). The
+    // tab says what the truck leaves the rack with; the rail says what that
+    // turns into. Resting on a drop draws the tanks as they stand once it is
+    // off, which is the whole point of a load with one order on it: the
+    // truck leaves full and comes back empty, and the tab used only ever to
+    // show the first half of that. Shown wherever the tabs are, since it is
+    // the tab it belongs to.
+    var stops = (sp2Ver === 'v3' && lds.n > 1) ? sp2LoadStops(k, view) : [];
+    var at = Math.min(sp2LoadStop, stops.length);
+    var ldStops = stops.length
+      ? '<div class="sp2-ld-stops" onclick="event.stopPropagation()">' +
+          '<span class="sp2-ld-stops-l">After</span>' +
+          ['<button class="sp2-ld-stop' + (at === 0 ? ' on' : '') + '" ' +
+             'title="' + d.truck + ' as it leaves the rack on load ' + view + '" ' +
+             'onmouseenter="sp2PickStop(event,0)" onclick="sp2PickStop(event,0)">' +
+             'The rack</button>']
+            .concat(stops.map(function (r, i) {
+              var n = i + 1, off = sp2DepOff(k, view - 1, i);
+              return '<button class="sp2-ld-stop' + (at === n ? ' on' : '') + '" ' +
+                'title="' + r.o.ship + ' \u00b7 ' + off.toLocaleString() +
+                  ' gal off, so the tanks read as they stand once it is dropped" ' +
+                'onmouseenter="sp2PickStop(event,' + n + ')" ' +
+                'onclick="sp2PickStop(event,' + n + ')">' +
+                '<span class="sp2-ld-stop-n">' + n + '</span>' +
+                sp2YardName(r.o.ship) + '</button>';
+            })).join('') +
+        '</div>'
+      : '';
+
     var bar =
       '<div class="sp2-v2-bar">' +
         '<button class="sp2-grip" title="Move this lane to where its space puts it" ' +
@@ -15853,13 +15986,24 @@ function sp2LaneHtml(k) {
             '<div class="sp2-v2-art"><div class="sp2-rig-box">' +
               (sp2Ver === 'v3' ? '' : sp2RigRatio(k)) +
               '<div class="sp2-rig-mid">' +
-                sp2AtLoad(view, function () { return sp2RigBareArt(k, 300); }) +
+                // the band stands the shown load in for the length of the
+                // draw, so the picked load and the picked drop both hold
+                sp2BandBareArt(k, 300) +
               '</div>' +
-            '</div></div>' +
-            ldTabs +
+            '</div>' +
+              // THE TABS BELONG TO THE TRUCK, NOT TO THE TABLE (Pavan,
+              // 2026-12-22). They sat under the rule that divides the drawing
+              // from the compartments, which read them as a heading for the
+              // table — but they choose which load the TRUCK is drawn with.
+              // Above the rule, with air between them and it, they read as
+              // part of the drawing they change.
+              ldTabs + ldStops +
+            '</div>' +
             '<div class="sp2-two-row">' +
-              '<div class="sp2-two-l' + (view > 1 ? ' plan' : '') + '">' +
-                sp2AtLoad(view, function () { return sp2CompTable(k); }) +
+              '<div class="sp2-two-l' + (view > 1 || at > 0 ? ' plan' : '') + '">' +
+                (at > 0
+                  ? sp2AtStop(k, view, at, function () { return sp2CompTable(k); })
+                  : sp2AtLoad(view, function () { return sp2CompTable(k); })) +
               '</div>' +
             '</div>' +
             sp2RigRoomFoot(k) +
