@@ -687,6 +687,10 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-pill-ok{background:color-mix(in oklab,var(--status-success) 10%,transparent);color:var(--status-success);}
 .sp2-pill-warn{background:color-mix(in oklab,var(--status-caution) 10%,transparent);color:var(--status-caution);}
 .sp2-pill-bad{background:color-mix(in oklab,var(--status-failed) 10%,transparent);color:var(--status-failed);}
+/* V3 orders the column itself, so the sort menu has nothing left to offer */
+.sp2-fittog{display:none;}
+.sp2-body[data-ver="v3"] .sp2-sortwrap{display:none;}
+.sp2-body[data-ver="v3"] .sp2-fittog{display:inline-flex;}
 .sp2-pill-neutral{background:var(--chip);color:var(--fp-ink-3);}
 /* THE SHIFT IS PART OF THE NAME (Pavan, 2026-12-22: "there should be the
    shift mentioned along with the driver name"). Handing a truck over is
@@ -727,6 +731,22 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-vrow.scheduled .sp2-vnode{border-color:var(--status-success);}
 .sp2-vrow.unassigned .sp2-vnode{border-color:var(--status-caution);}
 .sp2-vgap{position:relative;height:22px;margin:0 0 10px 76px;display:flex;align-items:center;font-size:12px;color:var(--fp-ink-3);opacity:.8;}
+/* THE BAND OVER EACH TIME SET (Pavan, 2026-12-22). It starts left of the rail
+   and carries the column's own surface, so the line breaks where a new time
+   begins — which is the whole point of it: the sequence restarts here. */
+.sp2-vseq{position:relative;z-index:2;display:flex;align-items:center;gap:8px;
+  margin:0 0 9px 50px;padding:3px 0 3px 26px;background:var(--fp-surface-1b);
+  font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--fp-ink-3);white-space:nowrap;}
+.sp2-vseq>span{flex-shrink:0;}
+.sp2-vseq::after{content:'';flex:1 1 auto;height:1px;min-width:0;
+  background:var(--fp-stroke-hairline);}
+/* a group of its own carries its own rail, so the day does not read as one
+   unbroken sequence across a line it is not allowed to cross */
+.sp2-vt-g{position:relative;}
+.sp2-vt-g-rail{position:absolute;left:62px;top:0;bottom:0;width:1px;
+  background:var(--fp-outline-1);}
+.sp2-vt-g.x{padding-top:10px;}
 .sp2-vcard{flex:1;min-width:0;margin-left:22px;}
 /* Stops that share a minute are one moment: the time is written once at the
    top and a heavier line runs down the rail through every card under it, so
@@ -3872,7 +3892,7 @@ select.sp2-dt-c{padding-right:26px;
             <!-- Sort belongs beside the narrowing, not up in the head: both
                  are about THIS list, and the head is about the day.
                  (Pavan, 2026-12-17) -->
-            <div class="sp2-fltwrap">
+            <div class="sp2-fltwrap sp2-sortwrap">
               <button class="sp2-ico-tool" id="sp2SortBtn" onclick="sp2SortToggle(event)"
                 title="Sorted by time">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -3891,6 +3911,17 @@ select.sp2-dt-c{padding-right:26px;
                   title="Every driver’s orders together"><span class="sp2-tick">✓</span>Driver</button>
               </div>
             </div>
+            <!-- THE MATCH IS A READING, NOT AN ORDER (Pavan, 2026-12-22). The
+                 column's order is settled by time, the truck, the ground and
+                 the gallons, so the one thing left of "best match" is the
+                 number: its own switch, and it shows on every card at once. -->
+            <button class="sp2-ico-tool sp2-fittog" id="sp2FitTog" onclick="sp2FitToggle()"
+              title="Show how much of the free space each order fills">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="19" y1="5" x2="5" y2="19"/>
+                <circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+            </button>
             <span class="sp2-tools-rule" aria-hidden="true"></span>
             <div class="sp2-vsw" role="group" aria-label="Timeline">
               <button class="sp2-ico-tool" data-v="h" onclick="sp2SetView('h')" title="Horizontal timeline">
@@ -5312,6 +5343,12 @@ var sp2View = 'v';            // v vertical (the default) · h horizontal
 // the order number and carries the tank table itself.
 var sp2Card = 'c1';
 var sp2Sort = 'time';         // time · fit — fit ranks against the chosen rig
+// THE MATCH IS A READING, NOT AN ORDER (Pavan, 2026-12-22: "the showing of
+// match need not be a part of sorting — it can be a specific icon"). The
+// column's order is settled by the four validations below, so what is left of
+// "best match" is the number itself: how much of the free space an order
+// fills. Its own switch in the tool row turns it on, on every card at once.
+var sp2ShowFit = false;
 var sp2BlendOnly = false;     // narrow to orders carrying a blend
 var sp2AvailOrder = null;     // the Available order, held still while you work in it
 
@@ -5722,6 +5759,16 @@ function sp2Visible() {
   var byRig = function (sorted) {
     return sorted.sort(function (a, b) { return mine(a) - mine(b); });   // stable
   };
+  // THE FOUR VALIDATIONS, IN THIS ORDER (Pavan, 2026-12-22).
+  //  1 · time — the day runs earliest first, and nothing re-orders that
+  //  2 · the truck — within one minute, and most of this day shares a minute,
+  //      what this rig may legally carry comes before what it may not
+  //  3 · the ground — then whichever drop is nearest the point the run has
+  //      reached: the rack if nothing is on it yet, otherwise its last stop
+  //  4 · the gallons — fullest first, up to the room left; an order bigger
+  //      than the room cannot be moved onto this truck at all, so it sinks
+  if (sp2Ver === 'v3' && SP2_DRIVERS[sp2Driver])
+    return byRig(list.sort(sp2RankCmp(sp2Driver)));
   if (sp2Sort === 'fit')
     return byRig(list.sort(function (a, b) { return sp2FitScore(b) - sp2FitScore(a) || a.t - b.t; }));
   // By driver: every driver's orders together, in the order their day runs
@@ -5736,6 +5783,26 @@ function sp2Visible() {
       return a.t - b.t;
     }));
   return byRig(list.sort(function(a,b){ return a.t - b.t; }));
+}
+
+function sp2RankCmp(k) {
+  var free = sp2RigRoom(k).free;
+  var leg = {}, fit = {};
+  var mi = function (o) {
+    if (leg[o.id] === undefined) { var x = sp2PrevLeg(k, o); leg[o.id] = x ? x.mi : 1e9; }
+    return leg[o.id];
+  };
+  var ok = function (o) {
+    if (fit[o.id] === undefined) fit[o.id] = sp2OrderFits(k, o) ? 1 : 0;
+    return fit[o.id];
+  };
+  return function (a, b) {
+    return (a.t - b.t) ||
+           (ok(b) - ok(a)) ||
+           (mi(a) - mi(b)) ||
+           ((sp2Gal(a) > free ? 1 : 0) - (sp2Gal(b) > free ? 1 : 0)) ||
+           (sp2Gal(b) - sp2Gal(a));
+  };
 }
 
 // ══════════════════════════════════════════════════════════
@@ -6553,6 +6620,37 @@ function sp2Reach(k, o) {
            min: sp2Drive(reach, k), mph: sp2Mph(k), at:at, of:stops.length };
 }
 
+// WHERE THE RUN HAS REACHED, AND HOW FAR THE NEXT DROP IS (Pavan, 2026-12-22).
+// The first stop is measured from the rack the truck loads at, every stop
+// after it from the stop before it, and an order not on the run yet from the
+// point the run currently ends — which is the distance that says whether it is
+// on the way or a detour. Built once a render: sp2Route walks the whole day
+// and the column asks this of sixty cards.
+var sp2LegCache = null;
+function sp2Legs(k) {
+  if (sp2LegCache && sp2LegCache.k === k) return sp2LegCache;
+  var d = SP2_DRIVERS[k];
+  if (!d) return (sp2LegCache = { k:k, mi:{}, from:{}, tail:null, term:'' });
+  var rs = sp2Route(k), term = sp2Terminal(d.hub);
+  var mi = {}, from = {};
+  rs.forEach(function (r, i) {
+    mi[r.o.id]   = i ? sp2Leg(rs[i - 1].o.ship, r.o.ship) : sp2FromTerminal(r.o, k);
+    from[r.o.id] = i ? rs[i - 1].o.ship : term.name;
+  });
+  return (sp2LegCache = { k:k, mi:mi, from:from,
+    tail: rs.length ? rs[rs.length - 1].o.ship : null, term:term.name });
+}
+function sp2PrevLeg(k, o) {
+  if (!SP2_DRIVERS[k]) return null;
+  var L = sp2Legs(k);
+  if (L.mi[o.id] !== undefined)
+    return { mi:L.mi[o.id], from:L.from[o.id], on:true };
+  // the same yard the run already ends at is no drive at all
+  if (L.tail === o.ship) return { mi:0, from:L.tail, on:false };
+  return L.tail ? { mi:sp2Leg(L.tail, o.ship), from:L.tail, on:false }
+                : { mi:sp2FromTerminal(o, k), from:L.term, on:false };
+}
+
 function sp2Trip(o, k) {
   var d = SP2_DRIVERS[k || sp2Driver];
   if (!d) return null;
@@ -6690,7 +6788,7 @@ function sp2FitBar(o) {
   // they are.
   if (f.splits)
     return sp2FitLoadBar(o, why + ', so it rides a later load out of the rack whole.');
-  if (sp2Sort !== 'fit') return '';
+  if (!(sp2Ver === 'v3' ? sp2ShowFit : sp2Sort === 'fit')) return '';
   return '<div class="sp2-fitbar perfect" title="' + why + '. ' +
       f.total.toLocaleString() + ' gal ordered against ' +
       f.room.toLocaleString() + ' gal free.">' +
@@ -6733,6 +6831,22 @@ function sp2FitLoadBar(o, why) {
 // the one reading that says whether it is on the way or a detour. Only on the
 // cards brought in by "Show unassigned orders".
 function sp2NearLine(o) {
+  // THE DISTANCE FROM THE POINT BEFORE IT (Pavan, 2026-12-22). The first stop
+  // is measured from the rack; every stop after it from the stop before it;
+  // and an order not on the run yet from where the run currently ends. Said on
+  // every card once a rig is open, because it is the third validation and the
+  // reader is choosing on it.
+  if (sp2Ver === 'v3' && SP2_DRIVERS[sp2Driver]) {
+    var L = sp2PrevLeg(sp2Driver, o);
+    if (!L) return '';
+    return '<div class="sp2-near" title="' +
+        (L.on ? 'The leg into this stop' : 'From where the run ends now') + '">' +
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+          'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>' +
+        '<span><b>' + L.mi.toFixed(1) + ' mi</b> from ' + L.from + '</span>' +
+      '</div>';
+  }
   if (!sp2ShowPool || o.driver) return '';
   var n = sp2NearMap[o.id];
   if (!n) return '';
@@ -7732,8 +7846,21 @@ function sp2RenderVertical(orders) {
   var ranked = sp2Sort === 'fit';
 
   // one row, and the wait before it \u2014 read within the list it belongs to
+  // TIME IS THE FIRST VALIDATION, AND IT SAYS SO (Pavan, 2026-12-22: "for
+  // time at 6:00 a.m. we show a small banner just above 6:00 a.m."). Every
+  // run of one time opens with a band, so the column reads as a sequence of
+  // time sets rather than as sixty rows with the hour written down the side.
   var rowsFor = function (list, numbered, gaps, cls) {
+    var bands = sp2Ver === 'v3' && !ranked && gaps !== false;
+    var seq = 0;
     return list.map(function (o, i) {
+      var band = '';
+      if (bands && (!i || list[i - 1].t !== o.t)) {
+        band = '<div class="sp2-vseq' + (seq ? '' : ' first') + '">' +
+            '<span>' + (seq ? 'Next set of orders by time sequence'
+                            : 'Order by time sequence') + '</span></div>';
+        seq++;
+      }
       var gap = '';
       if (i && !ranked && gaps !== false) {
         var mins = o.t - list[i - 1].t;
@@ -7743,7 +7870,7 @@ function sp2RenderVertical(orders) {
         }
       }
       var cc = ranked ? '' : (cls !== undefined ? cls : sp2ClustCls(list, i));
-      return gap + sp2ClustOpen(cc, o) +
+      return gap + band + sp2ClustOpen(cc, o) +
         '<div class="sp2-vrow' + (ranked ? ' ranked' : '') + ' ' +
         (sp2Planned(o) ? 'scheduled' : 'unassigned') + cc + '">' +
         // NO POSITION NUMBER (Pavan, 2026-12-17). A list in match order is
@@ -7760,6 +7887,13 @@ function sp2RenderVertical(orders) {
   // truck may legally carry, and what it may not. The second set is not
   // hidden — a dispatcher still has to see the day whole — but it goes below
   // a line, under its own head. (Pavan, 2026-12-15)
+  // A TIMELINE OF THEIR OWN (Pavan, 2026-12-22: "all the incompatible orders
+  // can have a different timeline altogether — it need not be along with
+  // timelines where orders match the selected truck"). They used to continue
+  // the same rail, so the day read as one sequence with a label in the middle
+  // of it. Each group now carries its own rail and its own time bands, and
+  // the list's rail steps aside while they do.
+  var splitOwn = false;
   var splitRows = function (list, from, gaps) {
     var fk = SP2_DRIVERS[sp2Driver] ? sp2Driver : null;
     if (!fk || !list.length) return rowsFor(list, from, gaps);
@@ -7767,13 +7901,20 @@ function sp2RenderVertical(orders) {
     list.forEach(function (o) { (sp2OrderFits(fk, o) ? yes : no).push(o); });
     if (!no.length) return rowsFor(list, from, gaps);
     var gal = no.reduce(function (n, o) { return n + sp2Gal(o); }, 0);
-    return rowsFor(yes, from, gaps) +
-      '<div class="sp2-sub-h flat sp2-incmp">' +
+    var head = '<div class="sp2-sub-h flat sp2-incmp">' +
         '<span class="sp2-sub-t">Incompatible products</span>' +
         '<span class="sp2-sub-n">' + no.length + ' \u00b7 ' + gal.toLocaleString() +
           ' gal</span>' +
-      '</div>' +
-      rowsFor(no, from + yes.length, false, '');
+      '</div>';
+    if (sp2Ver === 'v3' && !ranked) {
+      splitOwn = true;
+      var a = rowsFor(yes, from, gaps);
+      var b = rowsFor(no, from + yes.length, gaps);
+      return '<div class="sp2-vt-g"><i class="sp2-vt-g-rail"></i>' + a + '</div>' +
+        head +
+        '<div class="sp2-vt-g x"><i class="sp2-vt-g-rail"></i>' + b + '</div>';
+    }
+    return rowsFor(yes, from, gaps) + head + rowsFor(no, from + yes.length, false, '');
   };
 
   // The column reads as RUNS, not as rows: every driver's orders stand
@@ -7793,10 +7934,13 @@ function sp2RenderVertical(orders) {
   // pool still hangs off its foot, because the offer is about the rig, not
   // about how this column happens to be drawn
   sp2PoolDrawn = false;
-  if (!units.length)
+  if (!units.length) {
+    splitOwn = false;
+    var flat = splitRows(orders, 0, true);
     return '<div class="sp2-vt' + (ranked ? ' ranked' : '') + '">' +
-      (ranked ? '' : '<div class="sp2-vt-rail"></div>') + splitRows(orders, 0, true) + '</div>' +
+      (ranked || splitOwn ? '' : '<div class="sp2-vt-rail"></div>') + flat + '</div>' +
       sp2PoolWrap(rowsFor, orders.length);
+  }
 
   units.forEach(function (u) {
     u.best = u.list.reduce(function (m, o) { return Math.max(m, sp2FitScore(o)); }, -1);
@@ -7869,12 +8013,14 @@ function sp2RenderVertical(orders) {
   };
   var body = units.map(grp).join('');
   if (loose.length) {
+    splitOwn = false;
     var lrows = splitRows(loose, at, !ranked);
     at += loose.length;
     body += '<div class="sp2-dg none' + (sp2DgIsShut('') ? ' shut' : '') +
         '" id="sp2Unplanned">' + sp2DgHead(null, loose) +
         (sp2DgIsShut('') ? '' :
-          '<div class="sp2-dg-body"><div class="sp2-dg-rail"></div>' + lrows + '</div>') +
+          '<div class="sp2-dg-body">' + (splitOwn ? '' : '<div class="sp2-dg-rail"></div>') +
+            lrows + '</div>') +
       '</div>';
   }
   // Asked for: the orders nobody has taken, brought in against the rig being
@@ -7997,6 +8143,9 @@ var sp2FitTo = null;          // which truck the column has been scrolled to
 function sp2VerPick(v) {
   if (sp2Ver === v) return;
   sp2Ver = v;
+  // V3's column is ordered by the four validations, so there is no sort to
+  // carry in from a version that still has one.
+  if (v === 'v3') sp2Sort = 'time';
   try { sessionStorage.setItem('sp2Ver', v); } catch (e) {}
   sp2Render();
 }
@@ -8471,6 +8620,14 @@ function sp2SortBar() {
     document.getElementById('sp2SortFitVs').textContent = rig ? rig.truck : '';
   }
   if (!rig && sp2Sort === 'fit') sp2SetSort('time');
+  var ft = document.getElementById('sp2FitTog');
+  if (ft) {
+    ft.disabled = !rig;
+    ft.classList.toggle('on', sp2ShowFit && Boolean(rig));
+    ft.title = !rig ? 'Choose a rig first — the fill is measured against one'
+             : sp2ShowFit ? 'Hide how much of the free space each order fills'
+                          : 'Show how much of the free space each order fills';
+  }
   sp2SortLbl();
 }
 // Time is the list's natural order, so the button says nothing; any other
@@ -8485,7 +8642,21 @@ function sp2SortLbl() {
   b.title = 'Sorted by ' +
     (sp2Sort === 'fit' ? 'best match' : sp2Sort === 'driver' ? 'driver' : 'time');
 }
+function sp2FitToggle() {
+  sp2ShowFit = !sp2ShowFit;
+  var b = document.getElementById('sp2FitTog');
+  if (b) {
+    b.classList.toggle('on', sp2ShowFit);
+    b.title = sp2ShowFit ? 'Hide how much of the free space each order fills'
+                         : 'Show how much of the free space each order fills';
+  }
+  sp2Render();
+}
+
 function sp2SetSort(o) {
+  // V3 orders the column by the four validations, so there is no sort to set
+  // and nothing may put the list into match order behind the reader's back.
+  if (sp2Ver === 'v3') o = 'time';
   sp2Sort = o;
   sp2FltClose();              // one choice made, so the menu is done
   document.querySelectorAll('[data-o]').forEach(function (b) {
@@ -15647,6 +15818,7 @@ function sp2Render(){
   sp2OutsideMap = null;         // the runs changed, so what is outside did too
   sp2DrawMap = null;            // and so did what the tanks cover
   sp2RecsCache = null;          // and so did what the board recommends
+  sp2LegCache = null;           // and so did the leg into every stop
   sp2RenderTimeline(); sp2RenderUnit(); sp2Sub(); sp2SortBar(); sp2DayRender();
   sp2RelSync();
 }

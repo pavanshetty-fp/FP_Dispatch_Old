@@ -1048,21 +1048,29 @@
       must(seen > 50, 'too few whole-fitting orders to judge: ' + seen);
     });
 
-    await astep('the fit reading belongs to the sort that asks for it', async () => {
+    await astep('the fill reading answers only what asks for it', async () => {
       await resetDay(); await home();
       sp2LaneClick(emptyRig() || sp2DriverKeys()[0]); await settle(600);
       // read the ORDERS COLUMN, not the whole page: a sheet or a panel left
       // open elsewhere carries its own readings
       const col = () => (document.getElementById('sp2Tl') || document.body).innerText;
-      sp2SetSort('time'); sp2Render(); await settle(450);
+      // V3 settles the column's order itself, so the fill reading left the sort
+      // and became a switch of its own (Pavan, 2026-12-22).
+      const v3 = sp2Ver === 'v3';
+      const set = async (want) => {
+        if (v3) { if (sp2ShowFit !== want) q('#sp2FitTog').click(); }
+        else sp2SetSort(want ? 'fit' : 'time');
+        sp2Render(); await settle(450);
+      };
+      await set(false);
       must(!/of the free space|last of the free space/.test(col()),
-        'the fit reading shows on a list sorted by time');
-      sp2SetSort('fit'); sp2Render(); await settle(450);
+        'the fill reading shows while nothing asked for it');
+      await set(true);
       must(/of the free space/.test(col()),
-        'the fit reading is missing from the best-match sort');
+        'the fill reading is missing where it was asked for');
       // the share of the ORDER is 100% on every one of these, so it is not said
       must(!/% match/.test(col()), 'the bar still carries a match number');
-      sp2SetSort('time'); sp2Render(); await settle(350);
+      await set(false);
     });
 
     // ── the load bar ──────────────────────────────────────────────
@@ -3359,6 +3367,124 @@
         SP2_DRIVERS[k].shift = was; sp2Render(); await settle(600);
       }
       must(!q('.sp2-ln.on .sp2-bn.ln'), 'the banner stayed after the shift came back');
+      await home();
+    });
+
+    // THE FOUR VALIDATIONS (Pavan, 2026-12-22): time, the truck, the ground,
+    // the gallons — in that order, and nothing else re-orders the column.
+    await astep('the column is ordered by time, the truck, the ground and the gallons', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const k = allRigs().filter(x => SP2_DRIVERS[x].name && SP2_ORDERS.some(o => o.driver === x))[0];
+      must(k, 'no rig in the day carries a driver and an order');
+      sp2LaneClick(k); await settle(800);
+      must(sp2Sort === 'time', 'V3 is in a sort of its own: ' + sp2Sort);
+
+      const list = sp2Visible().filter(o => !o.driver);
+      must(list.length > 8, 'only ' + list.length + ' unassigned orders to read an order off');
+      const free = sp2RigRoom(k).free;
+
+      // 1 · time, and time never goes backwards
+      for (let i = 1; i < list.length; i++)
+        must(list[i].t >= list[i - 1].t,
+          'the column runs ' + sp2Hhmm(list[i - 1].t) + ' then ' + sp2Hhmm(list[i].t));
+
+      const runs = {};
+      list.forEach(o => { (runs[o.t] = runs[o.t] || []).push(o); });
+      must(Object.keys(runs).some(t => runs[t].length > 2),
+        'no minute in the day carries a run worth ranking');
+      Object.keys(runs).forEach(t => {
+        const r = runs[t], when = 'at ' + sp2Hhmm(+t) + ': ';
+        // 2 · what this truck may carry leads what it may not
+        let bad = false;
+        r.forEach(o => {
+          if (!sp2OrderFits(k, o)) bad = true;
+          else must(!bad, when + 'an order the truck can carry sits under one it cannot');
+        });
+        [true, false].forEach(want => {
+          const part = r.filter(o => sp2OrderFits(k, o) === want);
+          for (let i = 1; i < part.length; i++) {
+            const a = sp2PrevLeg(k, part[i - 1]).mi, b = sp2PrevLeg(k, part[i]).mi;
+            // 3 · nearest to where the run has reached
+            must(b >= a - 1e-9, when + part[i].ship + ' at ' + b.toFixed(1) +
+              ' mi is listed under ' + part[i - 1].ship + ' at ' + a.toFixed(1) + ' mi');
+            if (Math.abs(b - a) >= 1e-9) continue;
+            // 4 · then the gallons: fullest first, and past the room last
+            const oa = sp2Gal(part[i - 1]) > free, ob = sp2Gal(part[i]) > free;
+            must(!(oa && !ob), when + 'an order past the room left leads one that fits');
+            if (oa === ob) must(sp2Gal(part[i]) <= sp2Gal(part[i - 1]),
+              when + 'two equally near orders are not fullest first');
+          }
+        });
+      });
+    });
+
+    await astep('each time set opens its own band, and the incompatible ones start again', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const box = e => e.getBoundingClientRect();
+      const k = allRigs().filter(x => SP2_DRIVERS[x].name)[0];
+      sp2LaneClick(k); await settle(800);
+
+      const bands = qa('#sp2Tl .sp2-vseq');
+      must(bands.length > 2, 'the column carries ' + bands.length + ' time bands');
+      must(/^Order by time sequence$/i.test(bands[0].textContent.trim()),
+        'the first band reads "' + bands[0].textContent.trim() + '"');
+      must(bands.some(b => /Next set of orders by time sequence/i.test(b.textContent)),
+        'no band says the next set of orders');
+
+      // a timeline of their own for what the truck cannot carry
+      const groups = qa('#sp2Tl .sp2-vt-g');
+      must(groups.length === 2,
+        'the incompatible orders have ' + groups.length + ' timelines of their own, not 2');
+      must(q('#sp2Tl .sp2-incmp'), 'the incompatible head is gone');
+      must(!q('#sp2Tl .sp2-vt > .sp2-vt-rail'),
+        'one rail still runs across both groups');
+      groups.forEach((g, i) => {
+        const ts = {};
+        [].slice.call(g.querySelectorAll('.sp2-vrow .sp2-vtime'))
+          .forEach(e => { ts[e.textContent.trim()] = 1; });
+        const nb = g.querySelectorAll('.sp2-vseq').length;
+        must(nb === Object.keys(ts).length,
+          'group ' + (i + 1) + ' has ' + nb + ' bands for ' + Object.keys(ts).length + ' times');
+        must(/Order by time sequence/i.test(g.querySelector('.sp2-vseq').textContent),
+          'group ' + (i + 1) + ' does not open with the first band');
+        must(g.querySelector('.sp2-vt-g-rail'), 'group ' + (i + 1) + ' has no rail of its own');
+      });
+      const r1 = box(groups[0].querySelector('.sp2-vt-g-rail'));
+      const r2 = box(groups[1].querySelector('.sp2-vt-g-rail'));
+      must(r2.top > r1.bottom, 'the two timelines run as one unbroken line');
+      must(Math.abs(r1.left - r2.left) < 2, 'the two timelines are not in the same column');
+      // the band breaks the rail where a new time starts
+      const bb = box(bands[0]);
+      must(bb.left < r1.left && bb.right > r1.left,
+        'the time band does not cross the rail it is meant to break');
+    });
+
+    await astep('every card says the leg into it', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const k = allRigs().filter(x => SP2_ORDERS.filter(o => o.driver === x).length > 1)[0];
+      must(k, 'no rig in the day carries two orders');
+      sp2LaneClick(k); await settle(800);
+
+      const lines = qa('#sp2Tl .sp2-near'), cards = qa('#sp2Tl .sp2-vrow');
+      must(cards.length, 'the column drew no cards');
+      must(lines.length === cards.length,
+        lines.length + ' of ' + cards.length + ' cards say how far the drop is');
+      lines.forEach(e => must(/^[\d.]+ mi from .+/.test(e.textContent.replace(/\s+/g, ' ').trim()),
+        'a leg reads "' + e.textContent.trim() + '"'));
+
+      const rs = sp2Route(k);
+      must(rs.length > 1, 'the open rig has too few stops to read a leg off');
+      const term = sp2Terminal(SP2_DRIVERS[k].hub).name;
+      must(sp2PrevLeg(k, rs[0].o).from === term,
+        'the first stop is measured from ' + sp2PrevLeg(k, rs[0].o).from + ', not the rack');
+      must(sp2PrevLeg(k, rs[1].o).from === rs[0].o.ship,
+        'the second stop is not measured from the stop before it');
+      const tail = rs[rs.length - 1].o.ship;
+      const spare = SP2_ORDERS.filter(o => !o.driver && o.ship !== tail)[0];
+      must(spare, 'nothing unassigned left to measure');
+      must(sp2PrevLeg(k, spare).from === tail,
+        'an order not on the run is measured from ' + sp2PrevLeg(k, spare).from +
+        ', not from where the run ends');
       await home();
     });
 
