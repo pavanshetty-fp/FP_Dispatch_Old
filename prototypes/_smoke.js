@@ -2510,11 +2510,16 @@
       must(mp.getBoundingClientRect().left >
            q('.sp2-dep-list').getBoundingClientRect().right - 2,
         'the map is not to the right of the stops');
-      await settle(1400);
+      await settle(2600);
       must(mp.classList.contains('leaflet-container'),
         'the map never came up');
       must(mp.querySelectorAll('.leaflet-marker-icon').length >= 2,
         'the map drew no stops');
+
+      // AND THE RIG STANDS ON IT, at the stop the cursor is on
+      const truck = () => q('.sp2-dep-mt');
+      must(truck(), 'the rig is not on the map');
+      must(truck().querySelector('svg'), 'the rig on the map is not drawn');
 
       // the cursor walks the whole day, the one truck follows, and the tanks
       // fill again at each load unit instead of carrying on empty
@@ -2524,8 +2529,24 @@
         await settle(220);
         must(rows[j].classList.contains('on'), 'row ' + j + ' did not take the cursor');
         must(q('.sp2-dep-art svg'), 'the truck went away at row ' + j);
+        // the rig on the map follows, whole and inside the picture: a stop at
+        // the frame's edge used to cut it in half
+        const mt = q('.sp2-dep-mt');
+        must(mt && mt.querySelector('svg'), 'the rig left the map at row ' + j);
+        await settle(420);
+        const mr = mt.getBoundingClientRect(), pr2 = mp.getBoundingClientRect();
+        must(mr.left >= pr2.left - 1 && mr.right <= pr2.right + 1 &&
+             mr.top >= pr2.top - 1 && mr.bottom <= pr2.bottom + 1,
+          'the rig hangs off the map at row ' + j);
+        // a stop marks where it is; a rack step stands at the terminal
+        const here = qa('.sp2-dep-map .sp2-mpin.here').length;
+        must(rows[j].classList.contains('sp2-dep-ld') ? here === 0 : here === 1,
+          'row ' + j + ' marks ' + here + ' stops on the map');
         seen.push(sp2DepSum(k, flat[j].li, flat[j].n).q);
       }
+      // everything behind the rig has gone quiet
+      must(qa('.sp2-dep-map .sp2-mpin.past').length >= 1,
+        'nothing on the map says what the rig has already been past');
       for (let j = 1; j < seen.length; j++) {
         if (rows[j].classList.contains('sp2-dep-ld'))
           must(seen[j] > seen[j - 1],

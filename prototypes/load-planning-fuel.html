@@ -3141,14 +3141,14 @@ select.sp2-dt-c{padding-right:26px;
    does in the planning panel, so a stop can be read and placed at once. */
 .sp2-dep-body{display:flex;align-items:stretch;gap:20px;
   border-top:1px solid var(--fp-stroke-hairline);padding-top:14px;}
-.sp2-dep-list{flex:1 1 auto;min-width:0;max-height:330px;overflow:auto;
+.sp2-dep-list{flex:1 1 auto;min-width:0;max-height:344px;overflow:auto;
   overscroll-behavior:contain;padding-right:4px;}
-.sp2-dep-map{flex:0 0 332px;display:flex;flex-direction:column;min-width:0;
+.sp2-dep-map{flex:0 0 400px;display:flex;flex-direction:column;min-width:0;
   border:1px solid var(--fp-outline-1);border-radius:var(--r-md);overflow:hidden;}
 .sp2-dep-map-h{display:flex;align-items:center;gap:8px;min-height:22px;
   padding:7px 10px 6px;font-size:12px;color:var(--fp-ink-3);}
 .sp2-dep-map-n{margin-left:auto;font-variant-numeric:tabular-nums;}
-.sp2-dep-map .sp2-map-live{min-height:286px;}
+.sp2-dep-map .sp2-map-live{min-height:300px;}
 
 /* a stop: the point carries its place in the run, the thread carries the run */
 .sp2-dep-r{position:relative;display:block;width:100%;text-align:left;
@@ -3240,6 +3240,32 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-mpin.early{background:var(--status-info);}
 .sp2-mpin.late{background:var(--status-failed);}
 .sp2-mpin.hub{width:14px;height:14px;border-radius:3px;background:var(--fp-ink-1);}
+/* THE RIG ON THE MAP (Pavan, 2026-12-22), standing at the stop the cursor is
+   on, drawn with what is left in it there. The stops it has already been
+   past go quiet so the eye can see how far down the run the truck is; the
+   one it is standing on wears a ring instead of a number, because the truck
+   is the number now. */
+.sp2-mpin.past{background:var(--fp-outline-2);color:var(--fp-surface-1b);
+  box-shadow:0 0 0 2px var(--fp-surface-1b);}
+.sp2-mpin.here{background:var(--fp-ink-1);
+  box-shadow:0 0 0 2px var(--fp-surface-1b),0 0 0 5px color-mix(in oklab,var(--fp-ink-1) 28%,transparent);}
+.sp2-dep-mt-wrap{pointer-events:none;}
+.sp2-dep-mt{position:absolute;left:0;top:0;
+  transform:translate(-50%,calc(-100% - 19px));
+  display:block;padding:5px 7px;border-radius:var(--r-md);
+  background:var(--fp-surface-1b);border:1px solid var(--fp-outline-1);
+  box-shadow:0 4px 12px -3px rgba(3,4,5,.3);}
+.sp2-dep-mt::after{content:'';position:absolute;left:50%;bottom:-5px;
+  width:9px;height:9px;margin-left:-4.5px;transform:rotate(45deg);
+  background:var(--fp-surface-1b);border-right:1px solid var(--fp-outline-1);
+  border-bottom:1px solid var(--fp-outline-1);}
+.sp2-dep-mt .sp2-rig{display:flex;align-items:center;gap:6px;margin:0;padding:0;
+  min-height:0;flex-wrap:nowrap;}
+/* the drawing carries its own viewBox, so a height is all it needs to scale */
+/* small enough that a hitched rig fits across the map it stands on, big
+   enough that the fuel in it still reads as colour and not as a sliver */
+.sp2-dep-mt .sp2-sv{width:auto;height:25px;max-width:none;min-width:0;}
+.sp2-dep-mt .sp2-drop-hint,.sp2-dep-mt .sp2-rig-tag{display:none;}
 .sp2-map-live .leaflet-tooltip{background:var(--fp-surface-1b);
   border:1px solid var(--fp-outline-1);color:var(--fp-ink-1);font-size:11px;
   box-shadow:0 2px 8px rgba(0,0,0,.18);}
@@ -13521,6 +13547,10 @@ function sp2DepFlat(k) {
 function sp2DepOpen(k) {
   sp2DepK = k;
   sp2DepN = 0;
+  // a map left over from a rig looked at before would otherwise be reused
+  // with that rig's pins still on it
+  var old = SP2_MAPS['sp2MapD' + k];
+  if (old) { try { old.m.remove(); } catch (e) {} delete SP2_MAPS['sp2MapD' + k]; }
   sp2SheetShow('Run depletion \u00b7 ' + SP2_DRIVERS[k].truck, 'dep', sp2DepHtml(k));
   sp2DepDraw();
   // Leaflet wants a laid-out box, and the sheet has only just been put in
@@ -13596,6 +13626,68 @@ function sp2DepHtml(k) {
         : '') +
     '</div>';
 }
+// THE TRUCK GOES ON THE MAP (Pavan, 2026-12-22). Reading a ship-to and
+// reading the rig were two separate looks: the list on the left, the drawing
+// above, and the map off to the right doing nothing but sitting there. The
+// rig now rides the map \u2014 it stands at the stop the cursor is on, drawn with
+// what is left in it at that moment, so where the truck is and how full it
+// is are one glance. The pins behind it go quiet; the ones still to come
+// stay as they were.
+function sp2DepMap() {
+  var k = sp2DepK;
+  if (k === null) return;
+  var cur = SP2_MAPS['sp2MapD' + k];
+  if (!cur || !cur.m) return;
+  var st = sp2DepFlat(k)[sp2DepN];
+  if (!st) return;
+
+  // a rack step puts the rig back at the terminal; a stop puts it at the stop
+  var at = null, seen = {};
+  if (st.rack) {
+    at = cur.hubLL;
+    // everything this load has not been to yet is still ahead of it
+    (sp2DepSets(k)[st.li] || { stops:[] }).stops.forEach(function () {});
+  } else {
+    var done = (sp2DepSets(k)[st.li] || { stops:[] }).stops.slice(0, st.n);
+    done.forEach(function (r) { seen[r.o.id] = true; });
+    var last = done[done.length - 1];
+    (cur.stops || []).forEach(function (x) { if (last && x.id === last.o.id) at = x.ll; });
+  }
+  // every load before this one is behind the rig too
+  sp2DepSets(k).slice(0, st.li).forEach(function (set) {
+    set.stops.forEach(function (r) { seen[r.o.id] = true; });
+  });
+
+  (cur.pins || []).forEach(function (mk, i) {
+    var x = (cur.stops || [])[i];
+    var el = mk.getElement && mk.getElement();
+    var dot = el && el.querySelector('.sp2-mpin');
+    if (!dot || !x) return;
+    dot.classList.toggle('past', Boolean(seen[x.id]) && !(at && x.ll === at));
+    dot.classList.toggle('here', Boolean(at && x.ll === at));
+  });
+
+  if (!at) { if (cur.truck) { cur.m.removeLayer(cur.truck); cur.truck = null; } return; }
+  var html = '<span class="sp2-dep-mt">' +
+      sp2DepArt(k, st.li, st.n, 520) +
+    '</span>';
+  var icon = L.divIcon({ className:'sp2-dep-mt-wrap', iconSize:[0, 0],
+    iconAnchor:[0, 0], html:html });
+  if (cur.truck) { cur.truck.setLatLng(at); cur.truck.setIcon(icon); }
+  else cur.truck = L.marker(at, { icon:icon, interactive:false,
+    zIndexOffset:1200, keyboard:false }).addTo(cur.m);
+
+  // A STOP AT THE EDGE CUT THE TRUCK IN HALF. The card is ~214 wide and
+  // stands above its point, and the map clips: at the hub, or at a last stop
+  // near the frame, half the rig was outside the picture. The map gives way
+  // instead \u2014 it slides just far enough that the whole card is in view,
+  // keeping its zoom, so the run stays the size the reader set it at.
+  try {
+    cur.m.panInside(at, { paddingTopLeft:[122, 64], paddingBottomRight:[122, 14],
+      animate:true, duration:0.25 });
+  } catch (e) {}
+}
+
 function sp2DepTo(j) {
   if (sp2DepK === null || j === sp2DepN) return;
   sp2DepN = j;
@@ -13627,6 +13719,7 @@ function sp2DepDraw() {
     b.classList.toggle('on', bj === sp2DepN);
     b.classList.toggle('past', bj < sp2DepN);
   });
+  sp2DepMap();
 }
 
 var SP2_PIN_COL = { ok:'var(--status-success)', early:'var(--status-info)',
@@ -13679,14 +13772,16 @@ function sp2MapFit() {
                   .filter(function (x) { return x.ll; });
     var chain = (hubLL ? [hubLL] : []).concat(stops.map(function (x) { return x.ll; }));
 
-    if (hubLL)
-      L.marker(hubLL, { icon: L.divIcon({ className:'sp2-mpin-wrap',
+    var hubM = null, pinM = [];
+    if (hubLL) {
+      hubM = L.marker(hubLL, { icon: L.divIcon({ className:'sp2-mpin-wrap',
         iconSize:[14, 14], iconAnchor:[7, 7],
         html:'<span class="sp2-mpin hub"></span>' }) })
         .addTo(m).bindTooltip(SP2_DRIVERS[k].hub);
+    }
     stops.forEach(function (x, i) {
-      L.marker(x.ll, { icon: sp2PinIcon(i + 1, x.r.kind, big) }).addTo(m)
-        .bindTooltip(x.r.o.ship + ' \u00b7 ' + sp2Hhmm(x.r.eta));
+      pinM.push(L.marker(x.ll, { icon: sp2PinIcon(i + 1, x.r.kind, big) }).addTo(m)
+        .bindTooltip(x.r.o.ship + ' \u00b7 ' + sp2Hhmm(x.r.eta)));
     });
 
     // The line is painted on a canvas, which cannot read a CSS variable, so
@@ -13696,7 +13791,11 @@ function sp2MapFit() {
     var line = L.polyline(chain, { color:ink, weight:3,
       opacity:.85, dashArray:'5 6', interactive:false }).addTo(m);
     m.fitBounds(L.latLngBounds(chain).pad(0.18));
-    SP2_MAPS[id] = { m:m, sig:sig, line:line };
+    // the pins are kept so the depletion sheet can walk them: it marks where
+    // the cursor is and dims what the rig has already been past
+    SP2_MAPS[id] = { m:m, sig:sig, line:line, pins:pinM, hub:hubM, hubLL:hubLL,
+                     stops:stops.map(function (x) { return { ll:x.ll, id:x.r.o.id }; }) };
+    if (sp2DepK !== null && id === 'sp2MapD' + sp2DepK) sp2DepMap();
 
     // …then ask the road router for the real thing. Straight lines stay if it
     // cannot be reached, which is also what happens with no network at all.
@@ -13706,6 +13805,9 @@ function sp2MapFit() {
       cur.line.setLatLngs(road);
       cur.line.setStyle({ dashArray:null, weight:4 });
       cur.m.fitBounds(L.latLngBounds(road).pad(0.12));
+      // the road arrives a second after the map is drawn and re-frames it,
+      // which undid the pan that had the truck fully in view
+      if (sp2DepK !== null && id === 'sp2MapD' + sp2DepK) sp2DepMap();
     }, function () {});
   });
 }
