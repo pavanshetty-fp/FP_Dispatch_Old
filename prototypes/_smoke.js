@@ -3558,6 +3558,92 @@
       sp2VerPick('v3'); await settle(500);
     });
 
+    // THE UNIT IS THE COLUMN (Pavan, 2026-12-22). The open rig reads right only
+    // when it sits exactly between the line under "Truck planning" and the one
+    // under the day's banner — top on the first, foot on the second, whatever
+    // the rig has in it and however far down the list its lane sits.
+    await astep('the open unit fills its column, whatever the rig', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const box = e => e.getBoundingClientRect();
+      const wrap = q('#sp2V2');
+      must(wrap, 'the truck column is not on the page');
+
+      // one of each shape the fleet has, reached the way a dispatcher reaches
+      // them — from wherever the list happens to be scrolled
+      const seen = {};
+      const rigs = allRigs().filter(k => {
+        const n = sp2Cells(k).length;
+        if (seen[n]) return false;
+        seen[n] = 1; return true;
+      });
+      must(rigs.length > 2, 'the fleet has only ' + rigs.length + ' shapes of rig to try');
+
+      for (const k of rigs) {
+        sp2Driver = null; sp2Render(); await settle(300);
+        wrap.scrollTop = wrap.scrollHeight;              // start from the far end
+        await settle(200);
+        sp2PickDriver(k); await settle(900);
+
+        const ln = q('#sp2V2 .sp2-ln.on');
+        must(ln, 'no lane opened for ' + SP2_DRIVERS[k].truck);
+        const w = box(wrap), l = box(ln);
+        const name = SP2_DRIVERS[k].truck + ' (' + sp2Cells(k).length + ' comps)';
+        must(Math.abs(l.top - w.top) <= 2,
+          name + ' opens ' + Math.round(l.top - w.top) + 'px off the top line');
+        must(Math.abs(l.bottom - w.bottom) <= 2,
+          name + ' ends ' + Math.round(l.bottom - w.bottom) + 'px off the bottom line');
+
+        // the bar and the load bar are the two ends of the unit, and both
+        // have to be inside those lines — not scrolled off either of them
+        const bar = q('#sp2V2 .sp2-ln.on .sp2-v2-bar');
+        const foot = q('#sp2V2 .sp2-ln.on .sp2-ln-ready');
+        must(bar && box(bar).top >= w.top - 1, name + ': the truck name is above the line');
+        must(foot, name + ': the load bar is not drawn');
+        must(box(foot).bottom <= w.bottom + 1, name + ': the load bar is past the bottom line');
+
+        // and the ONE thing that scrolls inside it is the compartments table
+        const inside = [...ln.querySelectorAll('*')].filter(e =>
+          e.scrollHeight > e.clientHeight + 2 &&
+          getComputedStyle(e).overflowY === 'auto' &&
+          !e.closest('.sp2-map-live'));
+        inside.forEach(e => must(e.closest('.sp2-two-l') || e.closest('.sp2-v2-rt'),
+          name + ': something other than the table scrolls inside the unit'));
+      }
+    });
+
+    // AN EMPTY TRUCK IS NOT NOWHERE (Pavan, 2026-12-22): it is standing at its
+    // hub, and that is where every run on it starts.
+    await astep('an empty truck shows the hub it is standing at', async () => {
+      sp2VerPick('v3'); await settle(500);
+      const k = emptyRig();
+      must(k, 'no empty rig in the day to open');
+      sp2Driver = null; sp2Render(); await settle(300);
+      sp2PickDriver(k); await settle(1600);
+
+      must(!sp2Route(k).length, SP2_DRIVERS[k].truck + ' already has a run on it');
+      must(!q('#sp2V2 .sp2-ln.on .sp2-v2-map-none'),
+        'the map panel still says there is nothing on the truck');
+      must(q('#sp2V2 .sp2-ln.on .sp2-v2-map.bare'),
+        'the hub map does not take the rail it has to itself');
+      must(q('#sp2V2 .sp2-ln.on .sp2-map-live'), 'no map is drawn for an empty truck');
+      const foot = q('#sp2V2 .sp2-ln.on .sp2-v2-map-f');
+      must(foot && /^Standing at .+/.test(foot.textContent.trim()),
+        'the map does not say where the truck is standing');
+      must(foot.textContent.indexOf(SP2_DRIVERS[k].hub.replace(' Hub', '')) >= 0,
+        'it says "' + foot.textContent.trim() + '", not ' + SP2_DRIVERS[k].hub);
+
+      // and the run draws itself onto that same map as the stops go on
+      const o = SP2_ORDERS.filter(x => !x.driver && !sp2CanRun(k, x) && sp2OrderFits(k, x))[0];
+      must(o, 'nothing unassigned that ' + SP2_DRIVERS[k].truck + ' can run');
+      must(await putOn(k, o), o.id + ' would not go on ' + SP2_DRIVERS[k].truck);
+      await settle(1400);
+      must(!q('#sp2V2 .sp2-ln.on .sp2-v2-map.bare'),
+        'the map is still the bare hub once a stop is on the truck');
+      must(q('#sp2V2 .sp2-ln.on .sp2-map-live'), 'the map went away when the run began');
+      must(q('#sp2V2 .sp2-ln.on .sp2-v2-rt'), 'no stop list beside the run');
+      await resetDay();
+    });
+
     await astep('the run hands the screen back as it found it', async () => {
       await home();
       sp2SetSort('time'); sp2Render(); await settle(500);

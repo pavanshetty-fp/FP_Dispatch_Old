@@ -3100,8 +3100,17 @@ select.sp2-dt-c{padding-right:26px;
   overflow:auto;}
 /* ONE SCROLLER, AND IT IS THE TABLE. Everything else on the open card holds
    its place: the bar, the drawing, the foot, the map. */
-.sp2-body[data-rig="v2"] .sp2-ln.on{padding-top:16px;padding-bottom:16px;
-  overflow:hidden;}
+/* THE UNIT IS THE COLUMN (Pavan, 2026-12-22). Every box inside the open lane
+   was already told how to share the height, but the lane itself was never
+   given one — so it came out as tall as its contents happened to be: short
+   on a three-compartment bobtail, taller on an eight-compartment transport,
+   and never the same two trucks running. It is cut to the column exactly now,
+   the line under "Truck planning" to the line under the day's banner, and the
+   chain below shares that out: bar, drawing and foot hold their place and the
+   compartments table takes what is left and scrolls, however many bays the
+   rig has. */
+.sp2-body[data-rig="v2"] .sp2-ln.on{height:100%;box-sizing:border-box;
+  padding-top:16px;padding-bottom:16px;overflow:hidden;}
 .sp2-body[data-rig="v2"] .sp2-ln.on .sp2-ln-row.v2{flex:1 1 auto;min-height:0;}
 .sp2-body[data-rig="v2"] .sp2-ln.on .sp2-ln-day{display:flex;
   flex-direction:column;min-height:0;}
@@ -3122,6 +3131,7 @@ select.sp2-dt-c{padding-right:26px;
 /* ── the run drawn, beside the table ── */
 /* a third of the column is enough to read the shape of the run; the rest is
    the stops, which is what gets worked on */
+.sp2-v2-map.bare{flex:1 1 auto;}
 .sp2-v2-map{flex:0 0 33%;min-height:148px;min-width:0;display:flex;
   flex-direction:column;border-bottom:1px solid var(--fp-outline-1);}
 /* A SECTION HEAD, NOT A TABLE HEAD (Pavan, 2026-12-21). This wore
@@ -13678,18 +13688,38 @@ function sp2MaxCheer(k) {
 var SP2_MAPS = {};
 var SP2_ROUTE_CACHE = {};
 
+// A MAP BEFORE THERE IS A RUN (Pavan, 2026-12-22). An empty truck is not
+// nowhere — it is standing at its hub, which is where every run on it will
+// start from. The panel used to say "Nothing is on this truck yet" and show
+// bare card, so the first order dropped made a map appear out of nothing.
+// It shows the hub from the start instead, and the route draws itself onto
+// that same map as the stops go on.
 function sp2MapHtml(k, big) {
   var rs = sp2Route(k);
   var id = (big ? 'sp2MapX' : 'sp2MapS') + k;
-  if (!rs.length)
-    return big
-      ? '<div class="sp2-v2-map-none">Nothing is on this truck yet.</div>'
-      : '<div class="sp2-v2-map">' +
-          '<div class="sp2-v2-map-h"><span>Run map</span></div>' +
-          '<div class="sp2-v2-map-none">Nothing is on this truck yet.</div>' +
-        '</div>';
-
   var hub = (SP2_DRIVERS[k].hub || '').replace(' Hub', '');
+  if (!rs.length) {
+    var bare = '<div class="sp2-map-live" id="' + id + '" data-k="' + k + '"' +
+      (big ? ' data-big="1"' : '') + ' onclick="event.stopPropagation()"></div>';
+    if (big) return bare;
+    // nothing is routed yet, so there is no stop list under it: the map takes
+    // the rail rather than leaving a third of it drawn and the rest blank
+    return '<div class="sp2-v2-map bare">' +
+        '<div class="sp2-v2-map-h" title="' + SP2_DRIVERS[k].hub +
+          ', where this truck is standing">' +
+          '<span>Run map</span>' +
+          '<button class="sp2-v2-map-x" title="See the hub bigger" ' +
+            'onclick="event.stopPropagation();sp2MapOpen(\'' + k + '\')">' +
+            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" ' +
+              'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+              'stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/>' +
+              '<polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/>' +
+              '<line x1="3" y1="21" x2="10" y2="14"/></svg></button>' +
+        '</div>' + bare +
+        '<div class="sp2-v2-map-f">Standing at ' + hub + '</div>' +
+      '</div>';
+  }
+
   var canvas = '<div class="sp2-map-live" id="' + id + '" data-k="' + k + '"' +
     (big ? ' data-big="1"' : '') + ' onclick="event.stopPropagation()"></div>';
   if (big) return canvas;
@@ -14106,7 +14136,7 @@ function sp2MapFit() {
   [].forEach.call(document.querySelectorAll('.sp2-map-live'), function (el) {
     var k = el.dataset.k, big = el.dataset.big === '1', id = el.id;
     if (!el.clientHeight || !el.clientWidth) return;
-    var rs = sp2Route(k); if (!rs.length) return;
+    var rs = sp2Route(k);
     var sig = k + '|' + rs.map(function (r) { return r.o.id; }).join(',') +
       '|' + (document.documentElement.classList.contains('dark') ? 'd' : 'l');
     // A RENDER THROWS THE CONTAINER AWAY AND MAKES A NEW ONE WITH THE SAME ID,
@@ -14133,6 +14163,18 @@ function sp2MapFit() {
     var stops = rs.map(function (r) { return { ll: sp2LL(r.o.ship), r:r }; })
                   .filter(function (x) { return x.ll; });
     var chain = (hubLL ? [hubLL] : []).concat(stops.map(function (x) { return x.ll; }));
+    // nothing on the truck yet: the hub alone, at the zoom a yard is read at
+    if (chain.length < 2) {
+      if (!hubLL) { try { m.remove(); } catch (e) {} return; }
+      L.marker(hubLL, { icon: L.divIcon({ className:'sp2-mpin-wrap',
+        iconSize:[14, 14], iconAnchor:[7, 7],
+        html:'<span class="sp2-mpin hub"></span>' }) })
+        .addTo(m).bindTooltip(SP2_DRIVERS[k].hub);
+      m.setView(hubLL, big ? 11 : 10);
+      SP2_MAPS[id] = { m:m, sig:sig, line:null, pins:[], hub:null,
+                       hubLL:hubLL, stops:[] };
+      return;
+    }
 
     var hubM = null, pinM = [];
     if (hubLL) {
@@ -15936,7 +15978,22 @@ function sp2Render(){
   sp2LegCache = null;           // and so did the leg into every stop
   sp2RenderTimeline(); sp2RenderUnit(); sp2Sub(); sp2SortBar(); sp2DayRender();
   sp2RelSync();
+  // THE OPEN UNIT SITS BETWEEN THE TWO LINES (Pavan, 2026-12-22). The unit is
+  // cut to exactly the height of the column — the line under "Truck planning"
+  // to the line under the day's banner — so wherever its lane sits in the
+  // list, it only reads right with that lane's top ON the top line. Opening a
+  // rig from halfway down the column left it wherever the scroll happened to
+  // be: the truck name above the line, the ready strip below the other, and
+  // folded lanes showing through at both ends. So opening a rig now brings
+  // its lane to the top of the column, every time, not only at startup.
+  if (sp2Driver !== sp2ShownRig) {
+    sp2ShownRig = sp2Driver;
+    // after the frame, not during it: the drawing and the map settle their
+    // heights first, and a scroll taken before that lands a few pixels out
+    if (sp2Driver) requestAnimationFrame(function () { sp2ShowSelected(); });
+  }
 }
+var sp2ShownRig = null;        // the rig the column was last scrolled to
 
 // ══════════════════════════════════════════════════════════
 //  unit.summary-bar — the day at the foot
@@ -16195,7 +16252,7 @@ function sp2ShowSelected() {
   var sel = document.querySelector('.sp2-ln.on');
   var host = document.getElementById('sp2V2');
   if (!sel || !host) return;
-  host.scrollTop += sel.getBoundingClientRect().top - host.getBoundingClientRect().top - 12;
+  host.scrollTop += sel.getBoundingClientRect().top - host.getBoundingClientRect().top;
 }
 // 'bad' red, 'warn' yellow, 'ok' green, 'mute' grey, nothing at all black.
 // A bare truthy second argument is the old "this is a warning" and still
