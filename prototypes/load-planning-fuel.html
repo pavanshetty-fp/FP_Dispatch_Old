@@ -5426,19 +5426,33 @@ var SP2_REFUSE_IDS = [];
     var cap = caps.reduce(function (a, b) { return a + b; }, 0);
     var want = Math.round(cap * pct / 100 / 10) * 10;
     var grades = sp2ClassProds(t.type, false);
-    var lines = [], left = want;
-    caps.forEach(function (c, i) {
-      if (left <= 0) return;
-      var take = Math.min(c, left);
-      left -= take;
-      lines.push({ p:grades[i % grades.length], q:take });
+    // THREE TO SIX PRODUCTS AT EVERY RUNG (Pavan's standing rule for the tank
+    // wagon case). This filled the bays one at a time until the gallons ran
+    // out, which is right for a full load and wrong for every rung below it:
+    // a tenth of a transport's capacity reached the first bay and stopped, so
+    // the 10% and 20% rungs — the small-order and edge cases the demo is
+    // meant to show — were cut as one-product and two-product drops. A tank
+    // wagon visiting a yard for a tenth of a load still fills three tanks; it
+    // just puts less in each. So the drop is cut into three to six lines
+    // whatever the rung is, and the gallons are split between them in the
+    // proportions of the bays they will ride in.
+    //
+    // A LINE IS NOT CAPPED BY ONE BAY, because a grade can span bays: an
+    // eight-bay transport at 100% has to put six grades in eight tanks, and
+    // two of them ride in two tanks each.
+    var n = Math.max(3, Math.min(6, caps.length, grades.length));
+    var pick = caps.slice(0, n);
+    var room = pick.reduce(function (a, b) { return a + b; }, 0) || 1;
+    var lines = pick.map(function (c, i) {
+      return { p:grades[i % grades.length],
+               q:Math.max(50, Math.round(want * c / room / 10) * 10) };
     });
-    // a tail of a few gallons is not an order line — borrow from the one before
-    var last = lines[lines.length - 1];
-    if (lines.length > 1 && last.q < 200) {
-      var need = 200 - last.q;
-      lines[lines.length - 2].q -= need;
-      last.q += need;
+    // rounding and the floor leave a few gallons out: put them back on the
+    // lines that can carry them, so the drop comes to exactly what the rung asks
+    var drift = want - lines.reduce(function (a, l) { return a + l.q; }, 0);
+    for (var i = 0; i < lines.length && drift !== 0; i++) {
+      var mv = drift > 0 ? drift : -Math.min(-drift, lines[i].q - 50);
+      lines[i].q += mv; drift -= mv;
     }
     return lines;
   };
@@ -10225,6 +10239,15 @@ function sp2DriverKeys() {
       return SP2_ORDERS.some(function (o) { return o.driver === k; }) &&
              sp2BandOf(k) === sp2Band;
     });
+  // AND THE RIG BEING PLANNED KEEPS ITS LANE, whatever the filters say — the
+  // same rule as the one above it, for the same reason: the filters narrow a
+  // search, and a truck you have opened is not a search any more. Thirty rigs
+  // are in the fleet and the facets show twenty of them, so picking one of
+  // the other ten set it as the open rig and then laid out no lane for it:
+  // the whole planning column went blank with a truck selected, and nothing
+  // on the screen said why. (2026-12-22, found by the smoke suite on LT-76.)
+  if (sp2Driver && SP2_DRIVERS[sp2Driver] && keys.indexOf(sp2Driver) < 0)
+    keys.push(sp2Driver);
   // The rig being scheduled stays where the sort put it. Hoisting it to the head
   // of the column moved the card out from under the press that chose it, and
   // every later choice moved the list again; it opens where it sits instead,

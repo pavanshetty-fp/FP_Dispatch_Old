@@ -371,21 +371,74 @@
     // compartment knew which order put its fuel there. Tooltips lost their
     // order numbers and the depletion, which is built entirely out of `by`,
     // had nothing to drain. The day is given back whole now.
+    // PUTTING THE DAY BACK MEANS THE WHOLE DAY (2026-12-22). The snapshot held
+    // which rig each order was on and what stood in the tanks, and nothing
+    // else — so a step that rewrote an order's PRODUCTS, its minute or its
+    // ship-to to make the case it was about handed every later step a day
+    // that was not the one it was written against. That is how a run cut to
+    // three products an order came to be read as two, and how the seeded
+    // demo stopped cutting its loads where the steps after it expected: a
+    // dozen failures that all passed on their own. An order is put back
+    // whole now, and the rigs' trailers with it.
     const dayOpened = JSON.stringify({
       rigs: allRigs().reduce((m, k) => {
         m[k] = sp2Cells(k).map(c => ({ p: c.l.p, q: c.l.q,
           by: (c.l.by || []).map(x => ({ id: x.id, q: x.q })) })); return m;
       }, {}),
-      ords: SP2_ORDERS.reduce((m, o) => { m[o.id] = o.driver; return m; }, {})
+      trls: allRigs().reduce((m, k) => { m[k] = SP2_DRIVERS[k].trailer || null; return m; }, {}),
+      shifts: allRigs().reduce((m, k) => { m[k] = SP2_DRIVERS[k].shift || null; return m; }, {}),
+      ords: SP2_ORDERS.reduce((m, o) => {
+        m[o.id] = { driver: o.driver, t: o.t, ship: o.ship, addr: o.addr,
+          prods: o.prods.map(pr => ({ p: pr.p, q: pr.q })) };
+        return m;
+      }, {})
     });
     const resetDay = async () => {
       const was = JSON.parse(dayOpened);
+      // trailers first: the cells a rig has depend on what is hitched to it
+      allRigs().forEach(k => {
+        const d = SP2_DRIVERS[k];
+        if (k in was.shifts && was.shifts[k]) d.shift = was.shifts[k];
+        const trl = was.trls[k];
+        if ((d.trailer || null) === (trl || null)) return;
+        d.trailer = trl;
+        d.tload = trl ? SP2_TRAILERS[trl].caps.map(() => ({ p:'', q:0, by:[] })) : [];
+      });
       allRigs().forEach(k => sp2Cells(k).forEach((c, j) => {
         const had = (was.rigs[k] || [])[j]; if (!had) return;
         c.l.p = had.p; c.l.q = had.q;
         c.l.by = (had.by || []).map(x => ({ id: x.id, q: x.q }));
       }));
-      SP2_ORDERS.forEach(o => { if (o.id in was.ords) o.driver = was.ords[o.id]; });
+      SP2_ORDERS.forEach(o => {
+        const had = was.ords[o.id]; if (!had) return;
+        o.driver = had.driver; o.t = had.t; o.ship = had.ship; o.addr = had.addr;
+        o.prods = had.prods.map(pr => ({ p: pr.p, q: pr.q }));
+      });
+      // AND THE DAY HAS NOT BEEN ASKED ABOUT SECOND LOADS YET. The dialog
+      // carries "accept additional multiload for this truck for today", and a
+      // step that ticked it silenced the question for every step after it —
+      // so three steps whose whole subject is that the planner ASKS before it
+      // cuts a second load were reading a planner that had been told not to.
+      // All three passed on their own and failed in the suite.
+      if (typeof sp2MultiOk === 'object') Object.keys(sp2MultiOk)
+        .forEach(k => { delete sp2MultiOk[k]; });
+      // AND THE COLUMN IS SHOWING WHAT IT SHOWS WHEN THE PLANNER OPENS. The
+      // day was put back and the SCREEN was not, so a step that narrowed the
+      // list, ticked some cards, sorted by fit, opened a load tab or walked a
+      // stop handed the next step a planner looking somewhere else. The steps
+      // that drag "the top three cards" were then dragging three other
+      // people's orders, which is why they asked no load question and read no
+      // second load. The view is part of the day. (2026-12-22)
+      sp2Quick = 'unassigned';
+      sp2Facet = { ostatus:['Unassigned'], room:['Available'] };
+      sp2Band = null; sp2Sort = 'time'; sp2Rel = {};
+      sp2SelOrder = null; sp2OnlyDriver = null; sp2Picked = {};
+      sp2LoadTab = 1; sp2LoadStop = 0;
+      if (typeof sp2AvailOrder !== 'undefined') sp2AvailOrder = null;
+      const sch = document.getElementById('sp2DrvSearch');
+      if (sch) sch.value = '';
+      const osh = document.getElementById('sp2OrdSearch');
+      if (osh) osh.value = '';
       sp2RecsCache = null; sp2Render(); await settle(500);
     };
     // A real drag, the way the browser hands one over. The lane's own handler
@@ -401,11 +454,23 @@
     // it opens the question and waits. Fill loops that still called it put
     // nothing in the tanks \u2014 they just reopened the dialog forty times and
     // left the rig at 0%. This drops, and says yes if asked.
+    // IT ANSWERS THE LOAD QUESTION, SO IT HAS TO REPORT IT. This clicked the
+    // dialog away and returned a bare yes/no, so a step that then looked for
+    // "#sp2CfmScrim.on" found a dialog already closed and concluded the
+    // planner had never asked — three steps whose whole subject is that it
+    // DOES ask before cutting a second load, all failing on their own
+    // helper's tidying up. What it was asked is left on putOn.lastAsk, which
+    // is cleared at the start of every drop. (2026-12-22)
     const putOn = async (k, o) => {
+      putOn.lastAsk = null;
       dragOnto([o.id], k);
       await settle(260);
       const sc = q('#sp2CfmScrim');
-      if (sc && sc.classList.contains('on')) { q('#sp2CfmOk').click(); await settle(300); }
+      if (sc && sc.classList.contains('on')) {
+        const t = q('#sp2CfmT');
+        putOn.lastAsk = (t ? t.textContent : '').replace(/\s+/g, ' ').trim() || 'asked';
+        q('#sp2CfmOk').click(); await settle(300);
+      }
       return o.driver === k;
     };
 
@@ -2843,8 +2908,18 @@
       const by = {};
       SP2_ORDERS.filter(o => !o.driver).forEach(o => { (by[key(o)] = by[key(o)] || []).push(o); });
       let pick = null;
-      Object.keys(SP2_DRIVERS).some(k => {
-        const cap = sp2RigRoom(k).free;
+      // A RIG WITH A DAY ALREADY ON IT CANNOT SHOW THIS. The pair was sized
+      // against any rig's free gallons, and the first rig in the yard arrives
+      // with four orders and four loads on it — so the "first" order landed
+      // in a load that already existed, the toast read "Load 2 created"
+      // before the step had dropped anything, and no question was asked
+      // because none was owed. The case is a BARE rig taking its first order
+      // and then one more than it can hold. (2026-12-22)
+      Object.keys(SP2_DRIVERS).filter(k => {
+        const r = sp2RigRoom(k);
+        return r.free === r.cap && !SP2_ORDERS.some(o => o.driver === k);
+      }).some(k => {
+        const cap = sp2RigCap(k);
         return Object.keys(by).some(g => {
           const os = by[g];
           if (os.length < 2) return false;
@@ -2857,14 +2932,22 @@
         });
       });
       must(pick, 'no rig and pair of orders would make a second load');
-      const ev = id => ({ preventDefault(){}, stopPropagation(){},
-        dataTransfer:{ getData(){ return id; } } });
-      sp2MultiOk[pick.k] = false;
+      // A DROP IS A DRAG THAT LANDED, and the ids ride on sp2Drag, not on the
+      // event (sp2DragGo puts them there). Handing sp2Drop a shim whose
+      // dataTransfer answers with an id dropped NOTHING: the rig was still
+      // empty when the second order arrived, it fitted, and the planner was
+      // right not to ask. The step was reading its own stale shim as a
+      // missing question. (2026-12-22)
+      delete sp2MultiOk[pick.k];
       sp2Driver = pick.k; sp2Render(); await settle(650);
-      sp2Drop(ev(pick.a), 'auto', -1, pick.k); await settle(750);
+      const first = SP2_ORDERS.filter(o => o.id === pick.a)[0];
+      dragOnto([pick.a], pick.k); await settle(750);
+      if (q('#sp2CfmScrim.on')) { q('#sp2CfmOk').click(); await settle(400); }
+      must(first.driver === pick.k,
+        pick.a + ' never went on, so nothing needs a second load');
 
       // \u2500\u2500 it asks \u2500\u2500
-      sp2Drop(ev(pick.b), 'auto', -1, pick.k); await settle(420);
+      dragOnto([pick.b], pick.k); await settle(420);
       must(q('#sp2CfmScrim').classList.contains('on'), 'it did not ask');
       must(q('#sp2CfmT').textContent === 'Second load order',
         'the head does not name the load \u2014 "' + q('#sp2CfmT').textContent + '"');
@@ -2894,7 +2977,7 @@
 
       // \u2500\u2500 saying yes, with the tick \u2500\u2500
       await settle(700);
-      sp2Drop(ev(pick.b), 'auto', -1, pick.k); await settle(420);
+      dragOnto([pick.b], pick.k); await settle(420);
       q('#sp2CfmAskBox').checked = true;
       q('#sp2CfmOk').click(); await settle(1500);
       must(sp2Loads(pick.k).n === 2, 'yes did not make the load');
@@ -2980,8 +3063,18 @@
       const by = {};
       free.forEach(o => { (by[key(o)] = by[key(o)] || []).push(o); });
       let pick = null;
-      Object.keys(SP2_DRIVERS).some(k => {
-        const cap = sp2RigRoom(k).free;
+      // A RIG WITH A DAY ALREADY ON IT CANNOT SHOW THIS. The pair was sized
+      // against any rig's free gallons, and the first rig in the yard arrives
+      // with four orders and four loads on it — so the "first" order landed
+      // in a load that already existed, the toast read "Load 2 created"
+      // before the step had dropped anything, and no question was asked
+      // because none was owed. The case is a BARE rig taking its first order
+      // and then one more than it can hold. (2026-12-22)
+      Object.keys(SP2_DRIVERS).filter(k => {
+        const r = sp2RigRoom(k);
+        return r.free === r.cap && !SP2_ORDERS.some(o => o.driver === k);
+      }).some(k => {
+        const cap = sp2RigCap(k);
         return Object.keys(by).some(g => {
           const os = by[g];
           if (os.length < 2) return false;
@@ -2995,16 +3088,21 @@
       });
       must(pick, 'no rig and pair of orders in the day would make a second load');
 
-      const ev = id => ({ preventDefault(){}, stopPropagation(){},
-        dataTransfer:{ getData(){ return id; } } });
+      // A DROP IS A DRAG THAT LANDED, and the ids ride on sp2Drag, not on the
+      // event (sp2DragGo puts them there). Handing sp2Drop a shim whose
+      // dataTransfer answers with an id dropped NOTHING: the rig was still
+      // empty when the second order arrived, it fitted, and the planner was
+      // right not to ask. The step was reading its own stale shim as a
+      // missing question. (2026-12-22)
       sp2Driver = pick.k; sp2Render(); await settle(700);
-      sp2Drop(ev(pick.a), 'auto', -1, pick.k); await settle(900);
+      dragOnto([pick.a], pick.k); await settle(900);
+      if (q('#sp2CfmScrim.on')) { q('#sp2CfmOk').click(); await settle(400); }
       must(sp2Loads(pick.k).n === 1, 'the first order did not simply ride load 1');
 
-      // \u2500\u2500 the drop that makes it two \u2500\u2500
       // It asks first now, so the beats only start once it is agreed to.
       sp2MultiOk[pick.k] = false;
-      sp2Drop(ev(pick.b), 'auto', -1, pick.k);
+      delete sp2MultiOk[pick.k];
+      dragOnto([pick.b], pick.k);
       await settle(350);
       must(q('#sp2CfmScrim').classList.contains('on'),
         'a second load was made without asking');
@@ -3039,7 +3137,10 @@
       must(!q('.sp2-ld-ring') && !q('.sp2-ld-blink'), 'a beat was left running');
 
       // the other versions are not given this
-      must(/sp2Ver === 'v3'/.test(String(sp2NewLoad)),
+      // The beats fire where the load is actually CUT, which since the
+      // dialog went in is sp2NewLoadGo — sp2NewLoad only asks the question.
+      must(/sp2Ver === 'v3'/.test(String(sp2NewLoad)) ||
+           /sp2Ver === 'v3'/.test(String(sp2NewLoadGo)),
         'the two beats are not held to V3');
 
       // AND THE VERSION STICKS (Pavan, 2026-12-21): reloading used to drop
@@ -3735,8 +3836,7 @@
         must(idOf(qa('#sp2Tl .sp2-vrow')[0]) === o.id,
           'pull ' + (i + 1) + ' does not find ' + o.id + ' at the head of the column');
         must(await putOn(k, o), o.id + ' would not go on ' + d.truck);
-        const t = q('#sp2CfmT');
-        if (q('#sp2CfmScrim.on')) { asked.push((i + 1) + ': ' + t.textContent); q('#sp2CfmOk').click(); }
+        if (putOn.lastAsk) asked.push((i + 1) + ': ' + putOn.lastAsk);
         await settle(420);
       }
 
