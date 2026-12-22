@@ -5350,6 +5350,7 @@ var SP2_LADDER_IDS = [];
     var rr = sp2RigRoom(k);
     return rr.used === 0 && !rr.over && rr.free === rr.cap;
   }).sort(function (a, b) { return sp2RigCap(a) - sp2RigCap(b); });
+  var d0shift = free.length ? SP2_DRIVERS[free[0]].shift : null;
 
   // What an order has to be to take THIS rig to THAT number: its compartments,
   // filled in turn until the gallons run out. At 100% every tank is full; at
@@ -5384,12 +5385,14 @@ var SP2_LADDER_IDS = [];
   // nearest first, each against every start the shift allows, and the first
   // pairing the rig can genuinely run is the one the order gets.
   var place = function (k, lines, gal) {
-    var d = SP2_DRIVERS[k], sh = SP2_SHIFTS[d.shift], ll = SP2_HUB_LL[d.hub];
+    var d = SP2_DRIVERS[k], sh = SP2_SHIFTS[d.shift];
+    // NEAREST BY THE NUMBER THE COLUMN USES. The card reads "2.0 mi from the
+    // Commerce City rack" and the column ranks on that same leg, so ranking
+    // candidates on anything else puts the order somewhere down the list.
     var cands = SP2_SHIPTOS
       .filter(function (st) { return sp2InRegion(d.hub, st[1]); })
       .map(function (st) {
-        var p = sp2LL(st[0]);
-        return { st:st, mi:(ll && p) ? sp2Miles(ll, p) : 1e4 };
+        return { st:st, mi:sp2FromTerminal({ ship:st[0], addr:st[1] }, k) };
       })
       .sort(function (a, b) { return a.mi - b.mi; });
     var load = Math.round(gal / SP2_GPM_LOAD + 25);
@@ -5403,6 +5406,26 @@ var SP2_LADDER_IDS = [];
     return null;
   };
 
+  // The same, at a time the demo asks for rather than the first one that works:
+  // the three rush slots the day already clusters around.
+  var placeAt = function (k, lines, t, taken) {
+    var d = SP2_DRIVERS[k];
+    var cands = SP2_SHIPTOS
+      .filter(function (st) {
+        return sp2InRegion(d.hub, st[1]) && taken.indexOf(st[0]) < 0;
+      })
+      .map(function (st) {
+        return { st:st, mi:sp2FromTerminal({ ship:st[0], addr:st[1] }, k) };
+      })
+      .sort(function (a, b) { return a.mi - b.mi; });
+    for (var c = 0; c < cands.length; c++) {
+      var o = { id:'', ship:cands[c].st[0], addr:cands[c].st[1], t:t,
+                type:'', driver:'', prods:lines };
+      if (!sp2CanRun(k, o)) return o;
+    }
+    return null;
+  };
+
   // the ground is measured the way V2 and V3 measure it, whichever version
   // the screen happens to open in
   var was = sp2Ver;
@@ -5410,6 +5433,42 @@ var SP2_LADDER_IDS = [];
   free.slice(0, SP2_LADDER.length).forEach(function (k, n) {
     var pct = SP2_LADDER[n];
     var lines = linesFor(k, pct);
+
+    // ── THE FIRST TRUCK IS FILLED BY THREE ORDERS (Pavan, 2026-12-22) ──
+    // The demo opens on this rig, and what it opened to was a 4,800 gal order
+    // that cannot ride a 2,800 gal bobtail at all: the first card on the
+    // screen was asking for a SECOND load before the first one existed. That
+    // is the wrong first move to show anybody.
+    //
+    // So rung one is cut into one order per compartment, at the day's three
+    // rush slots, and its driver is put on the shift that covers them. Each
+    // is the only order in its slot this truck can take whole, so each leads
+    // its own time band: three cards, three times, three bays, and the truck
+    // reads 100% when the third goes on. The other eleven rungs stay one
+    // order each — that case is worth showing too, on the rig beside it.
+    if (n === 0 && lines.length === 3) {
+      SP2_DRIVERS[k].shift = 'e6';            // 06:00–14:00, the slots' own shift
+      var taken = [], cut = [];
+      SP2_RUSH.forEach(function (t, i) {
+        var o = placeAt(k, [lines[i]], t, taken);
+        if (!o) return;
+        taken.push(o.ship);
+        cut.push(o);
+      });
+      if (cut.length === SP2_RUSH.length) {
+        cut.forEach(function (o, i) {
+          o.id = 'D-' + (5157320 + i);
+          o.type = SP2_TYPES[i % SP2_TYPES.length];
+          o.fitRig = k;
+          SP2_ORDERS.push(o);
+          SP2_LADDER_IDS.push(o.id);
+        });
+        SP2_DRIVERS[k].demo = n;
+        return;
+      }
+      SP2_DRIVERS[k].shift = d0shift;         // it did not come off: put it back
+    }
+
     var gal = lines.reduce(function (a, l) { return a + l.q; }, 0);
     var o = place(k, lines, gal);
     if (!o) return;                           // no stop this rig can run: leave it out

@@ -3509,37 +3509,48 @@
 
     // SIX FILL LEVELS, TWO TRUCKS EACH (Pavan, 2026-12-22). The day is seeded
     // so that twelve free rigs can each be taken to exactly one number, and
-    // the twelve lead the fleet column in that order. This walks the ladder:
-    // every order lands on its rig whole, takes it to its number and no other,
-    // and puts the day back as it found it.
+    // the twelve lead the fleet column in that order. Rung one is cut into
+    // THREE orders at three times — one per compartment — because the demo
+    // opens on it and the first move it shows has to be a load being filled,
+    // not an order asking for a second one. This walks the ladder: every rig
+    // ends on its number, and the day goes back as it was found.
     await astep('twelve trucks stand at the six fill levels, and lead the column', async () => {
       sp2VerPick('v3'); await settle(600);
       must(SP2_LADDER.join() === '100,100,95,95,80,80,70,70,20,20,10,10',
         'the ladder reads ' + SP2_LADDER.join());
-      must(SP2_LADDER_IDS.length === SP2_LADDER.length,
-        'only ' + SP2_LADDER_IDS.length + ' of ' + SP2_LADDER.length + ' rungs were cut');
+
+      const byRig = {};
+      SP2_LADDER_IDS.forEach(id => {
+        const o = SP2_ORDERS.filter(x => x.id === id)[0];
+        must(o, id + ' is not in the day');
+        (byRig[o.fitRig] = byRig[o.fitRig] || []).push(id);
+      });
+      must(Object.keys(byRig).length === SP2_LADDER.length,
+        'only ' + Object.keys(byRig).length + ' of ' + SP2_LADDER.length + ' rungs were cut');
 
       // the column leads with the twelve, in ladder order
       const lead = sp2DriverKeys().slice(0, SP2_LADDER.length);
       lead.forEach((k, i) => must(SP2_DRIVERS[k].demo === i,
         'lane ' + (i + 1) + ' is ' + SP2_DRIVERS[k].truck + ', which is not rung ' + (i + 1)));
 
-      for (const id of SP2_LADDER_IDS) {
-        const o = SP2_ORDERS.filter(x => x.id === id)[0];
-        must(o, id + ' is not in the day');
-        must(!o.driver, id + ' is already on a rig');
-        const k = o.fitRig, d = SP2_DRIVERS[k], want = SP2_LADDER[d.demo];
+      for (const k of Object.keys(byRig)) {
+        const d = SP2_DRIVERS[k], want = SP2_LADDER[d.demo];
         const cap = sp2RigCap(k), rr = sp2RigRoom(k);
         must(rr.used === 0 && rr.free === cap,
           d.truck + ' does not stand free, so it cannot be taken to ' + want + '%');
-        must(!sp2CanRun(k, o), d.truck + ' cannot run ' + id + ': ' + sp2CanRun(k, o));
-        const gal = sp2Gal(o);
-        must(Math.round(gal / cap * 100) === want,
-          id + ' is ' + gal + ' of ' + cap + ' gal, which is not ' + want + '%');
-        must(sp2FitFor(k, o).fits === gal,
-          id + ' does not go into ' + d.truck + ' whole');
 
-        must(await putOn(k, o), id + ' would not go on ' + d.truck);
+        let gal = 0;
+        for (const id of byRig[k]) {
+          const o = SP2_ORDERS.filter(x => x.id === id)[0];
+          must(!o.driver, id + ' is already on a rig');
+          must(!sp2CanRun(k, o), d.truck + ' cannot run ' + id + ': ' + sp2CanRun(k, o));
+          must(sp2OrderFits(k, o), id + ' carries something ' + d.truck + ' cannot');
+          must(sp2LoadNoFor(k, o) === 1, id + ' asks ' + d.truck + ' for a second load');
+          gal += sp2Gal(o);
+          must(await putOn(k, o), id + ' would not go on ' + d.truck);
+        }
+        must(Math.round(gal / cap * 100) === want,
+          d.truck + ' takes ' + gal + ' of ' + cap + ' gal, which is not ' + want + '%');
         const after = sp2RigRoom(k);
         must(!after.over, d.truck + ' came out over by ' + after.over + ' gal');
         must(Math.round((after.plan + after.top) / after.cap * 100) === want,
@@ -3556,6 +3567,60 @@
           v.toUpperCase() + ' leads with the demo ladder, which belongs to V3');
       });
       sp2VerPick('v3'); await settle(500);
+    });
+
+    // THE FIRST MOVE OF THE DEMO (Pavan, 2026-12-22): three orders, three
+    // times, three bays, and the truck reads full when the third goes on.
+    await astep('the first truck is filled by the first order of three bands', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const k = sp2OpenRig();
+      sp2Driver = null; sp2Render(); await settle(300);
+      sp2PickDriver(k); await settle(800);
+      const d = SP2_DRIVERS[k];
+      must(d.demo === 0, 'the planner opens on ' + d.truck + ', which is not rung one');
+
+      const mine = SP2_LADDER_IDS
+        .filter(id => SP2_ORDERS.filter(o => o.id === id)[0].fitRig === k)
+        .map(id => SP2_ORDERS.filter(o => o.id === id)[0])
+        .sort((a, b) => a.t - b.t);
+      must(mine.length === 3, d.truck + ' is cut for ' + mine.length + ' orders, not three');
+      must(new Set(mine.map(o => o.t)).size === 3, 'the three share a time');
+      must(mine.reduce((n, o) => n + sp2Gal(o), 0) === sp2RigCap(k),
+        'the three make ' + mine.reduce((n, o) => n + sp2Gal(o), 0) +
+        ' gal, not ' + d.truck + "'s " + sp2RigCap(k));
+      mine.forEach(o => must(o.prods.length === 1,
+        o.id + ' carries ' + o.prods.length + ' products, so it is not one bay'));
+
+      // each one leads its own band — the first card you would reach for
+      const all = qa('#sp2Tl .sp2-vseq, #sp2Tl .sp2-vrow');
+      const leads = [];
+      let band = -1;
+      all.forEach(e => {
+        if (e.classList.contains('sp2-vseq')) { band++; return; }
+        if (band >= 0 && leads[band] === undefined)
+          leads[band] = (e.textContent.match(/D-\d+/) || [''])[0];
+      });
+      mine.forEach((o, i) => must(leads[i] === o.id,
+        'band ' + (i + 1) + ' opens with ' + leads[i] + ', not ' + o.id));
+
+      // and nothing about them asks for a second load
+      mine.forEach(o => must(sp2LoadNoFor(k, o) === 1,
+        o.id + ' would start a second load on ' + d.truck));
+
+      // three drops, and the truck is full
+      const pct = () => { const r = sp2RigRoom(k);
+        return Math.round((r.plan + r.top) / r.cap * 100); };
+      must(pct() === 0, d.truck + ' does not start empty');
+      for (const o of mine) {
+        must(await putOn(k, o), o.id + ' would not go on ' + d.truck);
+        must(!q('#sp2CfmScrim.on'), o.id + ' opened the second-load question');
+      }
+      must(pct() === 100, d.truck + ' reads ' + pct() + '% after all three, not 100');
+      must(sp2Cells(k).every(c => c.l.q === c.cap),
+        'a compartment is still short with all three on');
+      must(sp2Route(k).length === 3,
+        'the run has ' + sp2Route(k).length + ' stops, not three');
+      await resetDay();
     });
 
     // THE UNIT IS THE COLUMN (Pavan, 2026-12-22). The open rig reads right only
