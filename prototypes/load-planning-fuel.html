@@ -3250,22 +3250,15 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-mpin.here{background:var(--fp-ink-1);
   box-shadow:0 0 0 2px var(--fp-surface-1b),0 0 0 5px color-mix(in oklab,var(--fp-ink-1) 28%,transparent);}
 .sp2-dep-mt-wrap{pointer-events:none;}
-.sp2-dep-mt{position:absolute;left:0;top:0;
-  transform:translate(-50%,calc(-100% - 19px));
-  display:block;padding:5px 7px;border-radius:var(--r-md);
-  background:var(--fp-surface-1b);border:1px solid var(--fp-outline-1);
-  box-shadow:0 4px 12px -3px rgba(3,4,5,.3);}
-.sp2-dep-mt::after{content:'';position:absolute;left:50%;bottom:-5px;
-  width:9px;height:9px;margin-left:-4.5px;transform:rotate(45deg);
-  background:var(--fp-surface-1b);border-right:1px solid var(--fp-outline-1);
-  border-bottom:1px solid var(--fp-outline-1);}
-.sp2-dep-mt .sp2-rig{display:flex;align-items:center;gap:6px;margin:0;padding:0;
-  min-height:0;flex-wrap:nowrap;}
-/* the drawing carries its own viewBox, so a height is all it needs to scale */
-/* small enough that a hitched rig fits across the map it stands on, big
-   enough that the fuel in it still reads as colour and not as a sliver */
-.sp2-dep-mt .sp2-sv{width:auto;height:25px;max-width:none;min-width:0;}
-.sp2-dep-mt .sp2-drop-hint,.sp2-dep-mt .sp2-rig-tag{display:none;}
+/* it stands ON the point, so the stop's own number goes under it */
+.sp2-dep-mt{position:absolute;left:0;top:0;transform:translate(-50%,-50%);
+  display:flex;align-items:center;justify-content:center;
+  width:30px;height:30px;border-radius:50%;
+  background:var(--fp-ink-1);color:var(--fp-surface-1b);
+  box-shadow:0 0 0 2px var(--fp-surface-1b),
+    0 0 0 6px color-mix(in oklab,var(--fp-ink-1) 26%,transparent),
+    0 2px 6px rgba(3,4,5,.35);}
+.sp2-mpin.here{visibility:hidden;}
 .sp2-map-live .leaflet-tooltip{background:var(--fp-surface-1b);
   border:1px solid var(--fp-outline-1);color:var(--fp-ink-1);font-size:11px;
   box-shadow:0 2px 8px rgba(0,0,0,.18);}
@@ -13668,8 +13661,20 @@ function sp2DepMap() {
   });
 
   if (!at) { if (cur.truck) { cur.m.removeLayer(cur.truck); cur.truck = null; } return; }
-  var html = '<span class="sp2-dep-mt">' +
-      sp2DepArt(k, st.li, st.n, 520) +
+  // A MARK, NOT THE DRAWING (Pavan, 2026-12-22: "it need not be the same
+  // truck \u2014 it can be a simple truck icon"). The rig in full took a third
+  // of the map and said again what the drawing above already says. On the
+  // map the only question is WHERE the truck is, so it is the design
+  // system's own truck, standing on the point it has reached.
+  var html = '<span class="sp2-dep-mt" title="' + SP2_DRIVERS[k].truck +
+      (st.rack ? ' \u00b7 at the rack' : ' \u00b7 at ' + st.lab) + '">' +
+      '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" ' +
+        'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+        'stroke-linejoin="round">' +
+        '<rect x="1" y="3" width="15" height="13"/>' +
+        '<polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>' +
+        '<circle cx="5.5" cy="18.5" r="2.5"/>' +
+        '<circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
     '</span>';
   var icon = L.divIcon({ className:'sp2-dep-mt-wrap', iconSize:[0, 0],
     iconAnchor:[0, 0], html:html });
@@ -13683,7 +13688,7 @@ function sp2DepMap() {
   // instead \u2014 it slides just far enough that the whole card is in view,
   // keeping its zoom, so the run stays the size the reader set it at.
   try {
-    cur.m.panInside(at, { paddingTopLeft:[122, 64], paddingBottomRight:[122, 14],
+    cur.m.panInside(at, { paddingTopLeft:[32, 32], paddingBottomRight:[32, 32],
       animate:true, duration:0.25 });
   } catch (e) {}
 }
