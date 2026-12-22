@@ -3633,6 +3633,60 @@
       await resetDay();
     });
 
+    // BT-34'S DAY IS THREE LOADS DEEP (Pavan, 2026-12-22). One truck read top
+    // to bottom: a load filled by three orders, a load filled by two, a load
+    // filled by one — each pulled off the head of the column, each 2,800 gal
+    // exactly. The question about sending the truck back to the rack is asked
+    // when a load is created and not when an order merely joins one.
+    await astep('the first truck fills three loads, three orders then two then one', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const k = sp2OpenRig();
+      sp2Driver = null; sp2Render(); await settle(300);
+      sp2PickDriver(k); await settle(800);
+      const d = SP2_DRIVERS[k], cap = sp2RigCap(k);
+
+      const run = SP2_LADDER_IDS.concat(SP2_FIRST_RUN_IDS)
+        .map(id => SP2_ORDERS.filter(o => o.id === id)[0])
+        .filter(o => o && o.fitRig === k)
+        .sort((a, b) => a.t - b.t);
+      must(run.length === 8, d.truck + ' is cut for ' + run.length + ' orders, not eight');
+      must(new Set(run.map(o => o.t)).size === 8,
+        'two of the eight share a minute, which the truck cannot be in twice');
+
+      const idOf = r => (r.textContent.match(/D-\d+/) || [''])[0];
+      const asked = [];
+      for (let i = 0; i < 6; i++) {
+        const o = run[i];
+        must(idOf(qa('#sp2Tl .sp2-vrow')[0]) === o.id,
+          'pull ' + (i + 1) + ' does not find ' + o.id + ' at the head of the column');
+        must(await putOn(k, o), o.id + ' would not go on ' + d.truck);
+        const t = q('#sp2CfmT');
+        if (q('#sp2CfmScrim.on')) { asked.push((i + 1) + ': ' + t.textContent); q('#sp2CfmOk').click(); }
+        await settle(420);
+      }
+
+      // the cut, read the way the planner makes it
+      const on = SP2_ORDERS.filter(o => o.driver === k).sort(sp2RtCmp(k));
+      const loads = [];
+      let acc = 0;
+      on.forEach(o => {
+        const g = sp2Gal(o);
+        if (acc && acc + g > cap) { loads.push(acc); acc = 0; }
+        acc += g;
+      });
+      loads.push(acc);
+      must(loads.length === 3, d.truck + ' makes ' + loads.length + ' loads, not three');
+      loads.forEach((g, i) => must(g === cap,
+        'load ' + (i + 1) + ' carries ' + g + ' gal, not ' + cap));
+
+      // asked once per load created, never for an order that joins one
+      must(asked.length === 2,
+        'the rack question came up ' + asked.length + ' times, not twice: ' + asked.join(' | '));
+      must(/Second/.test(asked[0]), 'the first question reads "' + asked[0] + '"');
+      must(/Third/.test(asked[1]), 'the second question reads "' + asked[1] + '"');
+      await resetDay();
+    });
+
     // AN ORDER TOO BIG FOR THE ROOM IS NOT A CANDIDATE (Pavan, 2026-12-22).
     // It sinks with the fuel the rig cannot carry, before distance is read —
     // otherwise a 4,800 gal order two miles out outranks a 900 gal order two

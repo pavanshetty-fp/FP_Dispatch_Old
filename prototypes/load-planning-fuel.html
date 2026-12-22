@@ -5342,6 +5342,8 @@ function sp2PickGrades(pool, want, h) {
 // straight down the column.
 var SP2_LADDER = [100, 100, 95, 95, 80, 80, 70, 70, 20, 20, 10, 10];
 var SP2_LADDER_IDS = [];
+// BT-34's day past its first load: loads 2, 3 and 4, in the order they run
+var SP2_FIRST_RUN_IDS = [];
 (function buildTheDemoLadder() {
   var free = Object.keys(SP2_DRIVERS).filter(function (k) {
     var d = SP2_DRIVERS[k];
@@ -5384,7 +5386,7 @@ var SP2_LADDER_IDS = [];
   // to Tucson is a hundred miles of it. So the region's stops are tried
   // nearest first, each against every start the shift allows, and the first
   // pairing the rig can genuinely run is the one the order gets.
-  var place = function (k, lines, gal) {
+  var place = function (k, lines, gal, id) {
     var d = SP2_DRIVERS[k], sh = SP2_SHIFTS[d.shift];
     // NEAREST BY THE NUMBER THE COLUMN USES. The card reads "2.0 mi from the
     // Commerce City rack" and the column ranks on that same leg, so ranking
@@ -5398,7 +5400,7 @@ var SP2_LADDER_IDS = [];
     var load = Math.round(gal / SP2_GPM_LOAD + 25);
     for (var c = 0; c < cands.length; c++) {
       for (var t = Math.max(sh.from, SP2_NOW) + load; t <= sh.to - 60; t += 15) {
-        var o = { id:'', ship:cands[c].st[0], addr:cands[c].st[1],
+        var o = { id:id || '', ship:cands[c].st[0], addr:cands[c].st[1],
                   t:Math.round(t / 5) * 5, type:'', driver:'', prods:lines };
         if (!sp2CanRun(k, o)) return o;
       }
@@ -5416,7 +5418,12 @@ var SP2_LADDER_IDS = [];
   // added: the third card the demo needed was the fifth one down. So each is
   // cut nearest to the one before it, which is also what a dispatcher would
   // load: three stops that chain.
-  var placeAt = function (k, lines, t, taken, from) {
+  // IT IS TESTED UNDER THE NUMBER IT WILL KEEP. How long a delivery window
+  // stays open is hashed off the order number, so a candidate tried while its
+  // id was still blank was measured against a window that was not its own:
+  // one of these came out of the seeder reading "too far to make the window"
+  // the moment it was given a number. The id goes on first, then the test.
+  var placeAt = function (k, lines, t, taken, from, id) {
     var d = SP2_DRIVERS[k];
     var cands = SP2_SHIPTOS
       .filter(function (st) {
@@ -5428,7 +5435,7 @@ var SP2_LADDER_IDS = [];
       })
       .sort(function (a, b) { return a.mi - b.mi; });
     for (var c = 0; c < cands.length; c++) {
-      var o = { id:'', ship:cands[c].st[0], addr:cands[c].st[1], t:t,
+      var o = { id:id || '', ship:cands[c].st[0], addr:cands[c].st[1], t:t,
                 type:'', driver:'', prods:lines };
       if (!sp2CanRun(k, o)) return o;
     }
@@ -5473,23 +5480,70 @@ var SP2_LADDER_IDS = [];
     // put last found only a 700 gal bay still open, 500 gal fell on the floor
     // and the strip still called the truck full. The cuts follow the
     // compartments down the truck, and every bay comes out exact.
+    //
+    // AND THE REST OF ITS DAY, FOUR LOADS DEEP (Pavan, 2026-12-22). One
+    // truck, read top to bottom: a load filled by three orders, a load filled
+    // by two, a load filled by one, and a fourth that needs a trailer behind
+    // it. The whole run is cut ahead of the day's rush, one card after
+    // another, so a demo never has to go looking for the next order.
+    //
+    //   05:20 · 05:25 · 05:30   load 1 — one bay each, 1,200 + 900 + 700
+    //   05:35 · 05:40            load 2 — 1,200, then 900 + 700 in one order
+    //   05:45                    load 3 — 2,800 in a single order
+    //   05:50 · 05:55            load 4 — 1,500 and 1,500: half a TR-200 each
+    //
+    // Eight slots, no two alike. Two orders of one load cannot share a minute
+    // — a truck cannot be at two yards at once, and the drop is refused with
+    // "truck is somewhere else" — so the run is spaced five minutes apart
+    // rather than grouped a load at a time.
+    //
+    // They crowd the half hour before six rather than spreading back to five.
+    // Every delivery window in this day is two hours long, and the day is
+    // read at half past six, so a run cut at five has already spent most of
+    // its window before the truck can move and the seeder finds no stop it
+    // can reach in time. Cut late and each one still has an hour or more.
+    //
+    // Loads 2 and 4 hold two orders apiece and share one time band, so the
+    // column shows a load as a set rather than as two unrelated cards.
     if (n === 0 && lines.length === 3) {
-      SP2_DRIVERS[k].shift = 'e5';            // 05:00–13:00, the slots' own shift
-      var slots = [5 * 60 + 30, 5 * 60 + 45, 5 * 60 + 55];
-      var taken = [], cut = [];
-      slots.forEach(function (t, i) {
-        var o = placeAt(k, [lines[i]], t, taken, taken[taken.length - 1]);
+      SP2_DRIVERS[k].shift = 'e5';            // 05:00–13:00, the run's own shift
+      var day = [
+        { L:1, t:5 * 60 + 20, take:[0] },
+        { L:1, t:5 * 60 + 25, take:[1] },
+        { L:1, t:5 * 60 + 30, take:[2] },
+        { L:2, t:5 * 60 + 35, take:[0] },
+        { L:2, t:5 * 60 + 40, take:[1, 2] },
+        { L:3, t:5 * 60 + 45, take:[0, 1, 2] },
+        { L:4, t:5 * 60 + 50, qty:1500 },     // behind a trailer
+        { L:4, t:5 * 60 + 55, qty:1500 }
+      ];
+      var ids = day.map(function (sl, i) { return 'D-' + (5157320 + i); });
+      // A STOP IS TAKEN FOR THE LOAD, NOT FOR THE DAY. This hub works ten
+      // ship-tos and the truck can reach seven of them inside their windows,
+      // so asking for eight that never repeat left the last slot with
+      // nowhere to go and the whole run fell back to a single order. Two
+      // drops to one yard on one trip is the thing to rule out; the same
+      // yard on the next trip out is an ordinary day.
+      var taken = [], last = null, cut = [], load = 0;
+      day.forEach(function (sl) {
+        if (sl.L !== load) { load = sl.L; taken = []; }
+        var ls = sl.take ? sl.take.map(function (i) { return lines[i]; })
+                         : [{ p:lines[0].p, q:sl.qty }];
+        var o = placeAt(k, ls, sl.t, taken, last, ids[cut.length]);
         if (!o) return;
         taken.push(o.ship);
+        last = o.ship;
         cut.push(o);
       });
-      if (cut.length === slots.length) {
+      if (cut.length === day.length) {
         cut.forEach(function (o, i) {
-          o.id = 'D-' + (5157320 + i);
+          o.id = ids[i];
           o.type = SP2_TYPES[i % SP2_TYPES.length];
           o.fitRig = k;
           SP2_ORDERS.push(o);
-          SP2_LADDER_IDS.push(o.id);
+          // only load 1 is a rung of the fill ladder; the rest are the day
+          // that follows it
+          (i < 3 ? SP2_LADDER_IDS : SP2_FIRST_RUN_IDS).push(o.id);
         });
         SP2_DRIVERS[k].demo = n;
         return;
@@ -5498,9 +5552,8 @@ var SP2_LADDER_IDS = [];
     }
 
     var gal = lines.reduce(function (a, l) { return a + l.q; }, 0);
-    var o = place(k, lines, gal);
+    var o = place(k, lines, gal, 'D-' + (5157300 + n));
     if (!o) return;                           // no stop this rig can run: leave it out
-    o.id = 'D-' + (5157300 + n);
     o.type = SP2_TYPES[n % SP2_TYPES.length];
     o.fitRig = k;
     SP2_ORDERS.push(o);
@@ -6396,6 +6449,23 @@ function sp2NewLoad(k, o, alsoN) {
   // said before the drop, so the question and the card it came from agree
   var ln = sp2LoadNoFor(k, o);
   if (sp2MultiOk[k]) return sp2NewLoadGo(k, o, alsoN, ln);
+  // JOINING A LOAD IS NOT CREATING ONE (Pavan, 2026-12-22). The question is
+  // about sending the truck back to the rack a second time, and that was
+  // settled the moment load two existed. An order that lands on a load this
+  // truck is already making adds nothing to decide — it was being asked
+  // twice for one trip, and the dialog read "creating a second load" over a
+  // second load that was already there.
+  // counted the way the cut is made, not by asking each order what load it is
+  // on: an order already racked has no room for itself a second time, which
+  // reads back as a load it is not on
+  var on = SP2_ORDERS.filter(function (x) { return x.driver === k; }).sort(sp2RtCmp(k));
+  var lcap = sp2RigCap(k), run = 0, made = on.length ? 1 : 0;
+  on.forEach(function (x) {
+    var g = sp2Gal(x);
+    if (lcap && run && run + g > lcap) { made++; run = 0; }
+    run += g;
+  });
+  if (ln <= made) return sp2NewLoadGo(k, o, alsoN, ln);
 
   sp2Confirm(
     (SP2_ORD[ln] || ('Load ' + ln)) + ' load order',
