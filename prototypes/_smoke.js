@@ -276,12 +276,17 @@
         // free leads, because it is what may still be added
         must(free.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING,
           'what is scheduled is read before what is free');
-        // each stands out from the words it sits among, and from the other
-        const host = v3bar;
-        must(getComputedStyle(plan).fontWeight >= 600 || px(plan) > px(host),
+        // EACH STANDS OUT FROM THE WORDS IT SITS AMONG, by ink. V1 made the
+        // readings bigger or bolder than their line and gave each its own
+        // colour; V3 sets both in the strong ink against the grey of the
+        // truck's own head, at the head's own size. That is the whole point
+        // of the pair — two plain gallon figures, read at a glance, neither
+        // one shouting over the other — so asking them to differ in weight,
+        // size or colour would be asking V3 to be V1.
+        must(ink(plan) !== ink(v3bar) && ink(free) !== ink(v3bar),
           'the readings do not stand out from the words around them');
-        must(ink(plan) !== ink(free),
-          'scheduled and free read in the same colour');
+        must(ink(plan) === ink(free),
+          'scheduled and free are set apart from each other, which the pair is not');
       } else {
         const plan = document.querySelector('.sp2-rig-plan');
         const free = document.querySelector('.sp2-rig-free');
@@ -836,7 +841,11 @@
     });
 
     await astep('an order that only part fits rides the next load', async () => {
-      await home();
+      // it reads the FIRST rig with part of a load on it, so it has to start
+      // from the day as it opens like every other step — inheriting the rig
+      // the step before it had been loading picked a different truck, and a
+      // different truck has a different order too big for its room
+      await resetDay(); await home();
       const k = sp2DriverKeys().filter(x => { const r = sp2RigRoom(x); return r.free > 0 && r.free < r.cap; })[0];
       if (!k) return;
       sp2LaneClick(k); await settle(500);
@@ -1365,10 +1374,28 @@
       const k = emptyRig(); must(k, 'no empty rig to test with');
       sp2LaneClick(k); await settle(500);
       const at = SP2_ORDERS.filter(o => !o.driver && sp2OrderFits(k, o));
-      const a = at[0]; must(a, 'nothing this rig can carry');
-      const b = at.filter(o => o.t === a.t && o.ship !== a.ship)[0] ||
-                at.filter(o => o.ship !== a.ship)[0];
-      must(b, 'no second order to clash with');
+      // THE PAIR IS CHOSEN TOGETHER, not the first order and then whatever
+      // follows it. The second drop has to go on for the step to say anything
+      // about the clash rule, and going on needs gallons AND bays: a bay
+      // holds one grade, so two drops of three to six grades apiece can
+      // out-bay a rig that has room for both. It is refused for having
+      // nowhere to put the fuel, not for the clash, and the step read that as
+      // the stop rule failing. A second drop whose grades the first one
+      // already brought opens no new bay — and fixing the first order before
+      // looking for a partner found no such pair in the whole day.
+      const cap = sp2RigCap(k);
+      let a = null, b = null;
+      at.some(x => {
+        const mine = x.prods.map(pr => pr.p);
+        const ok = at.filter(y => y !== x && y.ship !== x.ship &&
+          sp2Gal(x) + sp2Gal(y) <= cap &&
+          y.prods.every(pr => mine.indexOf(pr.p) >= 0));
+        b = ok.filter(y => y.t === x.t)[0] || ok[0];
+        if (b) { a = x; return true; }
+        return false;
+      });
+      must(a, 'nothing this rig can carry');
+      must(b, 'no second order that can ride beside the first');
       // This step rewrites an order's time and ship-to to make the case it is
       // about, and the day snapshot does not cover either, so it puts them
       // back itself whatever happens.
@@ -2228,6 +2255,12 @@
 
       // V2 is a table, so its rows may not grow: the three paired columns
       // show the same number and say how many they could not
+      // THE RULE LIVES IN THE DAY, not in a version's cards, and the cards
+      // above have just shown it in the version being worked on. Walking on
+      // to V2 threw a skipVer in a version-locked run, which threw the WHOLE
+      // step away — the one step that guards the board's defining rule was
+      // reported as skipped when it had already passed. (2026-12-22)
+      if (window.__SMOKE_VER__) return;
       sp2VerPick('v2'); await settle(800);
       const hs = [...new Set(qa('#sp2Tl tbody tr').map(r => r.offsetHeight))];
       must(hs.length === 1, 'the rows are ' + hs.join('/') + ' tall \u2014 a table has one height');
@@ -3562,6 +3595,15 @@
       const list = sp2Visible().filter(o => !o.driver);
       must(list.length > 8, 'only ' + list.length + ' unassigned orders to read an order off');
       const free = sp2RigRoom(k).free;
+      // VALIDATION 2 IS THE WHOLE TRUCK QUESTION, not the placard alone: an
+      // order is good for this rig if the rig is plumbed for every grade on
+      // it AND it fits one load. A 4,800 gal drop a bobtail is placarded for
+      // still cannot ride a 2,800 gal bobtail, so it sinks with the ones the
+      // truck may not carry. Splitting the column on the placard alone put
+      // those drops in the near-first half and read every genuinely nearer
+      // card under them as out of order. (2026-12-22)
+      const cap = sp2RigCap(k);
+      const ranks = o => sp2OrderFits(k, o) && sp2Gal(o) <= cap;
 
       // 1 · time, and time never goes backwards
       for (let i = 1; i < list.length; i++)
@@ -3577,11 +3619,11 @@
         // 2 · what this truck may carry leads what it may not
         let bad = false;
         r.forEach(o => {
-          if (!sp2OrderFits(k, o)) bad = true;
-          else must(!bad, when + 'an order the truck can carry sits under one it cannot');
+          if (!ranks(o)) bad = true;
+          else must(!bad, when + 'an order this truck can run sits under one it cannot');
         });
         [true, false].forEach(want => {
-          const part = r.filter(o => sp2OrderFits(k, o) === want);
+          const part = r.filter(o => ranks(o) === want);
           for (let i = 1; i < part.length; i++) {
             const a = sp2PrevLeg(k, part[i - 1]).mi, b = sp2PrevLeg(k, part[i]).mi;
             // 3 · nearest to where the run has reached
@@ -4216,7 +4258,11 @@
       col.forEach(o => {
         if (o.t !== band) { band = o.t; seenBad = null; }
         if (!fits(o)) { seenBad = o; return; }
-        must(!seenBad, o.id + ' (' + sp2Gal(o) + ' gal, fits) sits below ' +
+        // the message is built ONLY when there is one to build: naming
+        // seenBad.id in the argument read it on every passing card too, and
+        // on a passing card it is null, so the step threw on the path where
+        // nothing is wrong
+        if (seenBad) must(false, o.id + ' (' + sp2Gal(o) + ' gal, fits) sits below ' +
           seenBad.id + ' (' + sp2Gal(seenBad) + ' gal, does not) at ' + sp2Hhmm(o.t));
       });
       await resetDay();

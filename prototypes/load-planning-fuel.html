@@ -380,7 +380,12 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-ctx-fix{position:relative;height:0;padding-top:7.6875%;overflow:hidden;}
 .sp2-ctx-fix img{position:absolute;top:0;left:0;width:100%;}
 .sp2-ctx-run{height:calc(100vh - 7.6875vw);overflow-y:auto;}
-.sp2-ctx-run img{display:block;width:100%;margin-top:-7.6875%;}
+/* THE PICTURE NEVER GOES PAST ITS OWN PIXELS. It is shot 1,600 across,
+   twice the browser's 800px cap, so it comes DOWN to size on the screens
+   it was cut for — but width:100% alone let a wider window blow it up to
+   1,918 and the whole dispatch page went soft, which is the one thing
+   this static shot exists to avoid. It stops at 1,600 and centres. */
+.sp2-ctx-run img{display:block;width:100%;max-width:1600px;margin:-7.6875% auto 0;}
 /* Over the page's own chrome, so it carries its own ground. */
 .sp2-ctx-x{position:fixed;top:14px;right:18px;z-index:2;display:inline-flex;
   align-items:center;justify-content:center;width:32px;height:32px;border:none;
@@ -16547,11 +16552,22 @@ function sp2RankForRig() {
 // above, and nothing in front of you had anything to do with it.
 function sp2TlTop() {
   var w = document.getElementById('sp2TlWrap');
-  if (!w || !w.scrollTop) return;
+  if (!w) return;
   var still = window.sp2NoAnim ||
       (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  if (still) { w.scrollTop = 0; return; }
-  w.scrollTo({ top: 0, behavior: 'smooth' });
+  var put = function () {
+    if (!w.scrollTop) return;
+    if (still) { w.scrollTop = 0; return; }
+    w.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  put();
+  // AND AGAIN ONCE THE SHUFFLE LETS GO. Opening the next rig re-ranks the
+  // column, and sp2Shuffle deliberately holds the scroller where it was so
+  // the cards can be measured against a list that has not jumped — it put
+  // the old truck's scroll straight back under this one, so marking a rig
+  // ready left the next truck reading from 319px down somebody else's work.
+  // Asking twice is enough: the hold lasts one shuffle. (2026-12-22)
+  if (!still) setTimeout(put, (window.SP2_SHUFFLE_MS || 420) + 80);
 }
 
 // The column does not blink into its new order: every card is measured where
