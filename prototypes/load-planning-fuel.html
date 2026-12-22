@@ -4341,25 +4341,29 @@ function sp2CompTakes(k, unit, i) {
 // This is per COMPARTMENT, never per rig: the rule that once said "the heel
 // decides" read a full Bobtail of gasoline as carrying no diesel ever, which
 // is how a finished truck came out incompatible with the day.
-function sp2RigTakes(k, prod) {
-  var f = sp2Fam(prod), d = SP2_DRIVERS[k];
-  if (!f || !d) return false;
-  return ['truck'].concat(d.trailer ? ['trailer'] : []).some(function (un) {
-    var u = sp2UnitOf(k, un);
-    return u.caps.some(function (cap, i) {
-      var l = u.load[i] || { p:'', q:0 };
-      if (l.q >= cap) return false;                       // nothing more goes in
-      if (l.p && l.q > 0) return l.p === prod;            // already spoken for
-      return sp2CompFams(k, un, i).indexOf(f) >= 0;       // empty: what it is plumbed for
-    });
-  });
-}
+// INCOMPATIBLE IS THE PLACARD, NOT THE TANKS (Pavan, 2026-12-22). There used
+// to be a sp2RigTakes here that asked "is there a bay on this rig that could
+// take this product RIGHT NOW" — free, or already holding the same grade —
+// and sp2OrderFits was built on it. So the moment a truck filled up, every
+// order left in the day became "incompatible" with it: three orders onto
+// BT-34 and the column put all seventy-seven under Incompatible products.
+// They were nothing of the kind. A full truck is not a truck that cannot
+// carry diesel; it is a truck that has to go back to the rack first, which is
+// what a second load is for.
+//
+// The two questions are kept apart now and never asked as one:
+//   · CAN this rig carry this grade at all — sp2RigPlumbed, the placard. It
+//     does not change all day. One grade wrong stops the whole order, in the
+//     column and at the drop both.
+//   · Is there ROOM for it on the load being built — sp2RigRoom().free and
+//     the capacity. It changes with every drop, and when the answer is no the
+//     order rides the next load. It is never a reason to call it incompatible.
 // An order fits a rig only if every product on it does: half an order is not
 // a delivery, so one line the truck cannot carry puts the whole order below
 // the line. (Pavan, 2026-12-15)
 function sp2OrderFits(k, o) {
   if (!SP2_DRIVERS[k]) return true;
-  return o.prods.every(function (pr) { return sp2RigTakes(k, pr.p); });
+  return o.prods.every(function (pr) { return sp2RigPlumbed(k, pr.p); });
 }
 
 // The four limits Samsara clocks a property-carrying driver against, in
@@ -6093,16 +6097,26 @@ function sp2RankCmp(k) {
   // carry — sunk before distance is read, not after. What is left of the
   // fourth validation is the part that ranks: of the orders that DO fit,
   // the fullest first.
+  // AND THE FOURTH VALIDATION IS ABOUT THE TRUCK, NOT ABOUT THIS LOAD. It
+  // read the room left on the load being built, so a truck filled to the brim
+  // had nothing that fitted it and the whole column flattened out. The size
+  // an order is measured against is what the rig can carry in one trip —
+  // bigger than that cannot be moved at all. Fitting what is left of THIS
+  // load is still worth something, so it ranks, but it ranks last: an order
+  // that has to wait for the reload is still an order this truck can take.
+  var cap = sp2RigCap(k);
   var ok = function (o) {
     if (fit[o.id] === undefined)
-      fit[o.id] = (sp2OrderFits(k, o) && sp2Gal(o) <= free) ? 1 : 0;
+      fit[o.id] = (sp2OrderFits(k, o) && sp2Gal(o) <= cap) ? 1 : 0;
     return fit[o.id];
   };
+  var now = function (o) { return sp2Gal(o) <= free ? 1 : 0; };
   return function (a, b) {
-    return (a.t - b.t) ||
-           (ok(b) - ok(a)) ||
-           (mi(a) - mi(b)) ||
-           (sp2Gal(b) - sp2Gal(a));
+    return (a.t - b.t) ||            // 1 · the clock
+           (ok(b) - ok(a)) ||        // 2 · the truck: placarded, and it fits a load
+           (mi(a) - mi(b)) ||        // 3 · the ground
+           (now(b) - now(a)) ||      // 4 · and it fits what is left of this one
+           (sp2Gal(b) - sp2Gal(a));  //     then fullest first
   };
 }
 

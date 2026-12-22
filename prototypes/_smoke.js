@@ -3687,6 +3687,58 @@
       await resetDay();
     });
 
+    // INCOMPATIBLE IS THE PLACARD, NOT THE TANKS (Pavan, 2026-12-22, a rule):
+    // "If I need to add more orders, it's obvious that it cannot be
+    // incompatible products." A truck with no room left is not a truck that
+    // cannot carry diesel. Whatever the column does as the day fills up, the
+    // Incompatible products section holds the same orders it held when the
+    // truck was empty — the ones carrying a grade the rig is not placarded
+    // for — and not one more.
+    await astep('filling a truck makes nothing incompatible with it', async () => {
+      sp2VerPick('v3'); await settle(600);
+      const k = sp2OpenRig();
+      sp2PickDriver(k); await settle(700);
+      const unfit = () => SP2_ORDERS
+        .filter(o => o.driver !== k && !sp2OrderFits(k, o))
+        .map(o => o.id).sort().join();
+
+      const atRest = unfit();
+      must(atRest, 'nothing in the day is incompatible with ' + SP2_DRIVERS[k].truck);
+      // and each one is genuinely a grade the rig may not carry
+      SP2_ORDERS.filter(o => o.driver !== k && !sp2OrderFits(k, o)).forEach(o => {
+        must(o.prods.some(pr => !sp2RigPlumbed(k, pr.p)),
+          o.id + ' is called incompatible but every grade on it is placarded');
+      });
+      const n = atRest.split(',').length;
+      must(n < SP2_ORDERS.filter(o => !o.driver).length / 4,
+        n + ' of the day is incompatible with one bobtail, which is the whole day');
+
+      // fill it to the brim, then to a second load, and ask again
+      const run = SP2_LADDER_IDS.concat(SP2_FIRST_RUN_IDS)
+        .map(id => SP2_ORDERS.filter(o => o.id === id)[0])
+        .filter(o => o && o.fitRig === k).sort((a, b) => a.t - b.t);
+      for (const o of run.slice(0, 3)) { await putOn(k, o); await settle(350); }
+      must(sp2RigRoom(k).free === 0, 'the truck did not fill');
+      must(unfit() === atRest, 'a full truck changed what is incompatible with it');
+
+      // and the next order still goes on, as a second load
+      const next = run[3];
+      must(sp2OrderFits(k, next), next.id + ' went incompatible when the truck filled');
+      must(await putOn(k, next), next.id + ' would not go on a full truck as load 2');
+      if (q('#sp2CfmScrim.on')) { q('#sp2CfmOk').click(); await settle(450); }
+      must(next.driver === k, next.id + ' did not make it onto the second load');
+      must(sp2Loads(k).n === 2, 'the second load was never cut');
+      must(unfit() === atRest, 'a second load changed what is incompatible');
+
+      // what IS incompatible is still refused at the drop
+      for (const id of SP2_REFUSE_IDS) {
+        const o = SP2_ORDERS.filter(x => x.id === id)[0];
+        await putOn(k, o); await settle(550);
+        must(o.driver !== k, id + ' went onto a rig that is not placarded for it');
+      }
+      await resetDay();
+    });
+
     // THE DAY IS SAID ON THE TRUCK (Pavan, 2026-12-22): one tab per load, the
     // trailer announcing what it did to the cut, the two orders the rig may
     // not carry, and how long the whole thing takes.
