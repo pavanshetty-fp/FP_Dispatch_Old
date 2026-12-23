@@ -2950,12 +2950,15 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-rig-dt{position:absolute;right:12px;top:12px;z-index:4;display:inline-flex;
   align-items:center;justify-content:center;width:28px;height:28px;padding:0;
   border-radius:var(--r-sm);
-  border:1px solid var(--fp-stroke-field);background:var(--fp-surface-1b);
-  color:var(--fp-ink-2);font-family:inherit;font-size:12px;cursor:pointer;
-  opacity:0;pointer-events:none;transition:opacity .12s ease;}
+  /* NO BOX (Pavan, 2026-12-23). A rim and a fill drew a control on a drawing
+     that is otherwise unbroken, and the i is already a shape — the glyph is
+     the affordance. It keeps its 28 square to be hit by a thumb, and answers
+     the cursor by darkening rather than by growing a frame. */
+  border:0;background:none;
+  color:var(--fp-ink-3);font-family:inherit;font-size:12px;cursor:pointer;
+  opacity:0;pointer-events:none;transition:opacity .12s ease,color .12s ease;}
 .sp2-rig-box:hover .sp2-rig-dt,.sp2-rig-dt:focus-visible{opacity:1;pointer-events:auto;}
-.sp2-rig-dt:hover{background:var(--fp-emphasis);color:var(--fp-ink-1);
-  border-color:var(--fp-outline-2);}
+.sp2-rig-dt:hover{color:var(--fp-ink-1);}
 /* the sheet: one block a unit, one row a bay */
 .sp2-rd{display:flex;flex-direction:column;gap:20px;}
 .sp2-rd-h{margin-bottom:10px;font-size:12px;font-weight:600;text-transform:uppercase;
