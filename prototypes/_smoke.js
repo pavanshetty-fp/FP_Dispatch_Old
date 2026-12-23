@@ -747,9 +747,9 @@
       // a tank table, so two stops filled the screen and the orders waiting
       // to be pulled began below the fold. The column shows one working list
       // at a time, and the folded head still carries the count.
-      const wasPool = sp2ShowPool;
+      const wasPool = sp2PoolOff;
       try {
-        sp2ShowPool = true; sp2Render(); await settle(600);
+        sp2PoolOff = false; sp2Render(); await settle(600);
         const mf2 = q('.sp2-dg.on .sp2-mf') || q('.sp2-mf');
         must(mf2 && mf2.classList.contains('shut'),
           'the manifest stays open while the unassigned orders are showing');
@@ -776,7 +776,7 @@
         must(mf3.querySelector('.sp2-mf-r'),
           'the manifest opened but drew no stops');
       } finally {
-        sp2ShowPool = wasPool; sp2MfOpen = {}; sp2Render(); await settle(500);
+        sp2PoolOff = wasPool; sp2MfOpen = {}; sp2Render(); await settle(500);
       }
 
       // the run's rail does not cut across the block
@@ -796,6 +796,50 @@
     // placarded for, and the order it cannot touch \u2014 were a needle in a
     // hundred. Three groups, and the same three in the column beside it,
     // because it is one fact and it gets one form.
+    await astep('picking a truck shows what can go on it, with nothing pressed', async () => {
+      // THE THIRD TIME OF ASKING (Pavan, 2026-12-23). The orders were there
+      // and the groups were right, but the pool was off until a small grey
+      // button at the foot of the column was found and pressed \u2014 and a shut
+      // run builds no body, so even pressing it left the column listing the
+      // other seven trucks. Picking a truck IS the question "what can I put
+      // on this"; it is answered where it is asked.
+      await home();
+      sp2VrPick('vPlanned'); await settle(900);
+      sp2PoolOff = false;
+      for (const k of ['d0', 'd1', 'd9']) {
+        sp2LaneClick(k); await settle(1100);
+        const d = SP2_DRIVERS[k];
+        must(sp2PoolOn(), 'the pool is off after picking ' + d.truck);
+        must(!sp2DgIsShut(k), d.truck + '\u2019s run stayed shut when it was picked');
+        const sec = q('#sp2PoolSec');
+        must(sec, 'picking ' + d.truck + ' drew no unassigned orders');
+        const drawn = document.querySelectorAll('#sp2Pool .sp2-card').length;
+        const want = sp2PoolList().length;
+        must(drawn === want,
+          d.truck + ' drew ' + drawn + ' of ' + want + ' unassigned orders');
+        must(drawn > 20, 'only ' + drawn + ' unassigned orders on ' + d.truck);
+        // and they are near the top of the column, not a screen down
+        const wrap = q('.sp2-tl-wrap');
+        wrap.scrollTop = 0; await settle(300);
+        const down = sec.getBoundingClientRect().top - wrap.getBoundingClientRect().top;
+        must(down < 260, 'the orders start ' + Math.round(down) + 'px down on ' + d.truck);
+        must(q('.sp2-card'), 'no card is on screen for ' + d.truck);
+      }
+      // hiding is the dispatcher's own choice, and it sticks across rigs
+      const btn = () => document.querySelector('[onclick*="sp2PoolToggle"]');
+      btn().click(); await settle(900);
+      must(!document.querySelectorAll('#sp2Pool .sp2-card').length,
+        'hiding the unassigned orders left them drawn');
+      must(/^Show/.test(btn().textContent.trim()),
+        'the button still says ' + btn().textContent.trim() + ' after hiding');
+      sp2LaneClick('d16'); await settle(1100);
+      must(!sp2PoolOn(), 'the pool came back on by itself on the next truck');
+      btn().click(); await settle(1100);
+      must(document.querySelectorAll('#sp2Pool .sp2-card').length > 20,
+        'showing them again drew nothing');
+      sp2PoolOff = false;
+    });
+
     await astep('the pool says what can go on, what half can, and what cannot', async () => {
       sp2VerPick('v3'); await settle(500);
       sp2VrPick('vPlanned'); await settle(700);
@@ -804,7 +848,7 @@
         SP2_ORDERS.some(o => !o.driver && sp2PoolKind(x, o) === 'none'))[0];
       must(k, 'no rig in the day sees all three kinds of order');
       sp2LaneClick(k); await settle(700);
-      if (!sp2ShowPool) { sp2ShowPool = true; sp2Render(); await settle(800); }
+      if (!sp2PoolOn()) { sp2PoolOff = false; sp2Render(); await settle(800); }
       const sec = q('#sp2PoolSec');
       must(sec, 'the pool did not open on ' + SP2_DRIVERS[k].truck);
 

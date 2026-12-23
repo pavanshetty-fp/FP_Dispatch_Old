@@ -6164,7 +6164,27 @@ var sp2DrawMap = null;
 // parts: what is on the truck, and what is still only scheduled onto it.
 // which runs have their on-the-truck fold open, and whether the unassigned
 // pool is being shown against the rig being scheduled
-var sp2ShowPool = false;
+// SHOWING, UNLESS IT IS TURNED OFF (Pavan, 2026-12-23, asking a third time:
+// "I still don't see enough orders ... I need to see a lot more unassigned
+// orders"). The orders were always there and the groups were right, but the
+// pool was off until a small grey button at the foot of the column was
+// found and pressed. Picking a truck in Scheduled is the whole act of saying
+// "what can I put on this" \u2014 so the answer is on the screen when the
+// question is asked, and the button now takes it away instead of fetching
+// it. sp2PoolOff is the dispatcher's own "no, hide it", which sticks until
+// they say otherwise.
+var sp2PoolOff = false;
+// The pool shows whenever a rig is picked and has room, and the column is
+// not already nothing but unassigned orders \u2014 unless it was hidden by hand.
+function sp2PoolOn() { return sp2PoolOffFor(sp2Driver) === false; }
+// The same question asked about a rig that is not open yet, which is what
+// picking one needs to know before it renders.
+function sp2PoolOffFor(k) {
+  if (sp2PoolOff) return true;
+  var d = SP2_DRIVERS[k];
+  if (!d || sp2UnassignedOnly()) return true;
+  return !(sp2RigRoom(k).free > 0);
+}
 // Pressing a driver's card in the orders column is the one act that puts you
 // on that driver: their run opens here, and their rig opens and comes to the
 // top of the column beside it. Both columns then say the same thing.
@@ -6191,11 +6211,11 @@ function sp2DgPick(e, k) {
   sp2LaneClick(k);
 }
 function sp2PoolToggle() {
-  sp2ShowPool = !sp2ShowPool;
+  sp2PoolOff = !sp2PoolOff;
   // Opening it makes the column one argument: this run, and what would fill
   // the room it has left. The other runs fold away so the card being worked
   // from is not pushed off the top by the next head down.
-  if (sp2ShowPool) {
+  if (sp2PoolOn()) {
     // The offer lives inside the run it is an offer FOR, so that run opens
     // and the others stand down.
     sp2DgOpen = { '': true };
@@ -6203,7 +6223,7 @@ function sp2PoolToggle() {
   }
   sp2PoolBtn();
   sp2RenderTimeline();
-  if (sp2ShowPool) sp2ScrollToPool();
+  if (sp2PoolOn()) sp2ScrollToPool();
 }
 // The offer is no use where it cannot be seen \u2014 and the pinned driver card
 // stands in the space scrollIntoView would put it, so the scroll stops that
@@ -6228,12 +6248,12 @@ function sp2PoolBtn() {
   // Where the list IS the unassigned orders, there is nothing to bring in:
   // the offer would be pointing at what is already on the screen.
   // (Pavan, 2026-12-16)
-  if (!d || free <= 0 || sp2UnassignedOnly()) { b.hidden = true; sp2ShowPool = false; return; }
+  if (!d || free <= 0 || sp2UnassignedOnly()) { b.hidden = true; return; }
   b.hidden = false;
   b.innerHTML = '<span class="sp2-bn-t"><b>' + free.toLocaleString() + ' gal</b> free on ' +
       d.truck + (d.trailer ? ' + ' + d.trailer : '') + '</span>' +
     '<button class="sp2-btn out sm" onclick="sp2PoolToggle()">' +
-      (sp2ShowPool ? 'Hide unassigned orders' : 'Show unassigned orders') + '</button>';
+      (sp2PoolOn() ? 'Hide unassigned orders' : 'Show unassigned orders') + '</button>';
 }
 
 function sp2OnTruck(k) {
@@ -7650,7 +7670,7 @@ function sp2NearLine(o) {
         '<span><b>' + L.mi.toFixed(1) + ' mi</b> from ' + L.from + '</span>' +
       '</div>';
   }
-  if (!sp2ShowPool || o.driver) return '';
+  if (!sp2PoolOn() || o.driver) return '';
   var n = sp2NearMap[o.id];
   if (!n) return '';
   return '<div class="sp2-near" title="Nearest stop on this run">' +
@@ -8452,7 +8472,7 @@ function sp2ManifestHtml(k, loaded, waiting) {
 var sp2MfOpen = {};
 function sp2MfShut(k) {
   if (sp2MfOpen[k] !== undefined) return !sp2MfOpen[k];
-  return Boolean(sp2ShowPool);
+  return Boolean(sp2PoolOn());
 }
 function sp2MfFold(e, k) {
   e.stopPropagation();
@@ -8741,7 +8761,7 @@ function sp2PoolGroups(k, pool) {
   ].filter(function (x) { return x.list.length; });
 }
 function sp2PoolList() {
-  if (!sp2ShowPool || !SP2_DRIVERS[sp2Driver]) return null;
+  if (!sp2PoolOn() || !SP2_DRIVERS[sp2Driver]) return null;
   var pool = sp2PoolFor(sp2Driver);
   return pool.length ? pool : null;
 }
@@ -9290,7 +9310,7 @@ function sp2RenderTimeline() {
   sp2PoolBtn();
   var orders = sp2Visible();
   var tl = document.getElementById('sp2Tl');
-  tl.classList.toggle('pooled', !!sp2ShowPool);
+  tl.classList.toggle('pooled', !!sp2PoolOn());
 
   if (sp2View !== 'h') {
     tl.classList.add('sp2-flow');
@@ -17372,6 +17392,15 @@ function sp2LaneClick(k) {
     return;
   }
   sp2LanesShut = false;
+  // AND THE RIG YOU PICK OPENS ON WHAT YOU CAN PUT ON IT (Pavan, 2026-12-23).
+  // The unassigned orders live inside the run they are an offer for, and a
+  // shut run builds no body at all \u2014 so picking a truck left the column
+  // listing the other seven trucks and nothing else, however many orders
+  // were waiting. Picking a truck IS the question; this is where it gets
+  // answered. The other runs stand down so the one being worked is not
+  // pushed off the top by the next head down, exactly as pressing the
+  // button has always done.
+  if (sp2PoolOffFor(k) === false) { sp2DgOpen = { '': true }; sp2DgOpen[k] = true; }
   sp2LeaveRig(k, function () {
     // The card is carried to the top of the column as it opens, in one pass of
     // motion: it is first put back exactly where the press left it \u2014 collapsing
