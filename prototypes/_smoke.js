@@ -274,15 +274,22 @@
 
       if (v3bar) {
         const plan = v3bar.querySelector('.sp2-bq.plan');
-        const free = v3bar.querySelector('.sp2-bq.free');
+        const free = v3bar.querySelector('.sp2-bq.full');
         const txt = e => e.textContent.replace(/\s+/g, ' ').trim();
         must(plan, 'nothing on the open truck says what is scheduled');
-        must(free, 'nothing on the open truck says what is free');
+        must(free, 'nothing on the open truck says how full it is');
         must(/^[\d,]+ (gal|lb) scheduled$/.test(txt(plan)),
           'the scheduled reading is not "4,000 gal scheduled": "' + txt(plan) + '"');
-        must(/^[\d,]+ (gal|lb) free$/.test(txt(free)),
-          'the free reading is not "2,800 gal free": "' + txt(free) + '"');
-        // free leads, because it is what may still be added
+        // HOW FULL, NOT HOW FREE (Pavan, 2026-12-23). Two gallon figures side
+        // by side made the reader subtract one from the other to learn the one
+        // thing they wanted \u2014 is this truck worth sending. A truck filling up
+        // is a proportion, so the first reading is the proportion, and it is of
+        // the load on the rig: a day of four trips is 100% full, never 325%.
+        must(/^\d+% full$/.test(txt(free)),
+          'the fill reading is not "60% full": "' + txt(free) + '"');
+        must(parseInt(txt(free), 10) <= 100,
+          'the truck reads ' + txt(free) + ', which no truck is');
+        // how full leads, because it is what decides whether more goes on
         must(free.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING,
           'what is scheduled is read before what is free');
         // EACH STANDS OUT FROM THE WORDS IT SITS AMONG, by ink. V1 made the
@@ -295,7 +302,8 @@
         must(ink(plan) !== ink(v3bar) && ink(free) !== ink(v3bar),
           'the readings do not stand out from the words around them');
         must(ink(plan) === ink(free),
-          'scheduled and free are set apart from each other, which the pair is not');
+          'how full and what is scheduled are set apart from each other, ' +
+          'which the pair is not');
       } else {
         const plan = document.querySelector('.sp2-rig-plan');
         const free = document.querySelector('.sp2-rig-free');
@@ -1837,7 +1845,8 @@
           must(q('#sp2HosSheet .sp2-v2-map-none'),
             'an empty run neither draws a map nor says there is nothing on it');
         }
-        must(qa('#sp2HosSheet .sp2-mapx-row').length === qa('#sp2V2 .sp2-ln.on .sp2-rt-row').length,
+        must(qa('#sp2HosSheet .sp2-mapx-row').length ===
+               qa('#sp2V2 .sp2-ln.on .sp2-rt-row:not(.hub)').length,
           'the expanded map does not name every stop');
         q('#sp2HosScrim').click(); await settle(400);
         must(!q('#sp2HosSheet.on'), 'the expanded map would not close');
@@ -1849,7 +1858,7 @@
           must(q('#sp2V2 .sp2-ln.on .sp2-v2-map .leaflet-container'),
             'the run map is not a map');
           must(qa('#sp2V2 .sp2-ln.on .sp2-v2-map .sp2-mpin').length ===
-                 qa('#sp2V2 .sp2-ln.on .sp2-rt-row').length + 1,
+                 qa('#sp2V2 .sp2-ln.on .sp2-rt-row').length,
             'the run map does not pin every stop and the hub');
         }
         // the drawing is the BARE one here, as it is beside the table in V1:
@@ -4331,9 +4340,9 @@
       must(last.mins >= 11 * 60 && last.mins <= 14 * 60,
         'four loads come to ' + sp2Dur(last.mins) + ', not something near twelve hours');
       must(last.over > 0, 'four loads fit the shift, which they should not');
-      must(q('.sp2-v2-map-f.over'), 'the map foot never says it runs long');
-      must(/past the shift/.test(q('.sp2-v2-map-f').textContent),
-        'the foot reads "' + q('.sp2-v2-map-f').textContent + '"');
+      must(q('.sp2-v2-run.over'), 'the run time never says it runs long');
+      must(/past the shift/.test(q('.sp2-v2-run').textContent),
+        'the run time reads "' + q('.sp2-v2-run').textContent + '"');
       // one load is a day that fits
       await resetDay();
       sp2PickDriver(k); await settle(500);

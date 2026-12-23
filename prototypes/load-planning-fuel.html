@@ -3106,6 +3106,7 @@ select.sp2-dt-c{padding-right:26px;
   white-space:nowrap;}
 .sp2-bq b{font-weight:600;}
 .sp2-bq.free b{color:var(--status-caution);}
+.sp2-bq.full b{color:var(--status-caution);}
 .sp2-bq.over b{color:var(--status-failed);}
 .sp2-bq.plan b{color:var(--status-success);}
 .sp2-v2-bar-div{width:1px;height:18px;background:var(--fp-outline-1);}
@@ -3392,8 +3393,28 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-v2-pin{cursor:default;}
 .sp2-v2-map-f{padding:0 10px 7px;font-size:11px;color:var(--fp-ink-3);
   text-align:center;}
+/* WHAT THE DAY COMES TO, AT THE FOOT OF THE COLUMN (Pavan, 2026-12-23: "it
+   should be in the bottom of the unit and it should be sticky ... slightly
+   highlighted ... not be so small"). The stops above it scroll; this does
+   not, because it is the answer the scrolling was in aid of. A tinted band
+   and a hairline over it separate it from the list without making it a
+   second head, and the reading itself is set two steps up from the label
+   beside it, the way every other number-and-its-name on this screen is. */
+.sp2-v2-run{flex:0 0 auto;display:flex;align-items:baseline;gap:8px;
+  padding:9px 12px;background:var(--fp-surface-1a);
+  border-top:1px solid var(--fp-outline-1);}
+.sp2-v2-run-t{font-size:12px;color:var(--fp-ink-3);}
+.sp2-v2-run-v{margin-left:auto;font-size:15px;font-weight:600;
+  color:var(--fp-ink-1);font-variant-numeric:tabular-nums;}
 /* past what the driver has left is a warning, not a reading (2026-12-22) */
 .sp2-v2-map-f.over{color:var(--status-caution);font-weight:500;}
+.sp2-v2-run.over .sp2-v2-run-v{color:var(--status-caution);}
+.sp2-v2-run-o{flex:0 0 100%;font-size:11px;color:var(--status-caution);
+  font-weight:500;}
+/* the hub is a place on the route, not a drop: no window, nothing to remove */
+.sp2-rt-row.hub{cursor:default;}
+.sp2-rt-row.hub .sp2-rt-dot{background:var(--fp-ink-3);}
+.sp2-rt-row.hub .sp2-rt-ship{color:var(--fp-ink-2);}
 .sp2-v2-map-none{flex:1;display:flex;align-items:center;justify-content:center;
   padding:16px 10px;font-size:12px;color:var(--fp-ink-3);text-align:center;}
 /* The product column was taking room the readings and the controls needed.
@@ -14292,6 +14313,29 @@ function sp2RouteHtml(k) {
         '<span class="sp2-rt-load-n">Load ' + n + '</span>' +
       '</div>';
   };
+  // THE HUB IS THE FIRST STOP (Pavan, 2026-12-23: "the truck is leaving from
+  // a particular place, so that should be part of the route"). It used to be
+  // a clause in the line under the map — "out of Denver" — which made the
+  // yard a caption on the day rather than a place on the route. It is the
+  // first place the truck is, the drive out of it is the first leg, and the
+  // run reads from it: the route now opens there and the foot still closes
+  // on the way back to it. It is not a drop, so it carries no order, no
+  // window and nothing to remove.
+  var dep = '';
+  if (rs.length) {
+    var t0 = sp2Trip(rs[0].o, k);
+    var off = Math.max(0, rs[0].eta - (t0 ? t0.min : 30));
+    dep = '<div class="sp2-rt-row hub" title="' + SP2_DRIVERS[k].hub +
+        ' \u2014 where the run starts and ends">' +
+        '<span class="sp2-rt-dot"></span>' +
+        '<span class="sp2-rt-top' + (sp2Ver !== 'v1' ? ' v2' : '') + '">' +
+          '<span class="sp2-rt-ship">' + SP2_DRIVERS[k].hub + '</span>' +
+        '</span>' +
+        '<span class="sp2-rt-note">' +
+          '<span class="sp2-rt-eta">' + sp2Hhmm(off) + '</span> \u00b7 ' +
+          '<span class="sp2-rt-v">Leaves the hub</span></span>' +
+      '</div>';
+  }
   var rows = rs.slice(0, cap).map(function (r, i) {
     return (brk[r.o.id] ? mark(brk[r.o.id]) : '') +
       '<div class="sp2-rt-row ' + r.kind + (sp2SelOrder === r.o.id ? ' sel' : '') + '" ' +
@@ -14342,10 +14386,17 @@ function sp2RouteHtml(k) {
                 ' past the shift</span>' : '') + '</div>';
   return '<div class="sp2-rt">' +
       '<div class="sp2-rt-hd"><span>Route</span>' +
+        // STOPS FIRST, THEN LOAD ORDERS (Pavan, 2026-12-23). Both are counts
+        // of this route, so both belong to its head rather than to the hours
+        // under the map; and the stops come first because the route is a list
+        // of stops — the loads are how many trips out of the rack it takes to
+        // serve them. The count is said whether it is one or four: "1 load
+        // order" is an answer, and leaving it out below two made the line
+        // change shape as the day grew.
         '<span class="sp2-rt-n">' + rs.length + ' stop' + (rs.length === 1 ? '' : 's') +
-          (lds.n > 1 ? ' \u00b7 ' + lds.n + ' loads' : '') +
+          ' \u00b7 ' + lds.n + ' load order' + (lds.n === 1 ? '' : 's') +
           (miss ? ' \u00b7 ' + miss + ' outside' : '') + '</span></div>' +
-      rows + foot +
+      dep + rows + foot +
     '</div>';
 }
 
@@ -14456,27 +14507,27 @@ function sp2MapHtml(k, big) {
             '<line x1="3" y1="21" x2="10" y2="14"/></svg></button>' +
       '</div>' +
       canvas +
-      // HOW LONG THIS RUN TAKES, UNDER THE MAP THAT DRAWS IT (Pavan,
-      // 2026-12-22). The map showed where the truck goes and the route showed
-      // when each drop is due, and nothing said what the whole day comes to —
-      // which is the number that decides whether a fourth load is a plan or a
-      // wish. Every load is a round trip out of the terminal, so the count of
-      // loads is said beside the hours: it is why the number jumps the way it
-      // does. When it runs past what the driver has left, it says that too.
-      sp2RunFoot(k) +
     '</div>';
 }
+// HOW LONG THE DAY TAKES, AND NOTHING ELSE (Pavan, 2026-12-23). This line
+// used to carry the hours, the loads, the hub and the stops at eleven pixels
+// in the lightest ink on the panel — four facts whispered, when only one of
+// them is the answer to "will this day fit". The loads and the stops are
+// counts of the route, so they are said beside Route, which is where the
+// route is read; the hub is not a fact about the day at all, it is the first
+// place the truck goes, so it is the first stop. What is left is the number
+// the whole panel exists to produce, and it is now said at the foot of the
+// column in a voice you can hear, where the stops cannot scroll it away.
 function sp2RunFoot(k) {
   var r = sp2RunTime(k);
   if (!r) return '';
-  var hub = (SP2_DRIVERS[k].hub || '').replace(' Hub', '');
-  return '<div class="sp2-v2-map-f' + (r.over ? ' over' : '') + '" title="' +
+  return '<div class="sp2-v2-run' + (r.over ? ' over' : '') + '" title="' +
       'Racking, the drive out, the hose at each yard and the drive back, ' +
       'for every load">' +
-      '\u2248 ' + sp2Dur(r.mins) + ' \u00b7 ' + r.loads + ' load' +
-      (r.loads === 1 ? '' : 's') + ' out of ' + hub + ' \u00b7 ' +
-      r.stops + ' stop' + (r.stops === 1 ? '' : 's') +
-      (r.over ? ' \u00b7 ' + sp2Dur(r.over) + ' past the shift' : '') +
+      '<span class="sp2-v2-run-t">Run time</span>' +
+      '<span class="sp2-v2-run-v">' + sp2Dur(r.mins) + '</span>' +
+      (r.over ? '<span class="sp2-v2-run-o">' + sp2Dur(r.over) +
+                ' past the shift</span>' : '') +
     '</div>';
 }
 
@@ -14986,17 +15037,31 @@ function sp2MapOpen(k) {
   setTimeout(sp2MapFit, 60);
 }
 
-// Free, then scheduled \u2014 the pair the V2 bar carries.
+// HOW FULL, THEN HOW MUCH \u2014 the pair the bar carries (Pavan, 2026-12-23).
+// It used to read "0 gal free \u00b7 2,800 gal scheduled": two gallon figures
+// side by side, and the one that mattered \u2014 is this truck worth sending \u2014
+// had to be worked out by subtracting one from the other. A truck filling up
+// is a proportion, so the first reading is now the proportion: 0% full on a
+// bare rig, 100% when there is nothing more it can take. The gallons stay
+// beside it, because "60% full" alone does not say of what.
 function sp2BarRoom(k) {
   var r = sp2RigRoom(k);
+  // FULL IS A FACT ABOUT THE TRIP, NOT ABOUT THE DAY. Nine thousand gallons
+  // on a 2,800 gal bobtail is four trips, not a truck 325% full — which is
+  // what measuring the day's gallons against one truck's tanks said. The
+  // reading is the load that is on the rig: it tops out at 100%, and the
+  // gallons beside it carry the rest of the day.
+  var pct = r.cap ? Math.round((r.loadPlan !== undefined ? r.loadPlan : r.plan)
+                               / r.cap * 100) : 0;
   var free = r.over
     ? '<span class="sp2-bq over" title="' + r.over.toLocaleString() +
         ' gal more is scheduled than ' + SP2_DRIVERS[k].truck +
         ' carries in one go, so the run goes back to the rack and loads again">' +
         '<b>' + r.over.toLocaleString() + '</b> gal over</span>'
-    : '<span class="sp2-bq free" title="' + r.free.toLocaleString() +
-        ' gal of tank nothing is on yet">' +
-        '<b>' + r.free.toLocaleString() + '</b> gal free</span>';
+    : '<span class="sp2-bq full" title="' + r.plan.toLocaleString() + ' of ' +
+        r.cap.toLocaleString() + ' gal of tank is spoken for, leaving ' +
+        r.free.toLocaleString() + ' gal">' +
+        '<b>' + pct + '%</b> full</span>';
   var plan = '<span class="sp2-bq plan" title="' + r.plan.toLocaleString() +
       ' gal of orders are on this rig, against ' + r.cap.toLocaleString() +
       ' gal of tank"><b>' + r.plan.toLocaleString() + '</b> gal scheduled</span>';
@@ -16212,6 +16277,8 @@ function sp2LaneHtml(k) {
         '<div class="sp2-ln-drv v2">' +
           sp2MapHtml(k) +
           '<div class="sp2-v2-rt">' + sp2ShiftBlock(k) + sp2RouteHtml(k) + '</div>' +
+          // the stops scroll; what the day comes to does not
+          sp2RunFoot(k) +
         '</div>' +
       '</div>' + ready +
     '</div>';
