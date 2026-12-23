@@ -9,8 +9,17 @@
   // refuse to render any other version: a step that starts by picking one
   // is SKIPPED and listed, not failed and not quietly passed. Unset, the
   // suite runs the whole thing as before.
-  const ONLY = window.__SMOKE_VER__ || null;
+  // AND A FILE ONLY HOLDS THE VERSIONS IT HOLDS (2026-12-23). V3 lives in
+  // load-planning-fuel.html on its own now and V1 and V2 in the iterations
+  // file, so a step about a version this file does not carry is skipped on
+  // that ground alone — without it, picking an absent version is a no-op and
+  // the step would run against whatever is on screen and fail for the wrong
+  // reason. An explicit __SMOKE_VER__ still narrows it further.
+  const HAS = (typeof SP2_VERS !== 'undefined' && SP2_VERS) || ['v1', 'v2', 'v3'];
+  const ONLY = window.__SMOKE_VER__ ||
+    (HAS.length === 1 ? HAS[0] : null);
   out.only = ONLY;
+  out.has = HAS.slice();
   out.skipped = [];
   const skipVer = (v) => { const e = new Error('is about ' + v); e.skipVer = true; return e; };
   const caught = (name, e) => {
@@ -331,14 +340,15 @@
   if (out.page.startsWith('load-planning-fuel')) {
     // the gate goes on the picker itself, so every step that reaches for
     // another version stops at its first line instead of half-running
-    if (ONLY) {
+    {
       const pick = window.sp2VerPick;
       window.sp2VerPick = function (v) {
-        if (v !== ONLY) throw skipVer(v);
+        // not in this file at all, or not the one version asked for
+        if (HAS.indexOf(v) < 0) throw skipVer(v + ', which is not in this file');
+        if (ONLY && v !== ONLY) throw skipVer(v);
         return pick.apply(this, arguments);
       };
-      sp2VerPick(ONLY);
-      await settle(700);
+      if (ONLY) { sp2VerPick(ONLY); await settle(700); }
     }
     // ────────────────────────────────────────────────────────────────
     //  THE FUEL PLANNER, AS IT STANDS ON 2026-12-16
@@ -3197,9 +3207,12 @@
         'the two beats are not held to V3');
 
       // AND THE VERSION STICKS (Pavan, 2026-12-21): reloading used to drop
-      // whoever was on V3 back onto V1.
-      must(sessionStorage.getItem('sp2Ver') === sp2Ver,
-        'the version being worked on is not remembered — a reload would lose it');
+      // whoever was on V3 back onto V1. In a file that holds ONE version
+      // there is nothing to remember — it opens on that version whatever is
+      // stored — so the question only arises where a switch exists.
+      if (HAS.length > 1)
+        must(sessionStorage.getItem('sp2Ver') === sp2Ver,
+          'the version being worked on is not remembered — a reload would lose it');
       await home();
     });
 

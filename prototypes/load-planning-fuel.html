@@ -8714,15 +8714,22 @@ function sp2BnDraw() {
 // whoever was working on V3 back onto V1 — the version is what is being
 // worked on, not a setting that resets. It is remembered per browser tab, so
 // two tabs can sit on two versions side by side.
+// WHICH VERSIONS THIS FILE HOLDS (Pavan, 2026-12-23: V3 on its own, V1 and
+// V2 together in the iterations file). The three were never three screens —
+// V3 is V1's renderers with V3 branches on top and V2 adds its two tables —
+// so what a file "is" is the set of versions it will open. Every place that
+// reads a version reads this list: the boot, the switch and the pop-out.
+// Change the list and the file changes with it.
+var SP2_VERS = ['v3'];
 var sp2Ver = (function () {
   try {
     var v = sessionStorage.getItem('sp2Ver');
-    return v === 'v2' || v === 'v3' ? v : 'v1';
-  } catch (e) { return 'v1'; }
+    return SP2_VERS.indexOf(v) >= 0 ? v : SP2_VERS[0];
+  } catch (e) { return SP2_VERS[0]; }
 })();
 var sp2FitTo = null;          // which truck the column has been scrolled to
 function sp2VerPick(v) {
-  if (sp2Ver === v) return;
+  if (SP2_VERS.indexOf(v) < 0 || sp2Ver === v) return;
   sp2Ver = v;
   // V3's column is ordered by the four validations, so there is no sort to
   // carry in from a version that still has one.
@@ -8834,231 +8841,11 @@ function sp2AssetsFor(o) {
   return out;
 }
 
-function sp2OrdTableHtml(orders) {
-  if (!orders.length)
-    return sp2ProdNone() ? ''
-      : '<div class="sp2-empty">Nothing here \u2014 try another status or shift.</div>';
-
-  var cols = '<colgroup><col style="width:39px"><col style="width:82px"><col>' +
-    '<col style="width:84px"><col style="width:100px"><col style="width:120px">' +
-    '<col style="width:232px"></colgroup>';
-  var head = '<tr><th class="sp2-v2-tick"></th><th>Order</th>' +
-    '<th>Ship-to</th><th>Distance from hub</th><th>Assets</th>' +
-    '<th>Tank monitor</th><th>Products</th></tr>';
-
-  var body = orders.map(function (o) {
-    // THE PRODUCTS AS ORDERED, AND THE GALLONS REQUESTED (Pavan, 2026-12-18).
-    // o.prods is what the customer asked for \u2014 "E10, 3,500 gal". sp2Lines
-    // splits a blend into what the rack mixes it from (UNL87 3,150 + Ethanol
-    // 350), which is a loading fact, not a requested one, and it turned a
-    // three-product order into five columns of nothing anybody ordered.
-    var lines = o.prods;
-    var w = sp2Win(o), clash = sp2WinClash(o, sp2Driver);
-
-    // EVERY PRODUCT SIDE BY SIDE, ITS GALLONS UNDER IT (Pavan, 2026-12-18).
-    // Stacked, a three-product order was three times the height of a
-    // one-product order and the column scanned badly. Across, each product
-    // is a little two-line stack of its own \u2014 what, and how much \u2014 and
-    // every row is the same height whatever it carries.
-    // THREE ACROSS, AND THEN A COUNT (Pavan, 2026-12-18). A tank wagon drop
-    // is three to six products, and six names — some of them "Ultra low
-    // sulfur diesel #2 (clear)" — laid across a 250px column wrote over one
-    // another. Three fit; the rest are a count, and the cell's own tooltip
-    // says all of them in full. The three columns cap at the same number so
-    // reading down any of them still stays on the same product.
-    var all = lines.map(function (pr) {
-      return pr.p + ' · ' + pr.q.toLocaleString() + ' ' + sp2LineUnit(pr);
-    }).join('\n');
-    // The count takes a place of its own on the second line, so an order with
-    // more than four names shows three and the count rather than four names
-    // and a count pushed onto a third line the cell does not have.
-    var cap = lines.length > SP2_ROW_PROD_CAP ? SP2_ROW_PROD_CAP - 1 : SP2_ROW_PROD_CAP;
-    var more = lines.length > cap
-      ? '<span class="sp2-v2-more">+' + (lines.length - cap) + '</span>' : '';
-    var prod = lines.slice(0, cap).map(function (pr) {
-      var col = sp2ProdCol(pr.p);
-      return '<span class="sp2-v2-p">' +
-          '<span class="sp2-v2-p-n"><i style="background:' + col + ';"></i>' +
-            '<b>' + pr.p + '</b></span>' +
-          '<span class="sp2-v2-p-q">' + pr.q.toLocaleString() + '</span>' +
-        '</span>';
-    }).join('') + more;
-
-    // Distance is measured FROM A HUB, and the hub belongs to the rig you
-    // have open \u2014 the card has always said it that way. With no rig chosen
-    // there is no hub to measure from, so the column says nothing rather
-    // than inventing a origin.
-    var trip = sp2Trip(o, sp2Driver);
-
-    // The tanks, and their levels, laid across in the SAME order as the
-    // products beside them: read down a column and every line is about the
-    // same product. The level is coloured by what it means, not by what is
-    // in the tank \u2014 that is the swatch's job, one column over.
-    var as = sp2AssetsFor(o);
-    var asMore = as.length > cap
-      ? '<span class="sp2-v2-more">+' + (as.length - cap) + '</span>' : '';
-    var asset = as.slice(0, cap).map(function (a) {
-      return '<span class="sp2-v2-a" title="' + a.p + ' at ' + o.ship + '">' +
-          a.name + '</span>';
-    }).join('') + asMore;
-    var tm = as.slice(0, cap).map(function (a) {
-      if (a.pct == null)
-        return '<span class="sp2-v2-tm none" title="No monitor on ' + a.name +
-          ' \u2014 it is read on arrival">\u2014</span>';
-      return '<span class="sp2-v2-tm ' + sp2TmKind(a.pct) + '" title="' + a.name +
-          ' is ' + a.pct + '% full">' +
-          '<span class="sp2-v2-tm-b"><i style="width:' + a.pct + '%;"></i></span>' +
-          '<span class="sp2-v2-tm-n">' + a.pct + '%</span></span>';
-    }).join('') + asMore;
-
-    return '<tr class="rec' + (sp2Picked[o.id] ? ' on' : '') + '" data-id="' + o.id + '" ' +
-        'onclick="sp2PickOrder(\'' + o.id + '\')">' +
-      '<td class="sp2-v2-tick" onclick="event.stopPropagation()">' +
-        '<input type="checkbox" ' + (sp2Picked[o.id] ? 'checked ' : '') +
-        'aria-label="Pick ' + o.id + '" onclick="sp2TogglePick(event,\'' + o.id + '\')"></td>' +
-      '<td><button class="sp2-link sp2-v2-id" title="Open this order" ' +
-          'onclick="sp2OrderOpen(event,\'' + o.id + '\')">' + o.id + '</button></td>' +
-      // WHERE, THEN WHEN \u2014 one fact above the other, because they are read
-      // together and the ship-to is the one the eye is looking for.
-      '<td><span class="sp2-v2-ship" title="' + o.ship + '">' + o.ship + '</span>' +
-          '<span class="sp2-v2-when' + (clash ? ' clash' : '') + '"' +
-            (clash ? ' title="' + sp2Hhmm(w.from) + '\u2013' + sp2Hhmm(w.to) +
-                     ' \u00b7 ' + clash + '"' : '') + '>' +
-            sp2Hhmm(w.from) + '\u2013' + sp2Hhmm(w.to) +
-            (clash ? ' \u00b7 ' + clash : '') + '</span></td>' +
-      '<td class="num">' + (trip
-        ? '<span class="sp2-v2-mi" title="Measured from ' + trip.hub + '">' +
-            trip.mi.toFixed(1) + ' mi</span>'
-        : '<span class="sp2-none">\u2014</span>') + '</td>' +
-      '<td><span class="sp2-v2-as">' + asset + '</span></td>' +
-      '<td><span class="sp2-v2-tms">' + tm + '</span></td>' +
-      '<td><span class="sp2-v2-ps" title="' + all + '">' + prod + '</span></td>' +
-    '</tr>';
-  }).join('');
-
-  return '<div class="sp2-v2t"><table class="sp2-dt">' + cols + '<thead>' + head +
-    '</thead><tbody>' + body + '</tbody></table></div>';
-}
-
-// ── V2, column 2: the rigs as a list that opens ───────────
-// Twenty rigs read as twenty rows, which is what a list is for: the day's
-// trucks compared down one set of columns. Open one and the view we already
-// have unfolds under that row — the truck drawn with its compartments, the
-// map and the route, the bar that says whether it can go.
-// THE ROW IS THE OPEN VIEW'S TOP PANEL (Pavan, 2026-12-21). The open card
-// carried a bar naming the truck and the driver, which is what the row the
-// press landed on already says. So the bar stands down in V2 and the row
-// takes its place — the truck and the driver are still pickers there, and
-// the rig's own tools move onto the row's last cell while it is open.
-function sp2RigTableHtml(keys) {
-  // Measured off the widest cell each column actually renders: the longest
-  // rig reads "HV-28 + TR-660" at 158, the longest name "Owen Fitzgerald"
-  // with a face and a chevron at 179. The two readings stack \u2014 the share
-  // over the gallons, as the orders table stacks its own pairs \u2014 because
-  // "100% \u00b7 10,500 gal" on one line costs 137 a column, and two columns of
-  // that leave the driver 26px short of its own longest name. The driver
-  // takes the slack, so the table fills the column at any width above its
-  // minimum.
-  var cols = '<colgroup><col style="width:30px"><col style="width:158px"><col>' +
-    '<col style="width:72px"><col style="width:96px">' +
-    '<col style="width:96px"></colgroup>';
-  var head = '<tr><th></th><th>Truck</th><th>Driver</th>' +
-    '<th>Orders</th><th>Scheduled</th><th>Free</th></tr>';
-  var chev = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" ' +
-    'stroke="currentColor" stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg>';
-
-  var body = keys.map(function (k) {
-    var d = SP2_DRIVERS[k];
-    var r = sp2RigRoom(k);
-    var trl = d.trailer ? SP2_TRAILERS[d.trailer] : null;
-    var mine = SP2_ORDERS.filter(function (o) { return o.driver === k; }).length;
-    var open = k === sp2Driver;
-    // READ OFF THE BAR, NEVER COMPUTED BESIDE IT (M-072). The open view
-    // already says what share is scheduled and what is free; the row says the
-    // same numbers from the same place, so the list and the rig can never
-    // disagree. Working them out here a second way is what put 227% in this
-    // column the first time.
-    var row = '<tr class="rec' + (open ? ' on' : '') + '" ' +
-        'onclick="sp2V2Open(\'' + k + '\')">' +
-      '<td><span class="sp2-v2-caret"><svg width="14" height="14" viewBox="0 0 24 24" ' +
-        'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-        'stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></span></td>' +
-      // The truck and the driver are the two CHOICES on this row, as they
-      // were on the bar: the same two pickers, in the cells that name them.
-      '<td><button class="sp2-v2-tk" title="Change the truck on this lane" ' +
-          'onclick="event.stopPropagation();sp2TruckPop(this,\'' + k + '\')">' +
-          d.truck + (trl ? ' + ' + d.trailer : '') + chev + '</button></td>' +
-      '<td>' + (d.name
-        ? '<button class="sp2-v2-rdrv" title="Change the driver on ' + d.truck + '" ' +
-            'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
-            '<span class="sp2-av">' + sp2Face(d.name) + '</span>' +
-            '<span class="sp2-v2-rdrv-n">' + d.name + '</span>' + chev + '</button>'
-        : '<button class="sp2-ln-assign" ' +
-            'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
-            'Assign driver</button>') + '</td>' +
-      // WHILE THE ROW IS THE OPEN VIEW'S TOP PANEL IT CARRIES THE RIG'S TOOLS
-      // (Pavan, 2026-12-21), and they take the three cells of readings \u2014
-      // orders, scheduled, free \u2014 because the truck unit directly under the
-      // row says all three again in its own head. The same number twice, a
-      // row apart, is two numbers to keep in step; what cannot be read
-      // anywhere else is what the rig can be told to do.
-      (open
-        ? '<td class="sp2-v2-tools" colspan="3" onclick="event.stopPropagation()">' +
-            sp2RigTools(k) +
-            '<button class="sp2-ico-sm" title="Open ' + d.truck +
-              (trl ? ' and ' + d.trailer : '') + (d.name ? ', ' + d.name : '') +
-              '" onclick="sp2CrewOpen(event,\'' + k + '\')">' +
-              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" ' +
-              'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-              'stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>' +
-            '</button>' +
-          '</td>'
-        : '<td class="num">' + mine + '</td>' +
-          '<td><span class="sp2-v2-plan"><b>' + r.planPct + '%</b>' +
-              '<i>' + r.plan.toLocaleString() + ' gal</i></span></td>' +
-          '<td>' + (r.over
-            ? '<span class="sp2-v2-free over" title="' + r.over.toLocaleString() +
-                ' gal more is scheduled than ' + d.truck + ' carries in one go, ' +
-                'so the run goes back to the rack and loads again \u2014 load ' +
-                sp2Loads(k).n + '"><b>Over</b><i>' + r.over.toLocaleString() +
-                ' gal</i></span>'
-            : '<span class="sp2-v2-free"><b>' + r.freePct + '%</b>' +
-                '<i>' + r.free.toLocaleString() + ' gal</i></span>') + '</td>') +
-    '</tr>';
-    // THE CURRENT VIEW, UNDER THE ROW (Pavan, 2026-12-21): opening a truck
-    // gives the screen we already have, whole — nothing is rebuilt, and the
-    // row above it stands in for the bar it used to carry.
-    if (open) row += '<tr class="sp2-v2-oc"><td class="open" colspan="6">' +
-      sp2LaneHtml(k) + '</td></tr>';
-    return row;
-  }).join('');
-
-  return '<div class="sp2-v2t sp2-v2-rigs"><table class="sp2-dt">' + cols +
-    '<thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
-}
-// Opening a row IS choosing the rig — the same choice a lane click makes in
-// V1, so it goes through the same gate and the same leave-check.
-function sp2V2Open(k) {
-  if (sp2Driver === k) { sp2Driver = null; sp2FitTo = null; sp2Render(); return; }
-  sp2LeaveRig(k, function () { sp2Driver = k; sp2Render(); });
-}
-
 function sp2RenderTimeline() {
   sp2PoolBtn();
   var orders = sp2Visible();
   var tl = document.getElementById('sp2Tl');
   tl.classList.toggle('pooled', !!sp2ShowPool);
-
-  // V2 reads the orders as a list. The timeline's own view switch has nothing
-  // to offer here — the table IS the view — so it stands down.
-  if (sp2Ver === 'v2') {
-    tl.classList.add('sp2-flow');
-    tl.style.padding = '0';
-    tl.innerHTML = sp2OrdTableHtml(orders);
-    sp2Counts();
-    sp2BnDraw();
-    return;
-  }
 
   if (sp2View !== 'h') {
     tl.classList.add('sp2-flow');
@@ -10184,8 +9971,11 @@ function sp2VrDraw() {
   // WHICH DESIGN OF THIS SCREEN YOU ARE READING (Pavan, 2026-12-18). Not a
   // saved view and not a filter — it changes how both columns are drawn, not
   // what is in them — so it stands apart from both, at the end of the row.
+  // ONE VERSION NEEDS NO SWITCH. A row of one button is furniture: it says
+  // what you are looking at and offers nothing to do about it.
+  if (SP2_VERS.length > 1)
   html += '<span class="sp2-vr-ver" role="group" aria-label="Version">' +
-    ['v1', 'v2', 'v3'].map(function (v) {
+    SP2_VERS.map(function (v) {
       return '<button class="' + (sp2Ver === v ? 'on' : '') + '" ' +
         'aria-pressed="' + (sp2Ver === v ? 'true' : 'false') + '" ' +
         'title="' + (v === 'v1' ? 'Cards on a timeline, trucks as lanes'
@@ -16582,38 +16372,6 @@ function sp2RenderLanes() {
   sp2RecsCount();
   if (!keys.length) { host.innerHTML = '<div class="sp2-empty">No driver matches that.</div>'; return; }
 
-  // V2 READS THE RIGS AS A LIST (Pavan, 2026-12-21). The table is also how a
-  // truck is chosen, so it comes before the empty state below: there is no
-  // "pick a truck" to show when the picking is the screen.
-  if (sp2Ver === 'v2') {
-    host.classList.remove('focus');
-    host.style.paddingBottom = '';
-    host.innerHTML = sp2RigTableHtml(keys);
-    sp2FitRig();
-    sp2MapFit();
-    var oc = host.querySelector('.sp2-ln.on');
-    var orow = host.querySelector('.sp2-v2-rigs tbody tr.rec.on');
-    var ohead = host.querySelector('.sp2-v2-rigs thead');
-    if (oc && orow) {
-      // The head holds at the top of the column and the open row holds under
-      // it, so the panel the open view reads from never scrolls away. Its
-      // height is measured, not guessed, and handed to the rule as a value.
-      var headH = Math.round(ohead ? ohead.getBoundingClientRect().height : 0);
-      host.style.setProperty('--sp2-rowtop', headH + 'px');
-      var rowH = Math.round(orow.getBoundingClientRect().height);
-      // the open view takes the column, less the two bands standing over it
-      oc.style.height = Math.max(320, host.clientHeight - headH - rowH) + 'px';
-      if (sp2FitTo !== sp2Driver) {
-        sp2FitTo = sp2Driver;
-        var mv = orow.getBoundingClientRect().top -
-                 host.getBoundingClientRect().top - headH;
-        host.scrollTop += mv;
-      }
-    }
-    sp2FoldSync();
-    return;
-  }
-
   // Nothing is being loaded here, so nothing is picked: the column asks for a
   // driver rather than showing twenty rigs with no part to play.
   if (!sp2UnassignedOnly() && !SP2_DRIVERS[sp2Driver]) {
@@ -17390,7 +17148,7 @@ var SP2_ONLY_T = { orders:'Orders', drivers:'Truck planning' };
     document.getElementById('sp2Body').setAttribute('data-only', only);
     // the version came with it, so the tab opens on what was being worked on
     var v = qp.get('v');
-    if (v === 'v1' || v === 'v2' || v === 'v3') {
+    if (SP2_VERS.indexOf(v) >= 0) {
       sp2Ver = v;
       try { sessionStorage.setItem('sp2Ver', v); } catch (e) {}
     }
