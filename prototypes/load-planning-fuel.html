@@ -13600,7 +13600,7 @@ function sp2TakeOut(k, prods, id) {
   });
 }
 
-function sp2Drop(e, unit, idx, k) {
+function sp2Drop(e, unit, idx, k, okShift) {
   e.preventDefault(); e.stopPropagation();
   // sp2Drag is a list, but anything that sets it by hand (a test, a console)
   // may hand over a single id — take both.
@@ -13612,6 +13612,53 @@ function sp2Drop(e, unit, idx, k) {
   k = k || sp2Driver;
   var d = SP2_DRIVERS[k];
   if (!d) return;
+
+  // THE CLASH BELONGS TO THE DROP, NOT TO THE TRUCK (Pavan, 2026-12-23: "it
+  // should happen at the order level. When I'm trying to pull the order,
+  // that's when I should get this alert"). A banner over the rig said it
+  // after the fact, on every render, about a decision already taken \u2014 a
+  // complaint rather than a question, and one that could never name which
+  // drop had caused it. Asked at the drop it is a choice, at the one moment
+  // the dispatcher can still make it: the shift does not stop the delivery,
+  // it only says the promise will be missed, and whether that is acceptable
+  // is a dispatcher's call and nobody else's. So it is asked, not refused.
+  if (!okShift && d.name) {
+    var late = [];
+    ids.forEach(function (id) {
+      var o = SP2_ORDERS.filter(function (x) { return x.id === id; })[0];
+      // orders already on this rig are the day as it stands, not a new ask
+      if (!o || o.driver === k) return;
+      var why = sp2WinClash(o, k);
+      if (why) late.push({ o:o, why:why });
+    });
+    if (late.length) {
+      var one = late.length === 1;
+      var lead = one
+        ? late[0].o.id + ' wants delivering ' + late[0].why + ', so it will not ' +
+          'be delivered on time. Pull it on anyway?'
+        : late.length + ' of these orders fall outside ' + d.name + '\u2019s shift and ' +
+          'will not be delivered on time. Pull them on anyway?';
+      return sp2Confirm(
+        one ? 'Outside ' + d.name.split(' ')[0] + '\u2019s shift'
+            : late.length + ' drops outside ' + d.name.split(' ')[0] + '\u2019s shift',
+        { lead:lead,
+          // sp2ShiftLabel already carries the hours ("Early 05:00\u201313:00")
+          parts:[{ k:d.name, v:sp2ShiftLabel(d.shift),
+                   s:'Driving ' + d.truck + ' today' }].concat(
+            late.map(function (x) {
+              var w = sp2Win(x.o);
+              return { k:x.o.id, v:x.why, move:true,
+                       s:x.o.ship + ' \u00b7 wants ' + sp2Clock(w.from) + ' \u2013 ' + sp2Clock(w.to) };
+            })) },
+        one ? 'Confirm and pull the order' : 'Confirm and pull the orders',
+        function () {
+          sp2Drag = ids;
+          sp2Drop({ preventDefault:function () {}, stopPropagation:function () {} },
+                  unit, idx, k, true);
+        },
+        { cancel:one ? 'Leave it in the column' : 'Leave them in the column' });
+    }
+  }
 
   // Several orders go on in the order they were given, each into the same rig.
   // Only the first one may name a compartment; the rest pack where they fit,
@@ -16427,22 +16474,15 @@ function sp2LaneHtml(k) {
       '</div>' +
     '</div>';
 
-  // DUE OUTSIDE THE SHIFT IS DUE LATE (Pavan, 2026-12-22: "there should be a
-  // banner which says that due to conflict in driver shift, the deliveries
-  // will not be delivered on time"). The dropdown says it before the handover;
-  // this says it after, on the rig it happened to, for as long as it is true.
-  var clash = (sp2Ver === 'v3' && d.name) ? sp2ShiftCover(k, k) : { n:0, miss:[] };
-  var clashBn = !clash.miss.length ? '' :
-    '<div class="sp2-bn ln">' +
-      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-        '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>' +
-        '<line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
-      '<span class="sp2-bn-t"><b>Driver shift clash</b> \u00b7 ' +
-        clash.miss.length + ' of ' + clash.n + ' drop' + (clash.n === 1 ? '' : 's') +
-        (clash.miss.length === 1 ? ' falls' : ' fall') + ' outside ' + d.name + '\u2019s ' +
-        sp2ShiftLabel(d.shift) + ' shift and will not be delivered on time.</span>' +
-    '</div>';
+  // THE SHIFT CLASH LEFT THE TRUCK (Pavan, 2026-12-23: "this should not
+  // happen at a truck level. It should happen at the order level"). It is
+  // asked at the drop now, in sp2Drop, as a question with a way out \u2014 which
+  // is what it always was: the shift does not stop the delivery, it says the
+  // promise will be missed, and whether that is acceptable is the
+  // dispatcher's call. A banner that repeats it on every render afterwards
+  // is a complaint about a decision they already made and confirmed.
+  // sp2ShiftCover stays: the driver dropdown still uses it to say, before the
+  // handover, how much of a day each driver could actually cover.
 
   // ===== V2: the open truck, re-laid (Pavan, 2026-12-18) =====
   // Which truck and which driver is a CHOICE, not part of the work, so it
@@ -16565,7 +16605,6 @@ function sp2LaneHtml(k) {
         'ondragover="sp2DragOver(event)" ondragleave="sp2DragLeave(event)" ' +
         'ondrop="sp2Drop(event,\'auto\',-1,\'' + k + '\')" onclick="sp2LaneClick(\'' + k + '\')">' +
       (sp2Ver === 'v2' ? '' : bar) +
-      clashBn +
       '<div class="sp2-ln-row v2">' +
         '<div class="sp2-ln-day">' +
           '<div class="sp2-ln-truck">' +

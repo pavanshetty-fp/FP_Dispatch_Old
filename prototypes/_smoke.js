@@ -3731,41 +3731,75 @@
       must(sp2OnToday(), 'Today did not come back to today');
     });
 
-    // A SHIFT THAT CANNOT REACH THE DROPS SAYS SO ON THE RIG (Pavan, 2026-12-22).
-    await astep('a driver whose shift misses the windows is called out on the rig', async () => {
+    // A SHIFT THAT CANNOT REACH THE DROP IS ASKED ABOUT AT THE DROP (Pavan,
+    // 2026-12-23: "it should happen at the order level. When I'm trying to
+    // pull the order, that's when I should get this alert"). It used to be a
+    // banner over the rig, said on every render about a decision already
+    // taken — a complaint rather than a question, and one that could never
+    // name which drop had caused it. The shift does not stop the delivery; it
+    // says the promise will be missed, and whether that is acceptable is the
+    // dispatcher's call. So it is asked once, at the one moment they can
+    // still make it, and it takes yes for an answer.
+    await astep('a drop outside the driver\'s shift is asked, not refused', async () => {
       sp2VerPick('v3'); await settle(600);
-      const k = allRigs().filter(x => SP2_ORDERS.filter(o => o.driver === x).length > 1 &&
-                                      SP2_DRIVERS[x].name)[0];
-      must(k, 'no rig in the day carries a driver and more than one order');
-      sp2Driver = k; sp2Render(); await settle(700);
+      // a bare rig, so nothing about bays or gallons can stand in for the
+      // answer: whatever stops this drop is the shift and only the shift
+      sp2VrPick('vAvail'); await settle(600);
+      const k = sp2OpenRig(); sp2PickDriver(k); await settle(700);
+      const d = SP2_DRIVERS[k];
+      must(d.name, 'the rig the planner opened on carries no driver');
+      const fits = o => !o.driver && o.prods.every(pr => sp2RigPlumbed(k, pr.p)) &&
+        sp2Gal(o) <= sp2RigRoom(k).free && !sp2StopClash(k, o);
+      const late = SP2_ORDERS.filter(o => fits(o) && sp2WinClash(o, k))[0];
+      const ontime = SP2_ORDERS.filter(o => fits(o) && !sp2WinClash(o, k))[0];
+      must(late, 'the day holds no order outside ' + d.name + '\u2019s shift to try');
+      const drop = id => {
+        sp2Drag = [id];
+        sp2Drop({ preventDefault() {}, stopPropagation() {} }, 'auto', -1, k);
+      };
 
-      const box = e => e.getBoundingClientRect();
-      const was = SP2_DRIVERS[k].shift;
-      try {
-        must(!q('.sp2-ln.on .sp2-bn.ln'),
-          'the rig cries shift clash while its own shift covers the run');
-        // the afternoon shift starts after every morning window has closed
-        SP2_DRIVERS[k].shift = 'a2'; sp2Render(); await settle(700);
-        const bn = q('.sp2-ln.on .sp2-bn.ln');
-        must(bn, 'a driver whose shift misses every drop raises no banner');
-        const t = bn.textContent.replace(/\s+/g, ' ');
-        must(/Driver shift clash/.test(t), 'the banner does not name the clash: ' + t);
-        must(/will not be delivered on time/.test(t),
-          'the banner does not say what it costs: ' + t);
-        must(t.indexOf(SP2_DRIVERS[k].name) > -1, 'the banner does not name the driver');
-        must(/\d+ of \d+ drops?/.test(t), 'the banner does not count the drops: ' + t);
-        // it sits under the bar that names the rig, above the work
-        const bar = q('.sp2-ln.on .sp2-v2-bar'), row = q('.sp2-ln.on .sp2-ln-row');
-        must(bar && row, 'the open rig lost its bar or its body');
-        must(box(bar).bottom <= box(bn).top + 1 && box(bn).bottom <= box(row).top + 1,
-          'the banner is not between the rig bar and the work');
-        must(Math.abs(box(bn).width - box(row).width) < 3,
-          'the banner is ' + Math.round(box(bn).width) + 'px against a ' +
-          Math.round(box(row).width) + 'px card');
-      } finally {
-        SP2_DRIVERS[k].shift = was; sp2Render(); await settle(600);
+      // THE RIG NO LONGER CARRIES THE COMPLAINT
+      must(!q('.sp2-ln.on .sp2-bn.ln'),
+        'the rig still cries shift clash after the fact');
+
+      // ASKED, with the shift and the window both on the card, since the
+      // question is exactly how the two fail to meet
+      drop(late.id); await settle(500);
+      must(q('#sp2CfmScrim.on'), late.id + ' went on without a word about the shift');
+      const t = q('#sp2CfmT').textContent + ' ' + q('#sp2CfmP').textContent;
+      must(t.indexOf(d.name.split(' ')[0]) > -1, 'the question does not name the driver');
+      must(/not be delivered on time/.test(t), 'the question does not say what it costs');
+      const rows = qa('#sp2CfmParts .sp2-cfm-pt').map(e => e.textContent.replace(/\s+/g, ' '));
+      must(rows.length >= 2, 'the question shows neither the shift nor the drop');
+      must(rows[0].indexOf(sp2ShiftLabel(d.shift)) > -1,
+        'the question does not say the hours the driver works');
+      must(rows.some(r => r.indexOf(late.id) > -1), 'the question does not name the order');
+
+      // NO IS NO: the order stays where it was, untouched
+      q('#sp2CfmNo').click(); await settle(500);
+      must(!q('#sp2CfmScrim.on'), 'the question stayed open after it was answered');
+      must(!late.driver, late.id + ' went on the rig although the answer was no');
+
+      // AND YES IS YES: it goes on, and is not asked about a second time
+      drop(late.id); await settle(500);
+      must(q('#sp2CfmScrim.on'), 'the second attempt was not asked about');
+      q('#sp2CfmOk').click(); await settle(800);
+      must(late.driver === k, late.id + ' did not go on after the answer was yes');
+      must(sp2OnRig(k, late.id), late.id + ' went on the rig but into no tank');
+      drop(late.id); await settle(500);
+      must(!q('#sp2CfmScrim.on'),
+        'a drop already on the rig is asked about again, as if it were new');
+
+      // an order the shift covers is never asked about at all
+      if (ontime) {
+        drop(ontime.id); await settle(600);
+        if (q('#sp2CfmScrim.on')) {
+          const why = q('#sp2CfmT').textContent;
+          must(!/shift/i.test(why),
+            'an order inside the shift was questioned about the shift: ' + why);
+          q('#sp2CfmNo').click(); await settle(300);
+        }
       }
-      must(!q('.sp2-ln.on .sp2-bn.ln'), 'the banner stayed after the shift came back');
       await home();
     });
 
