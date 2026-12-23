@@ -741,10 +741,49 @@
       must(![...tb.querySelectorAll('.sp2-lt-p > span')]
              .some(e => e.scrollWidth > e.clientWidth + 1),
         'a product name is cut off in the tank table');
+      // AND IT FOLDS TO ITS HEAD WHILE THE UNASSIGNED ORDERS SHOW (Pavan,
+      // 2026-12-23: "I still don't see unassigned orders in scheduled saved
+      // view. I see only two for BT-4"). Those two were these rows: a stop is
+      // a tank table, so two stops filled the screen and the orders waiting
+      // to be pulled began below the fold. The column shows one working list
+      // at a time, and the folded head still carries the count.
+      const wasPool = sp2ShowPool;
+      try {
+        sp2ShowPool = true; sp2Render(); await settle(600);
+        const mf2 = q('.sp2-dg.on .sp2-mf') || q('.sp2-mf');
+        must(mf2 && mf2.classList.contains('shut'),
+          'the manifest stays open while the unassigned orders are showing');
+        must(!mf2.querySelector('.sp2-mf-r'),
+          'a folded manifest still draws its stops');
+        must(/\d+ order/.test(mf2.querySelector('.sp2-mf-n').textContent),
+          'the folded head does not say how much is on the truck');
+        // the orders it made room for start near the top of the run, not a
+        // screen down
+        const sec = q('#sp2PoolSec'), wrap = q('.sp2-tl-wrap');
+        if (sec && wrap) {
+          wrap.scrollTop = 0; await settle(300);
+          const down = sec.getBoundingClientRect().top -
+                       wrap.getBoundingClientRect().top;
+          must(down < wrap.getBoundingClientRect().height / 2,
+            'the unassigned orders start ' + Math.round(down) + 'px down a ' +
+            Math.round(wrap.getBoundingClientRect().height) + 'px column');
+        }
+        // the head opens it again by hand, and that choice sticks
+        mf2.querySelector('.sp2-mf-h').click(); await settle(500);
+        const mf3 = q('.sp2-dg.on .sp2-mf') || q('.sp2-mf');
+        must(mf3 && !mf3.classList.contains('shut'),
+          'the manifest did not open when its head was pressed');
+        must(mf3.querySelector('.sp2-mf-r'),
+          'the manifest opened but drew no stops');
+      } finally {
+        sp2ShowPool = wasPool; sp2MfOpen = {}; sp2Render(); await settle(500);
+      }
+
       // the run's rail does not cut across the block
-      const rail = mf.closest('.sp2-dg-body').querySelector('.sp2-dg-rail');
+      const mfNow = q('.sp2-dg.on .sp2-mf') || mf;
+      const rail = mfNow.closest('.sp2-dg-body').querySelector('.sp2-dg-rail');
       if (rail)
-        must(rail.getBoundingClientRect().right <= mf.getBoundingClientRect().left + 0.5,
+        must(rail.getBoundingClientRect().right <= mfNow.getBoundingClientRect().left + 0.5,
           'the timeline rail runs through the manifest');
       await home();
     });

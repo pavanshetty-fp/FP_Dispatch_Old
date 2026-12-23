@@ -2627,11 +2627,21 @@ select.sp2-dt-c{padding-right:26px;
    and lines the two kinds of order up along one left edge. */
 .sp2-mf{margin-left:74px;border:1px solid var(--fp-outline-1);
   border-radius:var(--r-md);background:var(--fp-surface-1a);overflow:hidden;}
-.sp2-mf-h{display:flex;align-items:baseline;gap:8px;padding:9px 12px;
-  border-bottom:1px solid var(--fp-outline-1);}
+/* AND IT FOLDS (Pavan, 2026-12-23). A stop is a tank table now, so two
+   stops are seven hundred pixels and the orders waiting to be pulled began
+   a screen below the fold. The head is the control: one line while the
+   unassigned orders are showing, carrying the count so it rarely needs
+   opening, and back to the full block when they are hidden. */
+.sp2-mf-h{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;
+  border:0;border-bottom:1px solid var(--fp-outline-1);background:none;
+  font-family:inherit;text-align:left;cursor:pointer;}
+.sp2-mf-h:hover{background:var(--fp-emphasis);}
+.sp2-mf.shut .sp2-mf-h{border-bottom:0;}
+.sp2-mf-c{flex-shrink:0;color:var(--fp-ink-3);transition:transform .14s ease;}
+.sp2-mf.shut .sp2-mf-c{transform:rotate(-90deg);}
 .sp2-mf-t{font-size:12px;font-weight:500;color:var(--fp-ink-2);}
 .sp2-mf-n{margin-left:auto;font-size:12px;color:var(--fp-ink-3);
-  font-variant-numeric:tabular-nums;}
+  font-variant-numeric:tabular-nums;white-space:nowrap;}
 /* READ, NOT PRESSED (Pavan, 2026-12-23). The row keeps no cursor, no hover
    and nothing to press: a stop on the rig is changed on the rig, in the
    panel beside this one. */
@@ -8410,13 +8420,44 @@ function sp2ManifestHtml(k, loaded, waiting) {
   // what these rows are; it just stops repeating what is still on screen.
   // The totals live on the head above, and on the rule below when part of
   // the load is not poured yet.
-  return '<div class="sp2-mf">' +
-      '<div class="sp2-mf-h"><span class="sp2-mf-t">On the truck</span>' +
-        (gal !== sp2Gal0(k) ? '<span class="sp2-mf-n">' + all.length + ' order' +
-          (all.length === 1 ? '' : 's') + ' \u00b7 ' + gal.toLocaleString() + ' gal</span>' : '') +
-      '</div>' +
-      rows +
+  // AND IT FOLDS, BECAUSE THE COLUMN SHOWS ONE WORKING LIST AT A TIME
+  // (Pavan, 2026-12-23: "I still don't see unassigned orders in scheduled
+  // saved view. I see only two for BT-4"). Those two were these rows \u2014 a
+  // stop is a tank table now, so two stops are seven hundred pixels, and the
+  // orders waiting to be pulled began a screen below the fold. What is on
+  // the truck is reference; what is not on it yet is the work. So asking for
+  // the unassigned orders folds this to its head, and the head says enough
+  // to not need opening: how many stops and how many gallons.
+  var shut = sp2MfShut(k);
+  return '<div class="sp2-mf' + (shut ? ' shut' : '') + '">' +
+      '<button class="sp2-mf-h" onclick="sp2MfFold(event,\'' + k + '\')" ' +
+        'title="' + (shut ? 'Show' : 'Hide') + ' what is on ' +
+          SP2_DRIVERS[k].truck + '">' +
+        '<svg class="sp2-mf-c" width="12" height="12" viewBox="0 0 24 24" fill="none" ' +
+          'stroke="currentColor" stroke-width="2.5" stroke-linecap="round" ' +
+          'stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>' +
+        '<span class="sp2-mf-t">On the truck</span>' +
+        // folded, the head is all there is, so it carries the count either way
+        ((shut || gal !== sp2Gal0(k))
+          ? '<span class="sp2-mf-n">' + all.length + ' order' +
+            (all.length === 1 ? '' : 's') + ' \u00b7 ' + gal.toLocaleString() + ' gal</span>'
+          : '') +
+      '</button>' +
+      (shut ? '' : rows) +
     '</div>';
+}
+// Folded while the unassigned orders are showing, unless this rig was opened
+// by hand. One rig at a time: opening a manifest is about the rig in front of
+// you, not a setting for the fleet.
+var sp2MfOpen = {};
+function sp2MfShut(k) {
+  if (sp2MfOpen[k] !== undefined) return !sp2MfOpen[k];
+  return Boolean(sp2ShowPool);
+}
+function sp2MfFold(e, k) {
+  e.stopPropagation();
+  sp2MfOpen[k] = sp2MfShut(k);
+  sp2Render();
 }
 
 // THE CHIP IS THE PRODUCT'S OWN COLOUR (Pavan, 2026-12-18) — API's, which is
@@ -8983,6 +9024,9 @@ function sp2RenderVertical(orders) {
         body += '<div class="sp2-sub">' + sp2ManifestHtml(u.k, loaded, waiting) + '</div>';
         at += loaded.length + waiting.length;
       }
+      // the unassigned orders come straight under the manifest's head, which
+      // is one line while they are showing \u2014 so pressing "Show unassigned
+      // orders" puts them on screen, not a screen down
       if (u.k === sp2Driver) body += sp2PoolSub(rowsFor, at);
     }
 
