@@ -555,20 +555,26 @@
       await open(true);
       must(!pop(), 'the hover card still covers a loaded rig\'s own drawing');
 
-      // VIEW DETAILS, AT THE DRAWING'S TOP RIGHT: out of the way until the
-      // cursor is on the picture, and never outside the card it belongs to.
+      // AN i, AT THE DRAWING'S TOP RIGHT: out of the way until the cursor is
+      // on the picture, never outside the card it belongs to, and carrying
+      // its name where it can be read, since the glyph says nothing aloud.
       const cta = q('.sp2-rig-dt'), box = q('.sp2-rig-box');
       must(cta, 'the drawing offers no way to read the compartments');
       must(getComputedStyle(cta).opacity === '0',
-        'View details sits on the drawing before anyone asks for it');
+        'the information icon sits on the drawing before anyone asks for it');
       const cb = cta.getBoundingClientRect(), bb = box.getBoundingClientRect();
       must(cb.right <= bb.right + 0.5 && cb.top >= bb.top - 0.5,
-        'View details hangs outside the drawing\'s card');
+        'the information icon hangs outside the drawing\'s card');
+      must(!cta.textContent.trim(),
+        'the information icon still carries words beside it');
+      must((cta.getAttribute('aria-label') || '').indexOf(
+             SP2_DRIVERS[sp2Driver].truck) >= 0,
+        'the icon does not say what it opens to anything that reads it aloud');
 
       // AND IT ANSWERS BAY BY BAY, grouped the way the rig is placarded \u2014
       // which is what makes the small bay's DEF row visible at all.
       sp2RigDetails(sp2Driver); await settle(600);
-      must(q('#sp2HosSheet.on'), 'View details opened nothing');
+      must(q('#sp2HosSheet.on'), 'the information icon opened nothing');
       const d = SP2_DRIVERS[sp2Driver];
       const want = SP2_TRUCKS[d.truck].comps.length +
         (d.trailer ? SP2_TRAILERS[d.trailer].caps.length : 0);

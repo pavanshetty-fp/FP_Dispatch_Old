@@ -2940,12 +2940,16 @@ select.sp2-dt-c{padding-right:26px;
   border-right:1px solid var(--fp-outline-1);}
 .sp2-two-l .sp2-ct{flex:1;align-content:start;border:none;border-radius:0;margin-top:0;}
 .sp2-two-r{flex:1 1 0;min-width:0;display:flex;}
-/* VIEW DETAILS, AT THE DRAWING'S TOP RIGHT (Pavan, 2026-12-23). It waits
-   until the cursor is on the picture, so a rig being looked at is a rig and
-   not a rig with a button parked on it — and it stays put once reached by
-   the keyboard, where there is no cursor to wait for. */
+/* AN i, AT THE DRAWING'S TOP RIGHT (Pavan, 2026-12-23: "just an information
+   icon"). The words were a label on a picture that needs none — an i at the
+   corner of a diagram is read without being read. It waits until the cursor
+   is on the picture, so a rig being looked at is a rig and not a rig with a
+   button parked on it, and it stays put once reached by the keyboard, where
+   there is no cursor to wait for. The name it answers to lives in its title,
+   for the pointer, and in aria-label, for anything that speaks it. */
 .sp2-rig-dt{position:absolute;right:12px;top:12px;z-index:4;display:inline-flex;
-  align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:var(--r-sm);
+  align-items:center;justify-content:center;width:28px;height:28px;padding:0;
+  border-radius:var(--r-sm);
   border:1px solid var(--fp-stroke-field);background:var(--fp-surface-1b);
   color:var(--fp-ink-2);font-family:inherit;font-size:12px;cursor:pointer;
   opacity:0;pointer-events:none;transition:opacity .12s ease;}
@@ -11513,11 +11517,12 @@ function sp2RigLoaded(k) {
 function sp2RigDetailsCta(k) {
   return '<button class="sp2-rig-dt" ' +
       'title="What every compartment on ' + SP2_DRIVERS[k].truck + ' is plumbed for" ' +
+      'aria-label="What every compartment on ' + SP2_DRIVERS[k].truck + ' is plumbed for" ' +
       'onclick="event.stopPropagation();sp2RigDetails(\'' + k + '\')">' +
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
         'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
         '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>' +
-      'View details</button>';
+      '</button>';
 }
 // WHAT EACH BAY IS PLUMBED FOR, BAY BY BAY (Pavan, 2026-12-23: "it should
 // show all the compatible products compartment-wise"). The hover card could
