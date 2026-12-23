@@ -527,6 +527,70 @@
     await resetDay();
     sp2SetSort('time'); sp2VrPick('vAvail'); await settle(600);
 
+    // THE DRAWING SAYS IT ONCE (Pavan, 2026-12-23: "the pop-up that is coming
+    // should appear only when the truck is empty"). On a loaded rig the bays
+    // are printed with their grade, their gallons and their percent, and the
+    // table repeats all of it in full, so the hover card was a third telling
+    // laid over the other two. On a bare truck none of it is there, and what
+    // the bay is plumbed for is the one thing worth knowing. What the card
+    // said about a loaded bay is asked for instead, by View details.
+    await astep('the compartment card comes only to a bare truck', async () => {
+      const open = async (want) => {
+        const k = Object.keys(SP2_DRIVERS)
+          .filter(x => sp2RigLoaded(x) === want)[0];
+        must(k, 'the fleet has no ' + (want ? 'loaded' : 'bare') + ' rig');
+        sp2LaneClick(k); await settle(700);
+        return k;
+      };
+      const pop = () => {
+        const hit = q('.sp2-sv-hit');
+        must(hit, 'the drawing has no compartment to hover');
+        sp2CompPop(new MouseEvent('mouseenter'), hit, sp2Driver, 'truck', 0);
+        const on = Boolean(q('#sp2CompPop.on'));
+        sp2CompPopHide();
+        return on;
+      };
+      await open(false);
+      must(pop(), 'a bare bay says nothing when the cursor is on it');
+      await open(true);
+      must(!pop(), 'the hover card still covers a loaded rig\'s own drawing');
+
+      // VIEW DETAILS, AT THE DRAWING'S TOP RIGHT: out of the way until the
+      // cursor is on the picture, and never outside the card it belongs to.
+      const cta = q('.sp2-rig-dt'), box = q('.sp2-rig-box');
+      must(cta, 'the drawing offers no way to read the compartments');
+      must(getComputedStyle(cta).opacity === '0',
+        'View details sits on the drawing before anyone asks for it');
+      const cb = cta.getBoundingClientRect(), bb = box.getBoundingClientRect();
+      must(cb.right <= bb.right + 0.5 && cb.top >= bb.top - 0.5,
+        'View details hangs outside the drawing\'s card');
+
+      // AND IT ANSWERS BAY BY BAY, grouped the way the rig is placarded \u2014
+      // which is what makes the small bay's DEF row visible at all.
+      sp2RigDetails(sp2Driver); await settle(600);
+      must(q('#sp2HosSheet.on'), 'View details opened nothing');
+      const d = SP2_DRIVERS[sp2Driver];
+      const want = SP2_TRUCKS[d.truck].comps.length +
+        (d.trailer ? SP2_TRAILERS[d.trailer].caps.length : 0);
+      const bays = qa('#sp2HosBody .sp2-rd-c');
+      must(bays.length === want,
+        'the sheet shows ' + bays.length + ' bays of ' + want);
+      must(qa('#sp2HosBody .sp2-rd-u').length === (d.trailer ? 2 : 1),
+        'the trailer is not a block of its own');
+      must(bays.every(b => b.querySelectorAll('.sp2-rd-f').length),
+        'a bay does not say what it is plumbed for');
+      must(bays.every(b => b.querySelector('.sp2-rd-ft').textContent.trim()),
+        'a family of grades is listed with no name on it');
+      // a bay with fuel standing in it takes that grade and no other today,
+      // and says so rather than quietly showing a shorter list
+      const held = bays.filter(b => b.querySelector('.sp2-rd-note'));
+      must(held.length, 'no bay on a loaded rig names what is standing in it');
+      must(held.every(b => b.querySelectorAll('.sp2-pq:not(.off)').length === 1),
+        'a bay with a heel in it still reads as open to every grade');
+      q('#sp2HosScrim').click(); await settle(400);
+      await home();
+    });
+
     // ── the day, and the two columns ──────────────────────────────
     // A BARE TRUCK IS WHERE PLANNING STARTS (Pavan, 2026-12-22). The planner
     // used to open on the rig the hour called for, which at half past six is

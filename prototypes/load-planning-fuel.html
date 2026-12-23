@@ -2940,6 +2940,41 @@ select.sp2-dt-c{padding-right:26px;
   border-right:1px solid var(--fp-outline-1);}
 .sp2-two-l .sp2-ct{flex:1;align-content:start;border:none;border-radius:0;margin-top:0;}
 .sp2-two-r{flex:1 1 0;min-width:0;display:flex;}
+/* VIEW DETAILS, AT THE DRAWING'S TOP RIGHT (Pavan, 2026-12-23). It waits
+   until the cursor is on the picture, so a rig being looked at is a rig and
+   not a rig with a button parked on it — and it stays put once reached by
+   the keyboard, where there is no cursor to wait for. */
+.sp2-rig-dt{position:absolute;right:12px;top:12px;z-index:4;display:inline-flex;
+  align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:var(--r-sm);
+  border:1px solid var(--fp-stroke-field);background:var(--fp-surface-1b);
+  color:var(--fp-ink-2);font-family:inherit;font-size:12px;cursor:pointer;
+  opacity:0;pointer-events:none;transition:opacity .12s ease;}
+.sp2-rig-box:hover .sp2-rig-dt,.sp2-rig-dt:focus-visible{opacity:1;pointer-events:auto;}
+.sp2-rig-dt:hover{background:var(--fp-emphasis);color:var(--fp-ink-1);
+  border-color:var(--fp-outline-2);}
+/* the sheet: one block a unit, one row a bay */
+.sp2-rd{display:flex;flex-direction:column;gap:20px;}
+.sp2-rd-h{margin-bottom:10px;font-size:12px;font-weight:600;text-transform:uppercase;
+  letter-spacing:.1em;color:var(--fp-ink-3);}
+.sp2-rd-c{padding:12px 0;border-top:1px solid var(--fp-stroke-hairline);}
+.sp2-rd-u>.sp2-rd-c:first-of-type{border-top:0;padding-top:0;}
+.sp2-rd-ct{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.sp2-rd-n{font-size:14px;font-weight:500;color:var(--fp-ink-1);}
+.sp2-rd-cap{font-size:13px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.sp2-rd-in{margin-left:auto;display:inline-flex;align-items:center;gap:6px;
+  font-size:13px;color:var(--fp-ink-2);font-variant-numeric:tabular-nums;}
+.sp2-rd-in.empty{color:var(--fp-ink-3);}
+.sp2-rd-note{margin-top:9px;font-size:13px;color:var(--fp-ink-3);}
+.sp2-rd-l{margin-top:12px;margin-bottom:2px;font-size:11px;font-weight:600;
+  text-transform:uppercase;letter-spacing:.1em;color:var(--fp-ink-3);}
+/* one row a family: what the placard calls it, then the grades under it */
+.sp2-rd-f{display:flex;align-items:flex-start;gap:16px;padding:9px 0;
+  border-top:1px solid var(--fp-stroke-hairline);}
+.sp2-rd-f:first-of-type{border-top:0;}
+.sp2-rd-ft{flex:0 0 132px;padding-top:3px;font-size:13px;color:var(--fp-ink-2);}
+.sp2-rd-p{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px;}
+/* a grade the plumbing allows that today's heel rules out: shown, not hidden */
+.sp2-rd-p .sp2-pq.off{opacity:.45;}
 .sp2-rig-box{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;
   padding:8px 10px 10px;}
 /* everything you can do to the rig, at the far end of its readings' line.
@@ -11432,7 +11467,17 @@ var sp2OrdMenuAt = null;
 // ── Hovering a compartment ───────────────────────────
 // The drawing shows how full a compartment is. The hover says how much that
 // is, and what else may go in there. (Pavan, 2026-12-15)
+// ONLY WHERE THERE IS NOTHING ELSE TO READ (Pavan, 2026-12-23: "the pop-up
+// that is coming should appear only when the truck is empty"). On a loaded
+// rig the drawing already prints the grade, the gallons and the percent on
+// every bay, and the table under it says the same again in full \u2014 so the
+// card was a third telling, thrown over the two, every time the cursor
+// crossed the picture. On a bare truck none of that is there: the bays are
+// blank, and what a bay is plumbed for is the one thing worth knowing. That
+// is what the card is for, so that is when it comes. What it said about a
+// loaded bay has its own way in now: View details, on the card itself.
 function sp2CompPop(e, el, k, unit, i) {
+  if (sp2RigLoaded(k)) return;
   var u = sp2UnitOf(k, unit), cap = u.caps[i] || 0, l = u.load[i] || { p:'', q:0 };
   var pct = cap ? Math.min(100, Math.round(l.q / cap * 100)) : 0;
   var pop = document.getElementById('sp2CompPop');
@@ -11455,6 +11500,97 @@ function sp2CompPop(e, el, k, unit, i) {
     }).join('');
   pop.classList.add('on');
   sp2PopPlace(pop, el);
+}
+// is there anything in this rig at all \u2014 truck or trailer
+function sp2RigLoaded(k) {
+  var d = SP2_DRIVERS[k];
+  if (!d) return false;
+  var any = function (l) {
+    return (l || []).some(function (c) { return c && c.q > 0; });
+  };
+  return any(d.load) || any(d.tload);
+}
+function sp2RigDetailsCta(k) {
+  return '<button class="sp2-rig-dt" ' +
+      'title="What every compartment on ' + SP2_DRIVERS[k].truck + ' is plumbed for" ' +
+      'onclick="event.stopPropagation();sp2RigDetails(\'' + k + '\')">' +
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>' +
+      'View details</button>';
+}
+// WHAT EACH BAY IS PLUMBED FOR, BAY BY BAY (Pavan, 2026-12-23: "it should
+// show all the compatible products compartment-wise"). The hover card could
+// only ever answer this one compartment at a time, and only while the cursor
+// stayed on it \u2014 so comparing two bays meant remembering the first. Here the
+// whole rig is laid out at once, the trailer under the truck when there is
+// one, with what is standing in each bay said beside what it may take.
+function sp2RigDetails(k) {
+  var d = SP2_DRIVERS[k];
+  var unitHtml = function (unit, label) {
+    var u = sp2UnitOf(k, unit);
+    if (!u.caps.length) return '';
+    return '<div class="sp2-rd-u"><div class="sp2-rd-h">' + label + '</div>' +
+      u.caps.map(function (cap, i) {
+        var l = u.load[i] || { p:'', q:0 };
+        var pct = cap ? Math.min(100, Math.round(l.q / cap * 100)) : 0;
+        var takes = sp2CompTakes(k, unit, i);
+        return '<div class="sp2-rd-c">' +
+          '<div class="sp2-rd-ct">' +
+            '<span class="sp2-rd-n">' + sp2CompName(unit, i) + '</span>' +
+            '<span class="sp2-rd-cap">' + cap.toLocaleString() + ' gal</span>' +
+            (l.p
+              ? '<span class="sp2-rd-in"><i class="sp2-dot" style="background:' +
+                  sp2ProdCol(l.p) + ';"></i>' + l.p + ' \u00b7 ' +
+                  l.q.toLocaleString() + ' gal \u00b7 ' + pct + '%</span>'
+              : '<span class="sp2-rd-in empty">Empty</span>') +
+          '</div>' +
+          // WHAT THE BAY IS, THEN WHAT TODAY ALLOWS. The plumbing is the
+          // answer to the question asked \u2014 what this compartment can carry \u2014
+          // and it does not change because something is standing in the tank.
+          // But A BAY HOLDS ONE GRADE, so while there is fuel in it the list
+          // is not what it will accept this morning; that is said under it,
+          // rather than by quietly showing a shorter list.
+          //
+          // GROUPED THE WAY THE RIG IS PLACARDED, not as one pile. A bobtail
+          // bay is plumbed for nearly forty grades, and forty chips in a row
+          // say only "a lot" \u2014 the thing worth seeing is that C3, the small
+          // bay, is the one that also takes DEF, and that difference is
+          // invisible between two piles of forty. By family it is one row.
+          '<div class="sp2-rd-l">Plumbed for</div>' +
+          sp2CompFams(k, unit, i).map(function (f) {
+            var fam = SP2_FAMS.filter(function (x) { return x.k === f; })[0];
+            if (!fam) return '';
+            return '<div class="sp2-rd-f">' +
+              '<span class="sp2-rd-ft">' + SP2_FAM_T[f] + '</span>' +
+              '<span class="sp2-rd-p">' +
+                fam.p.map(function (x) {
+                  var off = l.p && x !== l.p;
+                  return '<span class="sp2-pq' + (off ? ' off' : '') + '" ' +
+                    'title="' + x + (off ? ' \u2014 not until this bay is emptied' : '') + '">' +
+                    '<span class="sp2-pq-p" ' +
+                    'style="background:color-mix(in oklab,' + sp2ProdCol(x) +
+                      ' 15%,var(--fp-surface-1b));box-shadow:inset 0 0 0 1px ' +
+                      'color-mix(in oklab,' + sp2ProdCol(x) + ' 32%,transparent);">' +
+                    '<i class="sp2-dot" style="background:' + sp2ProdCol(x) + ';"></i>' +
+                    x + '</span></span>';
+                }).join('') +
+              '</span>' +
+            '</div>';
+          }).join('') +
+          (l.p
+            ? '<div class="sp2-rd-note">' + l.p + ' is in this bay, so it takes ' +
+                'nothing else until the bay is emptied</div>'
+            : '') +
+        '</div>';
+      }).join('') +
+    '</div>';
+  };
+  sp2SheetShow(d.truck + ' \u00b7 what each compartment takes', 'mapx',
+    '<div class="sp2-rd">' +
+      unitHtml('truck', SP2_TRUCKS[d.truck].type + ' \u00b7 ' + d.truck) +
+      (d.trailer ? unitHtml('trailer', 'Trailer \u00b7 ' + d.trailer) : '') +
+    '</div>');
 }
 function sp2CompPopHide() {
   var pop = document.getElementById('sp2CompPop');
@@ -16433,6 +16569,11 @@ function sp2LaneHtml(k) {
           '<div class="sp2-two">' +
             // the rig drawn, across the whole card, above what it holds
             '<div class="sp2-v2-art"><div class="sp2-rig-box">' +
+              // WHAT THE HOVER CARD USED TO SAY, ASKED FOR (Pavan,
+              // 2026-12-23). It waits at the drawing's top right and shows
+              // itself when the cursor is on the picture, so a rig being
+              // looked at is a rig, not a rig with a button on it.
+              sp2RigDetailsCta(k) +
               (sp2Ver === 'v3' ? '' : sp2RigRatio(k)) +
               '<div class="sp2-rig-mid">' +
                 // the band stands the shown load in for the length of the
