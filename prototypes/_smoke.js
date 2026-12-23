@@ -624,44 +624,44 @@
       must(rows.length, 'the manifest has no rows');
       must(!g.querySelector('.sp2-card.scheduled'),
         'an order already on the rig is still drawn as a card beside the ones that are not');
-      // nothing inside it offers itself to a truck it is already on
+      // NOTHING IN IT IS PRESSED (Pavan, 2026-12-23: "orders which are already
+      // in the truck should not have interaction ... it should just be
+      // static"). The action lives in one place, the panel beside this one
+      // where the route is. Here the load is read.
       must(!rows.some(r => r.draggable),
         'a stop on the rig can still be dragged onto it');
+      must(!mf.querySelector('button, [role="button"], a, input, select'),
+        'the manifest still holds something to press');
+      must(!rows.some(r => r.getAttribute('onclick') || r.hasAttribute('tabindex')),
+        'a manifest row still answers a click or takes a tab stop');
+      must(rows.every(r => getComputedStyle(r).cursor !== 'pointer'),
+        'a manifest row still wears the hand, which says it does something');
       must(!mf.querySelector('.sp2-pill, .sp2-fit'),
         'the manifest still wears the card\'s status pill or fit bar');
-      // BUT THE LINES STAY (Pavan, 2026-12-23: "all the orders that have been
-      // added still need to show the products and their quantities"). On a
-      // tank wagon an order is three to six grades, and the gallons alone do
-      // not say what is in the tanks. Every line, never a "+2", and the same
-      // chip the cards use \u2014 one fact, one form.
+
+      // A STOP IS A YARD WITH TANKS IN IT (Pavan, 2026-12-23: "a simple table
+      // per ship-to"). Asset, product, tank monitor, requested \u2014 the same
+      // four facts, in that order, that the ship-to's own card draws.
       const ord = SP2_ORDERS.filter(x => x.id === rows[0].dataset.id)[0];
-      const chips = [...rows[0].querySelectorAll('.sp2-mf-p .sp2-pq')];
-      must(chips.length === sp2Lines(ord).length,
-        'the manifest shows ' + chips.length + ' of ' + sp2Lines(ord).length +
-        ' lines on ' + ord.id);
-      must(chips.every(c => /[\d,]+\s*(gal|lb)/.test(c.textContent)),
-        'a product on the manifest does not say its quantity');
-      const cardChip = q('.sp2-card .sp2-pq-p');
-      if (cardChip)
-        must(getComputedStyle(chips[0].querySelector('.sp2-pq-p')).height ===
-             getComputedStyle(cardChip).height,
-          'the manifest draws a product differently from the cards beside it');
-      // and the run's rail does not cut across the block
+      const tb = rows[0].querySelector('.sp2-mt');
+      must(tb, 'the stop does not say which tanks it is filling');
+      must([...tb.querySelectorAll('.sp2-lt-head>span')].map(x => x.textContent)
+             .join('|') === 'Asset|Product|Tank monitor|Requested',
+        'the tank table does not read asset, product, tank monitor, requested');
+      must(tb.querySelectorAll('.sp2-lt-row').length === sp2AssetLines(ord).length,
+        'the table misses a drop on ' + ord.id);
+      must([...tb.querySelectorAll('.sp2-sp-q')]
+             .every(c => /[\d,]+\s*(gal|lb)/.test(c.textContent)),
+        'a drop does not say how much was requested');
+      // and no grade loses the tail of its name, which is which grade it is
+      must(![...tb.querySelectorAll('.sp2-lt-p > span')]
+             .some(e => e.scrollWidth > e.clientWidth + 1),
+        'a product name is cut off in the tank table');
+      // the run's rail does not cut across the block
       const rail = mf.closest('.sp2-dg-body').querySelector('.sp2-dg-rail');
       if (rail)
         must(rail.getBoundingClientRect().right <= mf.getBoundingClientRect().left + 0.5,
           'the timeline rail runs through the manifest');
-      // and it is still a record: it opens, and it can be taken off the rig
-      must(rows[0].getAttribute('role') === 'button' &&
-           getComputedStyle(rows[0]).cursor === 'pointer',
-        'a manifest row does not read as something that opens');
-      must(rows[0].querySelector('.sp2-mf-x'),
-        'there is no way to take a stop off the truck from the manifest');
-      // the head does not say again what the rig's own head is saying
-      const rigHd = g.querySelector('.sp2-dg-hd').textContent.replace(/\s+/g, ' ');
-      const mfHd = mf.querySelector('.sp2-mf-h').textContent.replace(/\s+/g, ' ').trim();
-      must(!/\d[\d,]*\s*gal/.test(mfHd) || !rigHd.includes(mfHd.match(/[\d,]+\s*gal/)[0]),
-        'the manifest head repeats the gallons the rig head is already showing');
       await home();
     });
 

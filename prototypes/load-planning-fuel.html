@@ -2632,24 +2632,47 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-mf-t{font-size:12px;font-weight:500;color:var(--fp-ink-2);}
 .sp2-mf-n{margin-left:auto;font-size:12px;color:var(--fp-ink-3);
   font-variant-numeric:tabular-nums;}
-.sp2-mf-r{position:relative;display:block;padding:9px 12px;cursor:pointer;
+/* READ, NOT PRESSED (Pavan, 2026-12-23). The row keeps no cursor, no hover
+   and nothing to press: a stop on the rig is changed on the rig, in the
+   panel beside this one. */
+.sp2-mf-r{position:relative;display:block;padding:9px 12px;
   border-top:1px solid var(--fp-stroke-hairline);}
 .sp2-mf-l{display:flex;align-items:center;gap:10px;}
-/* the order's lines, wrapping as they do on the card */
-.sp2-mf-p{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:8px;}
+/* the stop's tanks, in the table the ship-to's own card draws */
+/* THE NAME IS THE GRADE, SO THE NAME GETS THE ROOM (Pavan's column rule: the
+   widest rendered cell sets the width, and spare width goes to the wide text
+   column). "Kerosene K-1 low sulfur (clear)" cut to "Kerosene K-1 low sul…"
+   loses the part that says which kerosene it is — clear against dyed is the
+   whole distinction. The asset tag is two or three characters, the monitor is
+   a bar and a percent, and the gallons are four digits and a unit, so each is
+   held to what it actually draws and the product takes the rest. */
+.sp2-lt.sp2-mt{margin:8px 0 0;border:1px solid var(--fp-stroke-hairline);
+  border-radius:var(--r-md);overflow:hidden;
+  grid-template-columns:40px minmax(0,1fr) 88px 72px;}
+.sp2-mt .sp2-lt-head>span{min-height:32px;padding:6px 8px;font-size:12px;
+  font-weight:500;color:var(--fp-ink-3);}
+/* AND WHEN THE NAME IS LONGER THAN ANY COLUMN THIS BLOCK CAN GIVE IT, it
+   wraps rather than loses its tail. "B20 biodiesel blend (soy methyl ester)"
+   wants 227px in a block that has 180 to spare, and no sharing out of the
+   other three columns closes that — the asset tag, the monitor and the
+   gallons are already at what they draw. An ellipsis would take the part of
+   the name that says which blend it is; a second line costs 17px on the few
+   rows that need one, and the table stays as open as it was. */
+.sp2-mt .sp2-lt-c{height:auto;min-height:36px;padding:6px 8px;
+  font-size:13px;color:var(--fp-ink-1);}
+.sp2-mt .sp2-lt-p{gap:6px;align-items:flex-start;}
+.sp2-mt .sp2-lt-p .sp2-dot{margin-top:5px;}
+.sp2-mt .sp2-lt-p>span{white-space:normal;overflow:visible;text-overflow:clip;
+  line-height:1.35;}
+.sp2-mt .sp2-sp-m .sp2-v2-tm-b{width:26px;}
+.sp2-mt .sp2-sp-m .sp2-v2-tm-n{font-size:12px;}
+.sp2-mt .sp2-lt-head>span:last-child,.sp2-mt .sp2-sp-q{justify-content:flex-end;
+  text-align:right;}
 .sp2-mf-h + .sp2-mf-r{border-top:0;}
-.sp2-mf-r:hover{background:var(--fp-emphasis);}
-.sp2-mf-r.sel{background:var(--fp-selected);}
 .sp2-mf-s{min-width:0;font-size:13px;color:var(--fp-ink-1);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .sp2-mf-m{margin-left:auto;font-size:12px;color:var(--fp-ink-3);
   white-space:nowrap;font-variant-numeric:tabular-nums;}
-/* taking a stop off the rig is still possible, it just does not shout */
-.sp2-mf-x{flex-shrink:0;width:22px;height:22px;display:inline-flex;
-  align-items:center;justify-content:center;border:0;border-radius:var(--r-sm);
-  background:none;color:var(--fp-ink-3);opacity:0;cursor:pointer;}
-.sp2-mf-r:hover .sp2-mf-x,.sp2-mf-x:focus-visible{opacity:1;}
-.sp2-mf-x:hover{background:var(--fp-emphasis);color:var(--status-failed);}
 /* in the tanks, and on the rig but not poured, are different facts — a rule
    inside the manifest, not a second heading over a second pile */
 .sp2-mf-d{display:flex;align-items:baseline;gap:8px;padding:7px 12px;
@@ -8165,32 +8188,60 @@ function sp2CardChips(o, style) {
 // fit bar. A row still opens its order and can still be taken off the rig;
 // what it cannot do is be dragged onto a truck it is already on.
 function sp2ManifestRow(k, o) {
+  // THE ACTION HAPPENS IN ONE PLACE (Pavan, 2026-12-23: "orders which are
+  // already in the truck should not have interaction ... it should just be
+  // static"). A row here was still a button \u2014 it opened its order, and a bin
+  // appeared on hover to take the stop off the rig. That left the same stop
+  // actionable in two columns at once, and gave an information block the
+  // manners of a control. What is on the truck is changed on the truck, in
+  // the panel beside this one, where the route is. Here it is read.
+  //
+  // So: no click, no hover, no cursor, no role, no tab stop, nothing to
+  // press. The title still names the order, because a reader may want to
+  // know which one this is.
   var w = sp2Win(o);
-  // WHAT IS ON THE RIG IS STILL WHAT WAS ORDERED (Pavan, 2026-12-23: "all the
-  // orders that have been added still need to show the products and their
-  // quantities"). Dropping the cards dropped the chips with them, and the
-  // gallons alone do not say what is in the tanks \u2014 which on a tank wagon,
-  // three to six grades an order, is the whole question. Every line is here,
-  // never a "+2": the same chip, the same colour, the same gallons on the
-  // right as on the cards beside it, because one fact takes one form.
-  var prods = sp2ProdChips(sp2Lines(o));
-  return '<div class="sp2-mf-r' + (sp2SelOrder === o.id ? ' sel' : '') + '" ' +
-      'role="button" tabindex="0" data-id="' + o.id + '" ' +
+  return '<div class="sp2-mf-r" data-id="' + o.id + '" ' +
       'title="' + o.id + ' \u00b7 ' + sp2Gal(o).toLocaleString() + ' gal \u00b7 window ' +
-        sp2Clock(w.from) + ' \u2013 ' + sp2Clock(w.to) + '" ' +
-      'onclick="sp2PickOrder(\'' + o.id + '\')">' +
+        sp2Clock(w.from) + ' \u2013 ' + sp2Clock(w.to) + '">' +
       '<div class="sp2-mf-l">' +
         '<span class="sp2-mf-s">' + o.ship + '</span>' +
         // the same clock the cards beside it read, so one time is one form
         '<span class="sp2-mf-m">' + sp2Clock(o.t) + ' \u00b7 ' +
           sp2Gal(o).toLocaleString() + ' gal</span>' +
-        '<button class="sp2-mf-x" title="Take ' + o.id + ' off ' + SP2_DRIVERS[k].truck + '" ' +
-          'onclick="sp2UnplanOrder(event,\'' + k + '\',\'' + o.id + '\')">' +
-          '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-            'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-            '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>' +
       '</div>' +
-      '<div class="sp2-mf-p">' + prods + '</div>' +
+      sp2ManifestTanks(o) +
+    '</div>';
+}
+// A STOP IS A YARD WITH TANKS IN IT, NOT A BAG OF GALLONS (Pavan, 2026-12-23:
+// "let's just use a simple table per ship-to"). A row of product chips said
+// what was ordered and nothing about where it goes \u2014 which tank, how low it
+// is, how much it is asking for. That is the same table the ship-to's own
+// hover card draws, from the same `sp2AssetLines`, so it is drawn the same
+// way here: one fact, one form.
+function sp2ManifestTanks(o) {
+  var as = sp2AssetLines(o);
+  if (!as.length) return '';
+  return '<div class="sp2-lt sp2-mt">' +
+      '<div class="sp2-lt-head">' +
+        '<span>Asset</span><span>Product</span>' +
+        '<span>Tank monitor</span><span>Requested</span>' +
+      '</div>' +
+      as.map(function (a) {
+        return '<div class="sp2-lt-row">' +
+          '<span class="sp2-lt-c sp2-sp-a">' + a.name + '</span>' +
+          '<span class="sp2-lt-c sp2-lt-p">' +
+            '<i class="sp2-dot" style="background:' + sp2ProdCol(a.p) + ';"></i>' +
+            '<span>' + a.p + '</span></span>' +
+          '<span class="sp2-lt-c sp2-sp-m">' +
+            (a.pct == null
+              ? '<span class="sp2-v2-tm none">\u2014</span>'
+              : '<span class="sp2-v2-tm ' + sp2TmKind(a.pct) + '">' +
+                  '<span class="sp2-v2-tm-b"><i style="width:' + a.pct + '%;"></i></span>' +
+                  '<span class="sp2-v2-tm-n">' + a.pct + '%</span></span>') +
+          '</span>' +
+          '<span class="sp2-lt-c sp2-sp-q">' + a.q.toLocaleString() + ' ' + a.u + '</span>' +
+        '</div>';
+      }).join('') +
     '</div>';
 }
 // Loaded and waiting are both the truck's, so they share one block. The line
