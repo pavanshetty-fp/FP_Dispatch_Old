@@ -3215,7 +3215,9 @@ select.sp2-dt-c{padding-right:26px;
   white-space:nowrap;}
 .sp2-bq b{font-weight:600;}
 .sp2-bq.free b{color:var(--status-caution);}
-.sp2-bq.full b{color:var(--status-caution);}
+.sp2-bq.full.ok b{color:var(--status-success);}
+.sp2-bq.full.mid b{color:var(--status-caution);}
+.sp2-bq.full.low b{color:var(--status-failed);}
 .sp2-bq.over b{color:var(--status-failed);}
 .sp2-bq.plan b{color:var(--status-success);}
 .sp2-v2-bar-div{width:1px;height:18px;background:var(--fp-outline-1);}
@@ -15376,6 +15378,16 @@ function sp2MapOpen(k) {
 // is a proportion, so the first reading is now the proportion: 0% full on a
 // bare rig, 100% when there is nothing more it can take. The gallons stay
 // beside it, because "60% full" alone does not say of what.
+// HOW WELL THE TRIP IS FILLED, AS A COLOUR (Pavan, 2026-12-23: "below 40%
+// let it be red; 40 to 80 orange; 80 and above green"). A rig going out
+// quarter full is a trip's fuel, a driver's shift and a slot at the rack
+// spent on a quarter of a load, so the number that says so should read as
+// the problem it is. The bands are the planner's, not the tank monitor's
+// \u2014 sp2TmKind answers a different question (how empty a customer's tank
+// is), and the two part company deliberately at 30 against 40.
+function sp2FullKind(pct) {
+  return pct >= 80 ? 'ok' : pct >= 40 ? 'mid' : 'low';
+}
 function sp2BarRoom(k) {
   var r = sp2RigRoom(k);
   // FULL IS A FACT ABOUT THE TRIP, NOT ABOUT THE DAY. Nine thousand gallons
@@ -15390,10 +15402,10 @@ function sp2BarRoom(k) {
         ' gal more is scheduled than ' + SP2_DRIVERS[k].truck +
         ' carries in one go, so the run goes back to the rack and loads again">' +
         '<b>' + r.over.toLocaleString() + '</b> gal over</span>'
-    : '<span class="sp2-bq full" title="' + r.plan.toLocaleString() + ' of ' +
-        r.cap.toLocaleString() + ' gal of tank is spoken for, leaving ' +
-        r.free.toLocaleString() + ' gal">' +
-        '<b>' + pct + '%</b> full</span>';
+    : '<span class="sp2-bq full ' + sp2FullKind(pct) + '" title="' +
+        r.plan.toLocaleString() + ' of ' + r.cap.toLocaleString() +
+        ' gal of tank is spoken for, leaving ' + r.free.toLocaleString() +
+        ' gal">' + '<b>' + pct + '%</b> full</span>';
   var plan = '<span class="sp2-bq plan" title="' + r.plan.toLocaleString() +
       ' gal of orders are on this rig, against ' + r.cap.toLocaleString() +
       ' gal of tank"><b>' + r.plan.toLocaleString() + '</b> gal scheduled</span>';

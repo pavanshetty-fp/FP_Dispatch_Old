@@ -289,6 +289,20 @@
           'the fill reading is not "60% full": "' + txt(free) + '"');
         must(parseInt(txt(free), 10) <= 100,
           'the truck reads ' + txt(free) + ', which no truck is');
+        // AND HOW WELL IT IS FILLED READS AS A COLOUR (Pavan, 2026-12-23:
+        // "below 40% let it be red; 40 to 80 orange; 80 and above green"). A
+        // rig going out quarter full spends a trip's fuel, a shift and a slot
+        // at the rack on a quarter of a load, and the number should say so.
+        const pc = parseInt(txt(free), 10);
+        const band = pc >= 80 ? 'ok' : pc >= 40 ? 'mid' : 'low';
+        must(free.classList.contains(band),
+          txt(free) + ' is not banded ' + band);
+        must(['ok', 'mid', 'low'].filter(b => free.classList.contains(b))
+               .length === 1,
+          'the fill reading wears more than one band at once');
+        const bi = ink(free.querySelector('b'));
+        must(bi !== ink(free),
+          'the fill percent is the same ink as the word beside it');
         // how full leads, because it is what decides whether more goes on
         must(free.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING,
           'what is scheduled is read before what is free');
