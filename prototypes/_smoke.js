@@ -605,6 +605,44 @@
       await home();
     });
 
+    await astep('what is already the truck\'s is read as the truck\'s', async () => {
+      // A STOP ON A RIG AND A STOP LOOKING FOR ONE WERE THE SAME CARD
+      // (Pavan, 2026-12-23). Same rim, same handle, same hover, both
+      // draggable \u2014 only a word in a pill told them apart, so the column read
+      // as one long pile of things to do something with. What is on the rig
+      // is one thing, not a list: a manifest block with rows in it.
+      sp2VrPick('vPlanned'); await settle(520);
+      const dg = qa('.sp2-dg[data-k]').filter(g => g.dataset.k)[0];
+      must(dg, 'the scheduled view drew no run block');
+      const fold = dg.querySelector('.sp2-dg-fold');
+      if (dg.classList.contains('shut') && fold) { fold.click(); await settle(700); }
+      const g = q('.sp2-dg[data-k="' + dg.dataset.k + '"]');
+      const mf = g.querySelector('.sp2-mf');
+      must(mf, 'the orders on ' + SP2_DRIVERS[dg.dataset.k].truck +
+        ' are not gathered into a manifest');
+      const rows = [...mf.querySelectorAll('.sp2-mf-r')];
+      must(rows.length, 'the manifest has no rows');
+      must(!g.querySelector('.sp2-card.scheduled'),
+        'an order already on the rig is still drawn as a card beside the ones that are not');
+      // nothing inside it offers itself to a truck it is already on
+      must(!rows.some(r => r.draggable),
+        'a stop on the rig can still be dragged onto it');
+      must(!mf.querySelector('.sp2-chip, .sp2-pill, .sp2-fit'),
+        'the manifest still wears the card\'s chips, pill or fit bar');
+      // and it is still a record: it opens, and it can be taken off the rig
+      must(rows[0].getAttribute('role') === 'button' &&
+           getComputedStyle(rows[0]).cursor === 'pointer',
+        'a manifest row does not read as something that opens');
+      must(rows[0].querySelector('.sp2-mf-x'),
+        'there is no way to take a stop off the truck from the manifest');
+      // the head does not say again what the rig's own head is saying
+      const rigHd = g.querySelector('.sp2-dg-hd').textContent.replace(/\s+/g, ' ');
+      const mfHd = mf.querySelector('.sp2-mf-h').textContent.replace(/\s+/g, ' ').trim();
+      must(!/\d[\d,]*\s*gal/.test(mfHd) || !rigHd.includes(mfHd.match(/[\d,]+\s*gal/)[0]),
+        'the manifest head repeats the gallons the rig head is already showing');
+      await home();
+    });
+
     await astep('the pool bar stays out of an all-unassigned list', async () => {
       await home();
       const bar = q('.sp2-pool-bar, #sp2PoolWrap');

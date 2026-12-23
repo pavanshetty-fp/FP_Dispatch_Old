@@ -2613,6 +2613,41 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-sub-h[aria-expanded="true"] .sp2-sub-cta svg{transform:rotate(180deg);}
 .sp2-sub-h:hover .sp2-sub-cta{text-decoration:underline;text-underline-offset:3px;}
 .sp2-sub-b{padding-top:10px;}
+/* THE MANIFEST (Pavan, 2026-12-23). One rim around the whole of what the
+   truck is carrying, a head that names the truck and totals it, and rows
+   inside — the shape of a loading sheet, so it cannot be mistaken for the
+   stack of cards beside it. Everything that said "pick me up" is gone: no
+   handle, no chips, no pill, no fit bar, no card rim per order. A row is
+   still a record, so it keeps the hand cursor and opens its order. */
+.sp2-mf{border:1px solid var(--fp-outline-1);border-radius:var(--r-md);
+  background:var(--fp-surface-1a);overflow:hidden;}
+.sp2-mf-h{display:flex;align-items:baseline;gap:8px;padding:9px 12px;
+  border-bottom:1px solid var(--fp-outline-1);}
+.sp2-mf-t{font-size:12px;font-weight:500;color:var(--fp-ink-2);}
+.sp2-mf-n{margin-left:auto;font-size:12px;color:var(--fp-ink-3);
+  font-variant-numeric:tabular-nums;}
+.sp2-mf-r{position:relative;display:flex;align-items:center;gap:10px;
+  padding:9px 12px;cursor:pointer;border-top:1px solid var(--fp-stroke-hairline);}
+.sp2-mf-h + .sp2-mf-r{border-top:0;}
+.sp2-mf-r:hover{background:var(--fp-emphasis);}
+.sp2-mf-r.sel{background:var(--fp-selected);}
+.sp2-mf-s{min-width:0;font-size:13px;color:var(--fp-ink-1);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sp2-mf-m{margin-left:auto;font-size:12px;color:var(--fp-ink-3);
+  white-space:nowrap;font-variant-numeric:tabular-nums;}
+/* taking a stop off the rig is still possible, it just does not shout */
+.sp2-mf-x{flex-shrink:0;width:22px;height:22px;display:inline-flex;
+  align-items:center;justify-content:center;border:0;border-radius:var(--r-sm);
+  background:none;color:var(--fp-ink-3);opacity:0;cursor:pointer;}
+.sp2-mf-r:hover .sp2-mf-x,.sp2-mf-x:focus-visible{opacity:1;}
+.sp2-mf-x:hover{background:var(--fp-emphasis);color:var(--status-failed);}
+/* in the tanks, and on the rig but not poured, are different facts — a rule
+   inside the manifest, not a second heading over a second pile */
+.sp2-mf-d{display:flex;align-items:baseline;gap:8px;padding:7px 12px;
+  border-top:1px solid var(--fp-outline-1);font-size:11px;font-weight:600;
+  text-transform:uppercase;letter-spacing:.1em;color:var(--fp-ink-3);}
+.sp2-mf-d span:last-child{margin-left:auto;font-size:12px;font-weight:400;
+  text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums;}
 
 /* the orders nobody has taken, brought in against the rig being scheduled */
 .sp2-pool-btn{display:inline-flex;align-items:center;height:32px;padding:0 11px;
@@ -8117,6 +8152,82 @@ function sp2CardChips(o, style) {
   '</div>';
 }
 
+// \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+//  The manifest \u2014 what is already the truck's, read as one thing
+// \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+// IN SCHEDULED, THE COLUMN HELD TWO KINDS OF ORDER IN ONE KIND OF CARD
+// (Pavan, 2026-12-23: "these are already part of the truck ... this needs to
+// look like it cannot be pulled to the truck"). The stops a rig is already
+// carrying and the stops still looking for a rig were the same component to
+// the pixel \u2014 same rim, same handle, same hover, both draggable \u2014 and only
+// a word in a pill at the foot told them apart. So the eye read one long
+// column of things to do something with, and the ones there was nothing left
+// to do about were the loudest items on it.
+//
+// They are not a list of orders. They are ONE thing: this truck's load. So
+// they stop being cards and become the rows of a single bordered block with
+// the truck's name and total at its head \u2014 the shape of a manifest, which is
+// what it is. Nothing inside it looks draggable, because nothing inside it
+// looks like the cards beside it: no handle, no chips, no status pill, no
+// fit bar. A row still opens its order and can still be taken off the rig;
+// what it cannot do is be dragged onto a truck it is already on.
+function sp2ManifestRow(k, o) {
+  var w = sp2Win(o);
+  return '<div class="sp2-mf-r' + (sp2SelOrder === o.id ? ' sel' : '') + '" ' +
+      'role="button" tabindex="0" data-id="' + o.id + '" ' +
+      'title="' + o.id + ' \u00b7 ' + sp2Gal(o).toLocaleString() + ' gal \u00b7 window ' +
+        sp2Clock(w.from) + ' \u2013 ' + sp2Clock(w.to) + '" ' +
+      'onclick="sp2PickOrder(\'' + o.id + '\')">' +
+      '<span class="sp2-mf-s">' + o.ship + '</span>' +
+      // the same clock the cards beside it read, so one time is one form
+      '<span class="sp2-mf-m">' + sp2Clock(o.t) + ' \u00b7 ' +
+        sp2Gal(o).toLocaleString() + ' gal</span>' +
+      '<button class="sp2-mf-x" title="Take ' + o.id + ' off ' + SP2_DRIVERS[k].truck + '" ' +
+        'onclick="sp2UnplanOrder(event,\'' + k + '\',\'' + o.id + '\')">' +
+        '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+          'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>' +
+    '</div>';
+}
+// Loaded and waiting are both the truck's, so they share one block. The line
+// between them stays, because "in the tanks" and "on the rig but not poured"
+// are different facts \u2014 but it is a rule inside the manifest now, not a
+// second heading over a second pile.
+// what the rig's own head is showing, so the block can avoid saying it again
+function sp2Gal0(k) {
+  return SP2_ORDERS.filter(function (o) { return o.driver === k; })
+    .reduce(function (n, o) { return n + sp2Gal(o); }, 0);
+}
+function sp2ManifestHtml(k, loaded, waiting) {
+  var all = loaded.concat(waiting);
+  if (!all.length) return '';
+  var gal = all.reduce(function (n, o) { return n + sp2Gal(o); }, 0);
+  var rows = loaded.map(function (o) { return sp2ManifestRow(k, o); }).join('');
+  if (waiting.length)
+    rows += (loaded.length
+        ? '<div class="sp2-mf-d"><span>Not added to the truck</span>' +
+          '<span>' + waiting.length + ' \u00b7 ' +
+            waiting.reduce(function (n, o) { return n + sp2Gal(o); }, 0).toLocaleString() +
+            ' gal</span></div>'
+        : '') +
+      waiting.map(function (o) { return sp2ManifestRow(k, o); }).join('');
+  // THE HEAD SAYS WHAT THE ONE ABOVE IT DOES NOT. The rig's own head sits
+  // directly over this block already carrying the truck, the driver, the
+  // count and the gallons \u2014 so a manifest head reading "On BT-4 \u00b7 2 orders \u00b7
+  // 1,680 gal" was the same sentence twice, stacked. The block keeps a head,
+  // because the rig's is sticky and scrolls away and then nothing would say
+  // what these rows are; it just stops repeating what is still on screen.
+  // The totals live on the head above, and on the rule below when part of
+  // the load is not poured yet.
+  return '<div class="sp2-mf">' +
+      '<div class="sp2-mf-h"><span class="sp2-mf-t">On the truck</span>' +
+        (gal !== sp2Gal0(k) ? '<span class="sp2-mf-n">' + all.length + ' order' +
+          (all.length === 1 ? '' : 's') + ' \u00b7 ' + gal.toLocaleString() + ' gal</span>' : '') +
+      '</div>' +
+      rows +
+    '</div>';
+}
+
 function sp2CardHtml(o, style) {
   // V3 keeps the card and re-ranks what is on it, and inside V3 there are two
   // designs being tried against each other.
@@ -8592,17 +8703,14 @@ function sp2RenderVertical(orders) {
     var shut = sp2DgIsShut(u.k);
     var body = '';
     if (!shut) {
-      if (loaded.length)
-        body += '<div class="sp2-sub"><div class="sp2-sub-b">' + rowsOf(loaded) + '</div></div>';
-      if (waiting.length)
-        body += '<div class="sp2-sub">' +
-            (loaded.length
-              ? '<div class="sp2-sub-h flat"><span class="sp2-sub-t">Not added to the truck</span>' +
-                '<span class="sp2-sub-n">' + waiting.length + ' \u00b7 ' +
-                  gal(waiting).toLocaleString() + ' gal</span></div>'
-              : '') +
-            '<div class="sp2-sub-b">' + rowsOf(waiting) + '</div>' +
-          '</div>';
+      // WHAT IS THE TRUCK'S READS AS THE TRUCK'S (Pavan, 2026-12-23): one
+      // manifest block, not a column of cards that look exactly like the
+      // ones still waiting for a rig. `at` still counts every order so the
+      // pool below opens on the right index.
+      if (loaded.length || waiting.length) {
+        body += '<div class="sp2-sub">' + sp2ManifestHtml(u.k, loaded, waiting) + '</div>';
+        at += loaded.length + waiting.length;
+      }
       if (u.k === sp2Driver) body += sp2PoolSub(rowsFor, at);
     }
 
