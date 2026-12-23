@@ -6283,22 +6283,8 @@ function sp2Visible() {
   // at the top of the lane, everything else below. Reading "who has what" with
   // a driver selected is the whole point of the Scheduled preset.
   var mine = function (o) { return sp2Driver && o.driver === sp2Driver ? 0 : 1; };
-  // AND THE TWO CASES LEAD THE REST (Pavan, 2026-12-23: "pin BT-4 and TW-7 to
-  // the top of scheduled"). Scheduled otherwise lists its rigs by the minute
-  // their day starts, which put the 60% truck first but the 40% one fifth,
-  // with ordinary rigs in between — so "the second truck I select" landed on a
-  // 98% rig with a time clash on it, and the case looked broken. The rig you
-  // have OPEN still comes before them: a truck you are looking at is never
-  // moved down the column for a truck you are not.
-  var pinAt = function (o) {
-    if (sp2ViewOn !== 'vPlanned' || !window.SP2_SCHED_PINS) return 9;
-    var n = SP2_SCHED_PINS.indexOf(o.driver);
-    return n < 0 ? 9 : n;
-  };
   var byRig = function (sorted) {
-    return sorted.sort(function (a, b) {                                // stable
-      return mine(a) - mine(b) || pinAt(a) - pinAt(b);
-    });
+    return sorted.sort(function (a, b) { return mine(a) - mine(b); });   // stable
   };
   // THE FOUR VALIDATIONS, IN THIS ORDER (Pavan, 2026-12-22).
   //  1 · time — the day runs earliest first, and nothing re-orders that
@@ -8529,9 +8515,21 @@ function sp2RenderVertical(orders) {
     u.best = u.list.reduce(function (m, o) { return Math.max(m, sp2FitScore(o)); }, -1);
     u.t = u.list.reduce(function (m, o) { return Math.min(m, o.t); }, 1e9);
   });
+  // AND THE TWO CASES LEAD (Pavan, 2026-12-23: "pin BT-4 and TW-7 to the top
+  // of scheduled"). Runs are otherwise ordered by the minute each one's day
+  // starts, which put the 60% truck first and the 40% truck fifth with
+  // ordinary rigs between them — so the second truck reached for was BT-19,
+  // 98% full with a clash on it, and the case read as broken when nothing
+  // was wrong with it. The rig OPEN still comes first, above: a truck being
+  // looked at is never moved down the column for a truck that is not.
+  var pin = function (k) {
+    if (sp2ViewOn !== 'vPlanned' || !window.SP2_SCHED_PINS) return 9;
+    var n = SP2_SCHED_PINS.indexOf(k);
+    return n < 0 ? 9 : n;
+  };
   units.sort(function (a, b) {
     if ((a.k === sp2Driver) !== (b.k === sp2Driver)) return a.k === sp2Driver ? -1 : 1;
-    return (ranked ? b.best - a.best : 0) || a.t - b.t;
+    return pin(a.k) - pin(b.k) || (ranked ? b.best - a.best : 0) || a.t - b.t;
   });
 
   sp2PoolDrawn = false;
