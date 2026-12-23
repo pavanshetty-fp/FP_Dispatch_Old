@@ -627,8 +627,30 @@
       // nothing inside it offers itself to a truck it is already on
       must(!rows.some(r => r.draggable),
         'a stop on the rig can still be dragged onto it');
-      must(!mf.querySelector('.sp2-chip, .sp2-pill, .sp2-fit'),
-        'the manifest still wears the card\'s chips, pill or fit bar');
+      must(!mf.querySelector('.sp2-pill, .sp2-fit'),
+        'the manifest still wears the card\'s status pill or fit bar');
+      // BUT THE LINES STAY (Pavan, 2026-12-23: "all the orders that have been
+      // added still need to show the products and their quantities"). On a
+      // tank wagon an order is three to six grades, and the gallons alone do
+      // not say what is in the tanks. Every line, never a "+2", and the same
+      // chip the cards use \u2014 one fact, one form.
+      const ord = SP2_ORDERS.filter(x => x.id === rows[0].dataset.id)[0];
+      const chips = [...rows[0].querySelectorAll('.sp2-mf-p .sp2-pq')];
+      must(chips.length === sp2Lines(ord).length,
+        'the manifest shows ' + chips.length + ' of ' + sp2Lines(ord).length +
+        ' lines on ' + ord.id);
+      must(chips.every(c => /[\d,]+\s*(gal|lb)/.test(c.textContent)),
+        'a product on the manifest does not say its quantity');
+      const cardChip = q('.sp2-card .sp2-pq-p');
+      if (cardChip)
+        must(getComputedStyle(chips[0].querySelector('.sp2-pq-p')).height ===
+             getComputedStyle(cardChip).height,
+          'the manifest draws a product differently from the cards beside it');
+      // and the run's rail does not cut across the block
+      const rail = mf.closest('.sp2-dg-body').querySelector('.sp2-dg-rail');
+      if (rail)
+        must(rail.getBoundingClientRect().right <= mf.getBoundingClientRect().left + 0.5,
+          'the timeline rail runs through the manifest');
       // and it is still a record: it opens, and it can be taken off the rig
       must(rows[0].getAttribute('role') === 'button' &&
            getComputedStyle(rows[0]).cursor === 'pointer',

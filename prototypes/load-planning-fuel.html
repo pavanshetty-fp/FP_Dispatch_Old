@@ -2619,15 +2619,24 @@ select.sp2-dt-c{padding-right:26px;
    stack of cards beside it. Everything that said "pick me up" is gone: no
    handle, no chips, no pill, no fit bar, no card rim per order. A row is
    still a record, so it keeps the hand cursor and opens its order. */
-.sp2-mf{border:1px solid var(--fp-outline-1);border-radius:var(--r-md);
-  background:var(--fp-surface-1a);overflow:hidden;}
+/* CLEAR OF THE RAIL (Pavan, 2026-12-23: "there is a line that overlaps it.
+   The card should be narrower so the line doesn't overlap it"). The block ran
+   the full width of the run body, and the timeline's rail is drawn down that
+   body at 62px — so the line crossed the manifest's head and first row. It
+   starts where the cards beside it start instead, which both clears the rail
+   and lines the two kinds of order up along one left edge. */
+.sp2-mf{margin-left:74px;border:1px solid var(--fp-outline-1);
+  border-radius:var(--r-md);background:var(--fp-surface-1a);overflow:hidden;}
 .sp2-mf-h{display:flex;align-items:baseline;gap:8px;padding:9px 12px;
   border-bottom:1px solid var(--fp-outline-1);}
 .sp2-mf-t{font-size:12px;font-weight:500;color:var(--fp-ink-2);}
 .sp2-mf-n{margin-left:auto;font-size:12px;color:var(--fp-ink-3);
   font-variant-numeric:tabular-nums;}
-.sp2-mf-r{position:relative;display:flex;align-items:center;gap:10px;
-  padding:9px 12px;cursor:pointer;border-top:1px solid var(--fp-stroke-hairline);}
+.sp2-mf-r{position:relative;display:block;padding:9px 12px;cursor:pointer;
+  border-top:1px solid var(--fp-stroke-hairline);}
+.sp2-mf-l{display:flex;align-items:center;gap:10px;}
+/* the order's lines, wrapping as they do on the card */
+.sp2-mf-p{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:8px;}
 .sp2-mf-h + .sp2-mf-r{border-top:0;}
 .sp2-mf-r:hover{background:var(--fp-emphasis);}
 .sp2-mf-r.sel{background:var(--fp-selected);}
@@ -8087,23 +8096,7 @@ function sp2CardChips(o, style) {
   // which is the one thing this card exists to save. The card grows instead.
   var prods = o.prods;
 
-  var chips = prods.map(function (pr) {
-    // THE CHIP IS THE PRODUCT'S OWN COLOUR (Pavan, 2026-12-18) — API's, which
-    // is what the driver reads off the fill cap. Washed to a tint so the name
-    // on top of it keeps its contrast, with the full strength kept for the
-    // dot and a hairline rim, so a pale grade still reads as a colour.
-    var col = sp2ProdCol(pr.p);
-    var u = sp2LineUnit(pr);
-    return '<span class="sp2-pq" title="' + pr.q.toLocaleString() + ' ' + u +
-        ' of ' + pr.p + '">' +
-        '<span class="sp2-pq-p" style="background:color-mix(in oklab,' + col +
-            ' 15%,var(--fp-surface-1b));box-shadow:inset 0 0 0 1px color-mix(in oklab,' +
-            col + ' 32%,transparent);">' +
-          '<i class="sp2-dot" style="background:' + col + ';"></i>' +
-          pr.p + '</span>' +
-        '<span class="sp2-pq-q">' + pr.q.toLocaleString() + ' ' + u + '</span>' +
-      '</span>';
-  }).join('');
+  var chips = sp2ProdChips(prods);
   return '<div class="sp2-card sp2-v3 sp2-c3 ' + (scheduled ? 'scheduled' : 'unassigned') +
       (sp2SelOrder === o.id ? ' sel' : '') + picked + '" ' + (style ? 'style="' + style + '" ' : '') +
       'data-id="' + o.id + '" ' +
@@ -8173,20 +8166,31 @@ function sp2CardChips(o, style) {
 // what it cannot do is be dragged onto a truck it is already on.
 function sp2ManifestRow(k, o) {
   var w = sp2Win(o);
+  // WHAT IS ON THE RIG IS STILL WHAT WAS ORDERED (Pavan, 2026-12-23: "all the
+  // orders that have been added still need to show the products and their
+  // quantities"). Dropping the cards dropped the chips with them, and the
+  // gallons alone do not say what is in the tanks \u2014 which on a tank wagon,
+  // three to six grades an order, is the whole question. Every line is here,
+  // never a "+2": the same chip, the same colour, the same gallons on the
+  // right as on the cards beside it, because one fact takes one form.
+  var prods = sp2ProdChips(sp2Lines(o));
   return '<div class="sp2-mf-r' + (sp2SelOrder === o.id ? ' sel' : '') + '" ' +
       'role="button" tabindex="0" data-id="' + o.id + '" ' +
       'title="' + o.id + ' \u00b7 ' + sp2Gal(o).toLocaleString() + ' gal \u00b7 window ' +
         sp2Clock(w.from) + ' \u2013 ' + sp2Clock(w.to) + '" ' +
       'onclick="sp2PickOrder(\'' + o.id + '\')">' +
-      '<span class="sp2-mf-s">' + o.ship + '</span>' +
-      // the same clock the cards beside it read, so one time is one form
-      '<span class="sp2-mf-m">' + sp2Clock(o.t) + ' \u00b7 ' +
-        sp2Gal(o).toLocaleString() + ' gal</span>' +
-      '<button class="sp2-mf-x" title="Take ' + o.id + ' off ' + SP2_DRIVERS[k].truck + '" ' +
-        'onclick="sp2UnplanOrder(event,\'' + k + '\',\'' + o.id + '\')">' +
-        '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-          'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>' +
+      '<div class="sp2-mf-l">' +
+        '<span class="sp2-mf-s">' + o.ship + '</span>' +
+        // the same clock the cards beside it read, so one time is one form
+        '<span class="sp2-mf-m">' + sp2Clock(o.t) + ' \u00b7 ' +
+          sp2Gal(o).toLocaleString() + ' gal</span>' +
+        '<button class="sp2-mf-x" title="Take ' + o.id + ' off ' + SP2_DRIVERS[k].truck + '" ' +
+          'onclick="sp2UnplanOrder(event,\'' + k + '\',\'' + o.id + '\')">' +
+          '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+            'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>' +
+      '</div>' +
+      '<div class="sp2-mf-p">' + prods + '</div>' +
     '</div>';
 }
 // Loaded and waiting are both the truck's, so they share one block. The line
@@ -8226,6 +8230,31 @@ function sp2ManifestHtml(k, loaded, waiting) {
       '</div>' +
       rows +
     '</div>';
+}
+
+// THE CHIP IS THE PRODUCT'S OWN COLOUR (Pavan, 2026-12-18) — API's, which is
+// what the driver reads off the fill cap. Washed to a tint so the name on top
+// of it keeps its contrast, with the full strength kept for the dot and a
+// hairline rim, so a pale grade still reads as a colour.
+//
+// It is one function now (2026-12-23) because the manifest reads the same
+// lines the cards do, and one fact takes one form: a grade on a stop already
+// loaded must not be a different-looking thing from the same grade on a stop
+// that is not.
+function sp2ProdChips(prods) {
+  return prods.map(function (pr) {
+    var col = sp2ProdCol(pr.p);
+    var u = sp2LineUnit(pr);
+    return '<span class="sp2-pq" title="' + pr.q.toLocaleString() + ' ' + u +
+        ' of ' + pr.p + '">' +
+        '<span class="sp2-pq-p" style="background:color-mix(in oklab,' + col +
+            ' 15%,var(--fp-surface-1b));box-shadow:inset 0 0 0 1px color-mix(in oklab,' +
+            col + ' 32%,transparent);">' +
+          '<i class="sp2-dot" style="background:' + col + ';"></i>' +
+          pr.p + '</span>' +
+        '<span class="sp2-pq-q">' + pr.q.toLocaleString() + ' ' + u + '</span>' +
+      '</span>';
+  }).join('');
 }
 
 function sp2CardHtml(o, style) {
