@@ -749,6 +749,72 @@
       await home();
     });
 
+    // WHAT THE RIG CAN DO WITH EACH ORDER, SAID IN THE LIST (Pavan,
+    // 2026-12-23: "show a lot more available orders. Compatible,
+    // incompatible, partially incompatible, all of those"). The pool held
+    // every unassigned order already, but as one flat run, so the two cases
+    // the planner exists to catch \u2014 the order with one grade the rig is not
+    // placarded for, and the order it cannot touch \u2014 were a needle in a
+    // hundred. Three groups, and the same three in the column beside it,
+    // because it is one fact and it gets one form.
+    await astep('the pool says what can go on, what half can, and what cannot', async () => {
+      sp2VerPick('v3'); await settle(500);
+      sp2VrPick('vPlanned'); await settle(700);
+      const k = allRigs().filter(x => SP2_DRIVERS[x].name &&
+        SP2_ORDERS.some(o => !o.driver && sp2PoolKind(x, o) === 'part') &&
+        SP2_ORDERS.some(o => !o.driver && sp2PoolKind(x, o) === 'none'))[0];
+      must(k, 'no rig in the day sees all three kinds of order');
+      sp2LaneClick(k); await settle(700);
+      if (!sp2ShowPool) { sp2ShowPool = true; sp2Render(); await settle(800); }
+      const sec = q('#sp2PoolSec');
+      must(sec, 'the pool did not open on ' + SP2_DRIVERS[k].truck);
+
+      const pool = SP2_ORDERS.filter(o => !o.driver);
+      const want = sp2PoolGroups(k, pool);
+      const heads = qa('#sp2PoolSec .sp2-pg-h');
+      must(heads.length === want.length,
+        'the pool draws ' + heads.length + ' groups, not ' + want.length);
+      want.forEach((g, i) => {
+        const t = heads[i].textContent.replace(/\s+/g, ' ');
+        must(t.indexOf(g.t) === 0, 'group ' + (i + 1) + ' is headed "' + t + '"');
+        must(t.indexOf(g.list.length + ' \u00b7') > -1,
+          g.t + ' does not count its orders: ' + t);
+      });
+      // compatible leads, because it is the only group that can be acted on
+      must(want[0].k === 'all', 'the pool does not lead with what can go on');
+
+      // EVERY ORDER IS STILL THERE: grouping sorts the pool, it does not
+      // filter it. An order the rig cannot take is shown, not hidden, so the
+      // dispatcher can see it exists and why it is stuck.
+      const drawn = qa('#sp2PoolSec .sp2-card').length;
+      must(drawn === pool.length,
+        'the pool draws ' + drawn + ' of the day\'s ' + pool.length + ' unassigned orders');
+
+      // and the groups are what they say they are
+      want.forEach(g => {
+        must(g.list.every(o => {
+          const on = o.prods.filter(pr => sp2RigPlumbed(k, pr.p)).length;
+          return g.k === 'all' ? on === o.prods.length
+               : g.k === 'part' ? on > 0 && on < o.prods.length
+               : on === 0;
+        }), 'an order is filed under ' + g.t + ' that does not belong there');
+      });
+
+      // A DAY WORTH DEMONSTRATING: every class of rig meets all three, or
+      // the two cases worth showing never come up on the truck being shown.
+      const seen = {};
+      allRigs().filter(x => SP2_DRIVERS[x].name).forEach(x => {
+        const t = SP2_TRUCKS[SP2_DRIVERS[x].truck].type;
+        if (seen[t]) return;
+        seen[t] = sp2PoolGroups(x, pool).map(g => g.k).join(',');
+      });
+      Object.keys(seen).forEach(t => {
+        must(seen[t] === 'all,part,none',
+          'a ' + t + ' sees only ' + seen[t] + ' in the day\'s unassigned orders');
+      });
+      await home();
+    });
+
     await astep('the pool bar stays out of an all-unassigned list', async () => {
       await home();
       const bar = q('.sp2-pool-bar, #sp2PoolWrap');
@@ -3873,10 +3939,13 @@
       must(bands.some(b => /Next set of orders by time sequence/i.test(b.textContent)),
         'no band says the next set of orders');
 
-      // a timeline of their own for what the truck cannot carry
+      // a timeline of their own for each way an order can stand to the rig
+      // (Pavan, 2026-12-23: compatible, partially incompatible, incompatible)
       const groups = qa('#sp2Tl .sp2-vt-g');
-      must(groups.length === 2,
-        'the incompatible orders have ' + groups.length + ' timelines of their own, not 2');
+      const wantG = sp2PoolGroups(sp2Driver,
+        SP2_ORDERS.filter(o => !o.driver)).length;
+      must(groups.length === wantG,
+        'the column draws ' + groups.length + ' timelines, not ' + wantG);
       must(q('#sp2Tl .sp2-incmp'), 'the incompatible head is gone');
       must(!q('#sp2Tl .sp2-vt > .sp2-vt-rail'),
         'one rail still runs across both groups');

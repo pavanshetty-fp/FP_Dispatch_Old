@@ -2840,6 +2840,29 @@ select.sp2-dt-c{padding-right:26px;
 
 /* the line the day's unassigned orders break across, once a rig is chosen */
 .sp2-incmp{margin-top:12px;border-top:1px solid var(--fp-outline-1);padding-top:10px;}
+/* THE POOL, IN THE ORDER A DISPATCHER WORKS IT (Pavan, 2026-12-23). Three
+   heads, same shape as every other block head in the column, with the dot
+   carrying the only difference — what this rig can do with the orders under
+   it. The head sits above the rail on the column's own surface, as the
+   others do, so the hairline does not run through the words. */
+.sp2-pg-h{position:relative;z-index:2;display:flex;align-items:center;gap:8px;
+  width:100%;min-height:28px;padding:4px 0;margin-top:12px;
+  border-top:1px solid var(--fp-outline-1);padding-top:10px;
+  background:var(--fp-surface-1b);color:var(--fp-ink-3);}
+.sp2-pg-b:first-of-type,.sp2-sub-b>.sp2-pg-h:first-child{margin-top:0;
+  border-top:0;padding-top:4px;}
+.sp2-pg-t{display:inline-flex;align-items:center;gap:7px;font-size:11px;
+  font-weight:600;text-transform:uppercase;letter-spacing:.1em;white-space:nowrap;}
+.sp2-pg-t::before{content:'';width:7px;height:7px;border-radius:50%;
+  background:var(--status-success);}
+.sp2-pg-part .sp2-pg-t::before{background:var(--status-caution);}
+.sp2-pg-none .sp2-pg-t::before{background:var(--status-failed);}
+.sp2-pg-n{margin-left:auto;font-size:12px;color:var(--fp-ink-3);
+  font-variant-numeric:tabular-nums;}
+/* AN ORDER THE RIG CANNOT TAKE IS STILL SHOWN, just not dressed as a choice:
+   it is there so the dispatcher can see it exists and why it is stuck, and
+   pulling it says which grade did it. */
+.sp2-pg-b.none{opacity:.72;}
 
 .sp2-ln-acts{display:inline-flex;align-items:center;gap:2px;margin-left:auto;}
 .sp2-ln-edit{opacity:0;transition:opacity .12s;}
@@ -5963,6 +5986,75 @@ var SP2_REFUSE_IDS = [];
   sp2Ver = was;
 })();
 
+// A DAY THAT ONLY EVER SAYS YES TEACHES NOTHING (Pavan, 2026-12-23: "show a
+// lot more available orders. Compatible, incompatible, partially
+// incompatible, all of those"). The pool already held every unassigned order
+// in the day — eighty-eight of them — but almost all of it was gasoline,
+// clear and dyed, which every class of rig carries. Against a bobtail that
+// left ONE order the truck could not take and four it could only half take,
+// so the two cases the planner exists to catch were a needle in the list.
+//
+// WHAT MAKES AN ORDER IMPOSSIBLE IS THE CLASS OF RIG, NOT THE ORDER. Kerosene
+// is a wagon's and a bobtail's work and no transport's; DEF rides one small
+// tank on a bobtail and nowhere else; aviation is nobody's, because it is
+// loaded by a refueller that is not on this board. So one slice of orders cut
+// across those three families gives every class its own spread without
+// anything being labelled for a particular truck: the same order reads
+// compatible to one rig, half-compatible to the next and impossible to a
+// third, which is the thing being shown.
+(function aSpreadOfWhatFitsAndWhatDoesNot() {
+  var AV   = ['Jet A', 'Avgas 100LL', 'Jet A aviation turbine fuel',
+              'Aviation gasoline 100LL'];
+  var KERO = ['Kerosene', 'Kerosene #2', 'Kerosene K-1 low sulfur (clear)'];
+  var DEF  = ['Diesel DEF', 'Diesel exhaust fluid (DEF) 32.5%'];
+  var GAS  = ['UNL87', 'UNL88', 'UNL89', 'UNL91', 'E85'];
+  var CLR  = ['CLR DSL', 'ULSD #2', 'MARINE DSL', 'B20', 'WIN DSL'];
+  var DYED = ['DYED DSL', 'HO DSL', 'Htg oil #2', 'OFF-RD DSL'];
+  var pick = function (list, i) { return list[i % list.length]; };
+
+  // Each shape says what it is for, read against the three classes on the
+  // board. Half-compatible and impossible are never both true of one rig:
+  // they are the two ways an order can fail, and which one it is depends on
+  // the truck it is being pulled onto.
+  var shapes = [
+    // nobody can carry these: the aviation rack is not on this board
+    { n:5, make:function (i) { return [pick(AV, i), pick(AV, i + 1), pick(AV, i + 2)]; } },
+    // a transport cannot; a wagon and a bobtail carry the lot
+    { n:4, make:function (i) { return [pick(KERO, i), pick(KERO, i + 1), pick(KERO, i + 2)]; } },
+    // only a bobtail is plumbed for DEF, and only in its smallest tank
+    { n:4, make:function (i) { return [pick(DEF, i), pick(DEF, i + 1), pick(KERO, i)]; } },
+    // the near miss: ordinary grades with one the rig is not placarded for
+    { n:5, make:function (i) { return [pick(GAS, i), pick(CLR, i), pick(AV, i)]; } },
+    { n:4, make:function (i) { return [pick(CLR, i), pick(DYED, i), pick(GAS, i + 1),
+                                       pick(DEF, i)]; } },
+    // half a transport's day, and a wagon's whole one
+    { n:4, make:function (i) { return [pick(CLR, i + 1), pick(DYED, i + 1), pick(KERO, i)]; } },
+    // and six products on one order, the tank wagon case at its widest
+    { n:3, make:function (i) { return [pick(GAS, i), pick(GAS, i + 2), pick(CLR, i),
+                                       pick(DYED, i), pick(KERO, i), pick(AV, i + 1)]; } }
+  ];
+
+  var seq = 0;
+  shapes.forEach(function (sh, si) {
+    for (var c = 0; c < sh.n; c++, seq++) {
+      var st = SP2_SHIPTOS[(seq * 5 + si * 3) % SP2_SHIPTOS.length];
+      // round gallons, the way a rack sells them, and never the same twice
+      var prods = sh.make(seq).map(function (nm, x) {
+        return { p:nm, q:[150, 200, 250, 300, 400, 500, 600][(seq + x) % 7] };
+      });
+      SP2_ORDERS.push({
+        id:'D-' + (5157500 + seq),
+        ship:st[0], addr:st[1],
+        // spread across the day, so they fall into the column's own time runs
+        t:5 * 60 + 15 + ((seq * 37) % 760),
+        type:SP2_TYPES[seq % SP2_TYPES.length],
+        driver:'',
+        prods:prods
+      });
+    }
+  });
+})();
+
 // ══════════════════════════════════════════════════════════
 //  State
 // ══════════════════════════════════════════════════════════
@@ -8582,6 +8674,31 @@ function sp2InLead(o) {
 // that already lists some of them is listing them in its own order, not in this
 // one. (Pavan, 2026-12-10)
 var sp2PoolDrawn = false;
+// HOW AN ORDER STANDS AGAINST THIS RIG, in one word (Pavan, 2026-12-23:
+// "compatible, incompatible, partially incompatible"). The question is the
+// placard, not the bays: what the rig is plumbed to carry does not change
+// because its tanks are full today, and a full truck goes back to the rack
+// and loads again. So a 'yes' here means the rig may carry every grade on
+// the order, not that there is room for it this trip.
+function sp2PoolKind(k, o) {
+  var on = o.prods.filter(function (pr) { return sp2RigPlumbed(k, pr.p); }).length;
+  return !on ? 'none' : on < o.prods.length ? 'part' : 'all';
+}
+// The three groups, in the order a dispatcher works them: what can go on,
+// what can only half go on, and what cannot go on at all.
+function sp2PoolGroups(k, pool) {
+  var g = { all:[], part:[], none:[] };
+  pool.forEach(function (o) { g[sp2PoolKind(k, o)].push(o); });
+  return [
+    { k:'all',  t:'Compatible',            list:g.all,
+      s:'Every grade on the order is one ' + SP2_DRIVERS[k].truck + ' is plumbed for' },
+    { k:'part', t:'Partially incompatible', list:g.part,
+      s:'Some grades ' + SP2_DRIVERS[k].truck + ' cannot carry \u2014 an order ' +
+        'is a whole order, so it goes on all together or not at all' },
+    { k:'none', t:'Incompatible',           list:g.none,
+      s:'Nothing on the order can ride ' + SP2_DRIVERS[k].truck }
+  ].filter(function (x) { return x.list.length; });
+}
 function sp2PoolList() {
   if (!sp2ShowPool || !SP2_DRIVERS[sp2Driver]) return null;
   var pool = sp2PoolFor(sp2Driver);
@@ -8594,15 +8711,31 @@ function sp2PoolSub(rowsFor, at) {
   var pool = sp2PoolList();
   if (!pool) return '';
   sp2PoolDrawn = true;
-  var d2 = SP2_DRIVERS[sp2Driver];
+  var k = sp2Driver, d2 = SP2_DRIVERS[k];
+  // SORTED, THEN GROUPED, so the ranking inside each group survives: the
+  // pool already comes back best-fit first, and splitting it three ways only
+  // decides which block a card sits in, never where it sits in that block.
+  var gs = sp2PoolGroups(k, pool);
+  var n = at || 0;
+  var body = gs.map(function (g) {
+    var gal = g.list.reduce(function (a, o) { return a + sp2Gal(o); }, 0);
+    var rows = rowsFor(g.list, n, false);
+    n += g.list.length;
+    return '<div class="sp2-pg-h sp2-pg-' + g.k + '" title="' + g.s + '">' +
+        '<span class="sp2-pg-t">' + g.t + '</span>' +
+        '<span class="sp2-pg-n">' + g.list.length + ' \u00b7 ' +
+          gal.toLocaleString() + ' gal</span>' +
+      '</div>' +
+      '<div class="sp2-pg-b ' + g.k + '">' + rows + '</div>';
+  }).join('');
   return '<div class="sp2-sub" id="sp2PoolSec">' +
       '<div class="sp2-sub-h flat">' +
         '<span class="sp2-sub-t">Unassigned \u00b7 could go on ' + d2.truck + '</span>' +
         '<span class="sp2-sub-n">' + pool.length + ' \u00b7 ' +
-          pool.reduce(function (n, o) { return n + sp2Gal(o); }, 0).toLocaleString() +
+          pool.reduce(function (a, o) { return a + sp2Gal(o); }, 0).toLocaleString() +
           ' gal</span>' +
       '</div>' +
-      '<div class="sp2-sub-b" id="sp2Pool">' + rowsFor(pool, at || 0, false) + '</div>' +
+      '<div class="sp2-sub-b" id="sp2Pool">' + body + '</div>' +
     '</div>';
 }
 function sp2PoolHtml(rowsFor, at) {
@@ -8722,24 +8855,39 @@ function sp2RenderVertical(orders) {
   var splitRows = function (list, from, gaps) {
     var fk = SP2_DRIVERS[sp2Driver] ? sp2Driver : null;
     if (!fk || !list.length) return rowsFor(list, from, gaps);
-    var yes = [], no = [];
-    list.forEach(function (o) { (sp2OrderFits(fk, o) ? yes : no).push(o); });
-    if (!no.length) return rowsFor(list, from, gaps);
-    var gal = no.reduce(function (n, o) { return n + sp2Gal(o); }, 0);
-    var head = '<div class="sp2-sub-h flat sp2-incmp">' +
-        '<span class="sp2-sub-t">Incompatible products</span>' +
-        '<span class="sp2-sub-n">' + no.length + ' \u00b7 ' + gal.toLocaleString() +
-          ' gal</span>' +
-      '</div>';
+    // ONE FACT, ONE FORM (Pavan, 2026-12-23). This column said the same thing
+    // the pool says, in fewer words: everything that was not wholly carryable
+    // went under "Incompatible products". Against a transport that is forty-
+    // odd orders filed as impossible when most of each one is ordinary
+    // diesel, and a head that says the opposite of what the card shows. So
+    // both read the same three groups, from the same sp2PoolGroups.
+    var gs = sp2PoolGroups(fk, list);
+    if (gs.length < 2) return rowsFor(list, from, gaps);
+    var head = function (g) {
+      return '<div class="sp2-sub-h flat sp2-incmp sp2-pg-h sp2-pg-' + g.k +
+          '" title="' + g.s + '">' +
+          '<span class="sp2-sub-t sp2-pg-t">' + g.t + '</span>' +
+          '<span class="sp2-sub-n sp2-pg-n">' + g.list.length + ' \u00b7 ' +
+            g.list.reduce(function (n, o) { return n + sp2Gal(o); }, 0).toLocaleString() +
+            ' gal</span>' +
+        '</div>';
+    };
+    var n = from, out = '';
     if (sp2Ver === 'v3' && !ranked) {
       splitOwn = true;
-      var a = rowsFor(yes, from, gaps);
-      var b = rowsFor(no, from + yes.length, gaps);
-      return '<div class="sp2-vt-g"><i class="sp2-vt-g-rail"></i>' + a + '</div>' +
-        head +
-        '<div class="sp2-vt-g x"><i class="sp2-vt-g-rail"></i>' + b + '</div>';
+      gs.forEach(function (g, i) {
+        out += (i ? head(g) : '') +
+          '<div class="sp2-vt-g' + (g.k === 'all' ? '' : ' x') + '">' +
+            '<i class="sp2-vt-g-rail"></i>' + rowsFor(g.list, n, gaps) + '</div>';
+        n += g.list.length;
+      });
+      return out;
     }
-    return rowsFor(yes, from, gaps) + head + rowsFor(no, from + yes.length, false, '');
+    gs.forEach(function (g, i) {
+      out += (i ? head(g) : '') + rowsFor(g.list, n, i ? false : gaps, i ? '' : undefined);
+      n += g.list.length;
+    });
+    return out;
   };
 
   // The column reads as RUNS, not as rows: every driver's orders stand
