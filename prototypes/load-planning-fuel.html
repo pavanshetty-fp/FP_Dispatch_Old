@@ -1053,23 +1053,38 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 /* the breakdown: the chips the unit used to carry, and the same numbers drawn */
 .sp2-util-chips{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
 /* the mark and what it is, together: a donut on its own said nothing */
+/* SELECTORLESS, AND NOT HARMLESS. This block and the three below lost their
+   selectors in an older edit, so they have styled nothing since. Left as
+   live CSS they are worse than dead: the parser reads a declaration with no
+   selector as the start of one and runs on to the next "{" to find it, so
+   everything between is taken for a selector and the next real rule is
+   dropped with it. That is why the head's dividers never drew, and why, when
+   the divider rule was moved out of the way, the Recommendations button lost
+   every line of its styling and came back a raw browser button. Commented
+   out, the parser stops at the comment and nothing downstream is eaten.
+   The elements these were written for stay unstyled, exactly as they have
+   been; restoring their selectors is a separate decision, since the comments
+   above record a bug one of them used to cause.
   width:auto;height:24px;padding:0 4px;
   border:none;border-radius:var(--r-sm,6px);background:transparent;color:var(--fp-ink-1);
-  cursor:pointer;}
+  cursor:pointer;} */
 /* Shut until the mark is pressed. It came up on hover as well, which put
    it over the lane whenever the pointer crossed the readings line, so it
    read as a breakdown that was simply open. A press opens it and shuts it. */
 /* scoped to the foot it lives in: a blanket `.sp2-rig-foot span{display:
    inline-flex}` outranks a single class, and had been holding this card open
    on every lane since the day it was added */
+/* selectorless, see above
   align-items:center;gap:14px;width:max-content;max-width:min(460px,70vw);padding:12px 14px;
   border:1px solid var(--fp-outline-1);border-radius:var(--r-md);background:var(--fp-surface-1b);
-  box-shadow:0 8px 20px -6px rgba(3,4,5,.18);cursor:default;}
+  box-shadow:0 8px 20px -6px rgba(3,4,5,.18);cursor:default;} */
 /* One order to a line. Laid in a row and wrapped, the card took its whole
    460px and the widest line still ran into the padding; stacked, the card
    is as wide as its widest line and nothing reaches the edge. */
-  flex-wrap:nowrap;gap:5px;}
-  font-family:inherit;font-variant-numeric:tabular-nums;}
+/* selectorless, see above
+  flex-wrap:nowrap;gap:5px;} */
+/* selectorless, see above
+  font-family:inherit;font-variant-numeric:tabular-nums;} */
 /* The Unified View's recommendations button, as 3PL's recurring orders wear it:
    an outline in the sparkle's violet, the grayscale sparkle, and the count in a
    light wash of the same violet. */
