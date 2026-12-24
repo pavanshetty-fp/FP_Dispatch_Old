@@ -19182,6 +19182,40 @@ function sp2PkDrop(ev, id) {
   sp2Render();
 }
 function sp2PkTake(oid) { delete SP2_PK_PLAN[oid]; sp2Render(); }
+// The same tray the fuel card opens, with the moves this line can make: put
+// the order on a truck, or take it off the one it is on. Every rig says what
+// it has left, and one that will not take the order says so instead.
+function sp2PkOrdMenu(e, btn, id) {
+  if (e) e.stopPropagation();
+  var o = sp2PkOrd(id); if (!o) return;
+  var on = SP2_PK_PLAN[id];
+  var box = document.getElementById('sp2TrlPop');
+  box.classList.add('menu');
+  box.innerHTML = '<div class="sp2-pop-ttl">' + id + '</div>' +
+    SP2_PKG_RIGS.map(function (t) {
+      if (t.id === on)
+        return '<button class="sp2-pop-item" onclick="sp2PkPopTake(\'' + id + '\')">' +
+          '<span class="sp2-pop-item-id">Take off ' + t.id + '</span>' +
+          '<span class="sp2-pop-item-sub">Back to the unassigned orders</span></button>';
+      var test = sp2PkPlan(t, sp2PkIds(t.id).concat([id]));
+      var free = t.payload - sp2PkLanePlan(t.id).lb;
+      return '<button class="sp2-pop-item' + (test.ok ? '' : ' off') + '"' +
+        (test.ok ? ' onclick="sp2PkPopPut(\'' + id + '\',\'' + t.id + '\')"' : ' disabled') + '>' +
+        '<span class="sp2-pop-item-id">' + (on ? 'Move to ' : 'Put on ') + t.id + '</span>' +
+        '<span class="sp2-pop-item-sub">' + (test.ok
+          ? sp2Esc(t.body) + ' \u00b7 ' + free.toLocaleString() + ' lb free'
+          : sp2Esc(sp2PkShortWhy(test.why, t))) + '</span></button>';
+    }).join('');
+  sp2PopAt('sp2TrlPop', btn);
+}
+function sp2PkPopPut(id, rig) {
+  document.getElementById('sp2TrlPop').classList.remove('on');
+  SP2_PK_PLAN[id] = rig; sp2PkRigSel = rig; sp2Render();
+}
+function sp2PkPopTake(id) {
+  document.getElementById('sp2TrlPop').classList.remove('on');
+  sp2PkTake(id);
+}
 function sp2PkClear(id) {
   var n = sp2PkIds(id);
   n.forEach(function (o) { delete SP2_PK_PLAN[o]; });
@@ -19426,12 +19460,11 @@ function sp2PkOrdHtml(o) {
           '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" fill="currentColor" ' +
             'fill-opacity=".22"/><circle cx="12" cy="10" r="3"/></svg>' +
         '<span>' + sp2Esc(o.ship) + '</span></span>' +
-      (on
-        ? '<button class="sp2-chev sp2-dots" title="Take ' + o.id + ' off ' + on + '" ' +
-            'onclick="event.stopPropagation();sp2PkTake(\'' + o.id + '\')">' +
-            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-            'stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>'
-        : '') +
+      '<button class="sp2-chev sp2-dots" title="More for ' + o.id + '" ' +
+        'aria-haspopup="menu" onclick="sp2PkOrdMenu(event,this,\'' + o.id + '\')">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">' +
+        '<circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/>' +
+        '<circle cx="12" cy="19" r="1.8"/></svg></button>' +
     '</div>' +
     '<div class="sp2-c3-time">' +
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
@@ -19461,16 +19494,51 @@ function sp2PkOrdHtml(o) {
   '</div>';
 }
 function sp2PkOrders(tl) {
+  // THE CARD SITS ON THE DAY'S RAIL (Pavan, 2026-12-24: "the order cards for
+  // packaged goods they're still not set"). It was the card itself that had
+  // been matched, band for band — but a fuel card is not a card alone. It is
+  // the right-hand cell of a timeline row, with the delivery time in the
+  // gutter and a node on the rail beside it, under a band that opens each run
+  // of one time. Without that row the packaged cards ran the full width of
+  // the column, flush where fuel's are inset, and no time read down the edge.
   tl.classList.add('sp2-flow');
   tl.style.padding = '0';
-  var left = SP2_PK_ORDERS.filter(function (o) { return !SP2_PK_PLAN[o.id]; });
-  var done = SP2_PK_ORDERS.filter(function (o) { return SP2_PK_PLAN[o.id]; });
-  tl.innerHTML =
-    '<div class="sp2-pk-grp">Order by time sequence</div>' +
-    left.map(sp2PkOrdHtml).join('') +
-    (done.length ? '<div class="sp2-pk-grp">On a truck</div>' + done.map(sp2PkOrdHtml).join('') : '');
+  var all = SP2_PK_ORDERS.slice().sort(function (x, y) {
+    return x.win[0] - y.win[0] || (x.id < y.id ? -1 : 1);
+  });
+  var seq = 0;
+  // and the rows stand inside the day's own frame, with the rail drawn down
+  // it - the frame is where the column's inset comes from, so without it the
+  // cards were 32px wider than fuel's and the rail had nothing to hang on
+  tl.innerHTML = '<div class="sp2-vt"><div class="sp2-vt-rail"></div>' +
+    all.map(function (o, i) {
+    // every run of one time opens with a band, as fuel's does
+    var band = '';
+    if (!i || all[i - 1].win[0] !== o.win[0]) {
+      band = '<div class="sp2-vseq' + (seq ? '' : ' first') + '">' +
+          '<span>' + (seq ? 'Next set of orders by time sequence'
+                          : 'Order by time sequence') + '</span></div>';
+      seq++;
+    }
+    // and a wait of three quarters of an hour or more is written on the rail
+    var gap = '';
+    if (i) {
+      var mins = o.win[0] - all[i - 1].win[0];
+      if (mins >= 45) {
+        var h = Math.floor(mins / 60), m = mins % 60;
+        gap = '<div class="sp2-vgap">' + (h ? h + 'h ' : '') +
+          (m ? m + 'm' : '') + ' later</div>';
+      }
+    }
+    return gap + band +
+      '<div class="sp2-vrow ' + (SP2_PK_PLAN[o.id] ? 'scheduled' : 'unassigned') + '">' +
+        '<span class="sp2-vtime">' + sp2Hhmm(o.win[0]) + '</span>' +
+        '<span class="sp2-vnode"></span>' +
+        '<div class="sp2-vcard">' + sp2PkOrdHtml(o) + '</div>' +
+      '</div>';
+  }).join('') + '</div>';
   var c = document.getElementById('sp2OrdCount');
-  if (c) c.textContent = SP2_PK_ORDERS.length;
+  if (c) c.textContent = all.length;
 }
 
 // THE BOARD OPENS ON THE LINE IT WAS LEFT ON. Its first render runs higher up
