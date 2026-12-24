@@ -4941,3 +4941,150 @@ carries the one-line command that reads one back out without reviving it.
 
 The smoke suite is unchanged — its `!V2` branches still cover those files, so
 a copy restored from git can still be opened and tested.
+
+### Round 136 — timing conflict, drawn on one day
+
+The shift clash moved off the truck and onto the drop (round 134): you meet it
+when you pull the order, not when you pick the rig. This round is what that
+confirmation says.
+
+It began as a sentence — "outside Carla's shift" — and a card titled with the
+order number. Both went. The title is **Timing mismatch**, because that names
+the problem rather than the person. The order number came off the headline:
+the mismatch is between a driver's shift and a delivery window, and the order
+number is how you look it up afterwards, not what you are deciding now.
+
+Then the words came off almost entirely. Two bars, stacked and close: the
+driver's shift on top, the delivery window under it, both on the same day
+scale, both titled plainly — **Driver shift** and **Delivery window**. Where
+they fail to overlap, two vertical red dotted lines cut top to bottom and
+mark the gap. That is the whole explanation. The shift name, the shift times
+repeated under the driver, the blue summary box — all removed, because the
+drawing already says it and a second telling only competes.
+
+The driver sits above the bars: photo, name, edit icon, centre-aligned as one
+group. The name is set back a weight; the hours lead, since the hours are what
+the conflict is about. The edit icon opens the driver picker as a second step
+that carries its own back and close at the top and nothing at the foot.
+
+The day the bars draw is the day of the shift, with the dead hours cut out
+rather than ruled across — a day that starts at 05:00 and ends at 13:00 draws
+those eight hours, not twenty-four with sixteen greyed.
+
+### Round 137 — the column says which line of service it is planning
+
+Truck planning now opens on a line of service: **Fuel · Transport · Packaged
+goods**, a segment control that carries a count of the trucks available on
+each. The count moved off the "Truck planning" head and onto the segments,
+because "16" means nothing until you know sixteen of what.
+
+Each line owns its own fleet by truck type, its own orders, and its own day
+bar. A tank wagon does not appear under Transport; a transport order does not
+appear under Fuel. The totals at the foot of the screen count only the line
+in front of you, which is why the same board reads 434,030 gal pending on
+fuel and 60,025 on transport.
+
+Splitting the fleet by line stranded thirteen seeded fuel orders that were
+sitting on transport rigs — visible to neither column once the split landed.
+They are rehomed at boot: to a fuel rig with room, or back to unassigned.
+
+### Round 138 — packaged goods, in this planner's layout
+
+The packaged-goods work from the earlier planner is brought in whole: the
+deck of zones, the bulk bays, the pallet positions. What changed is the
+layout around it, which is now element for element the layout fuel uses —
+the same truck unit outside the card, the same map and route rail, the same
+order cards, the same collapsed bar. Only the information differs, because a
+deck of zones is not a set of compartments.
+
+A packaged rig's deck is **one run of zones numbered straight through**. The
+first two are bulk bays where the drums ride; the rest take pallets. There is
+no second load on packaged goods — a deck is loaded once.
+
+### Round 139 — on transport, a compartment is one ship-to's and nobody else's
+
+The mandate that makes transport different from fuel: on a transport run, a
+compartment carries one ship-to's product and nothing else. Two orders for
+the same grade do not share a tank the way they do on fuel; each gets its
+own. Sometimes a whole truck is one drop to one terminal.
+
+The packer enforces it rather than the UI warning about it. Each compartment
+records whose it is as it fills, and a later order is refused a tank that is
+already claimed. Fuel is untouched: the same two orders for UNL87 still share
+one tank on fuel and take a tank each on transport.
+
+Searching the arrangements can run away — forty parcels across eight
+compartments is a wide tree — so the search carries a step budget and gives
+up rather than hanging the board. The seeded ladder solves in under a
+millisecond.
+
+### Round 140 — the demo ladders, for transport and packaged goods
+
+Fuel already had a ladder of rigs to walk down in a demo: 100%, 95%, 80%,
+70%, 20%, 10%. Transport and packaged goods now have their own, solved
+against the real packer rather than written as labels — on packaged, against
+both the deck's pallet positions and the truck's payload, so a rig that reads
+100% is full by weight and has nowhere left to put a pallet.
+
+Every transport run happens while its driver is at work: the windows are set
+from each driver's own shift rather than written first and checked later, so
+nothing on the ladder opens with a timing conflict nobody asked for.
+
+### Round 141 — the collapsed bar is a table, not a sentence
+
+An unselected rig used to read as a sentence in two boxes. It now reads as
+the same bar the open rig wears, and its readings are **columns**: what the
+rig is (type · compartments · capacity), then orders, then full, then
+scheduled. Everything left-aligned, every column at one x down the whole
+list, and the same columns across all three lines of service.
+
+They are laid on a grid, not a row of flexible boxes. With flex, a column's
+share of the leftover room is worked out from what is in it, so "Bobtail" and
+"Tank wagon" resolved a few pixels apart and every column after them drifted —
+close enough to look like a mistake, because it was one. A grid's tracks are
+the same on every row by definition.
+
+The tracks are fractions, not fixed widths. Fixed widths are a demand: six
+columns plus the rig name and the driver asked for about a thousand pixels
+whatever the card had to give, and in a narrow pane the readings walked out of
+the card. Fractions hold the proportions, keep the rows identical, and give
+way; each cell clips with an ellipsis.
+
+The card itself kept its old box throughout — 16px in from the column's edge,
+12px of air to the next card — and hovers the way every card on this screen
+hovers: the rim darkens and it lifts. It does not tint.
+
+### Round 142 — the line of service leads the head, and Today goes
+
+The segment control moved up beside the date and reads first: the day only
+means something once you know whose day it is. The **Today** button went with
+it — the board plans tomorrow, so a button labelled Today was never where the
+work is, and the arrows and the date field already reach any day.
+
+### Round 143 — what the checks catch, and what they did not
+
+Five layout faults in one session were pointed out rather than caught, and
+four were the same mistake: a value written without reading the value already
+there. A rule moved without reading what it absorbed. A container blanket-reset,
+clearing three things that were not there and one that was holding the column's
+spacing. A table row's hover tint given to a card. A class name taken that
+already belonged to a card, so every reading on the bar wore a rim.
+
+Neither check running could have found them. Clip-check finds content that is
+cut off; it has no opinion about rhythm. So two were added, both in
+`scripts/eval/`:
+
+- **`spacing-check.mjs`** holds every px length in the file's own CSS to the
+  DS 4px scale. It gates what changed; the full run found 1,242 older values
+  off the scale, held back behind `--all` to be swept on purpose rather than
+  in the middle of something else.
+- **`style-diff.browser.js`** loads the previous version in a hidden frame and
+  diffs, element by element, the computed properties that carry a design
+  decision — plus every `:hover` rule that would match, since hover cannot be
+  computed. It reports CHANGES, not faults: a change you meant is signal; a
+  line you did not expect is the bug.
+
+Three rules came out of it, logged as M-085 to M-087: read the value already
+there before replacing it; never blanket-reset a container you did not write;
+grep a class name before taking it. And measure layout at the narrowest width
+it must survive, not at the pane in front of you.
