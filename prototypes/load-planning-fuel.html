@@ -3096,8 +3096,16 @@ select.sp2-dt-c{padding-right:26px;
    10 - the nearest value on the 4px scale, two pixels nobody can see. */
 .sp2-ln.shut .sp2-v2-bar{margin-bottom:0;cursor:pointer;min-height:48px;
   padding:12px;border-radius:var(--r-lg);}
-.sp2-ln.shut .sp2-v2-bar:hover{background:var(--fp-row-hover);
-  border-color:var(--fp-outline-2);}
+/* A CARD LIFTS; IT DOES NOT TINT (Pavan, 2026-12-24: "the collapsed cards on
+   hover is looking grey. It has a fill of grey. Why?"). Because I reached for
+   --fp-row-hover, which is the band a TABLE ROW takes so the eye can track it
+   across a wide table. On a white card it is a grey wash. The card already
+   had a hover of its own and always did - the rim darkens and it lifts on a
+   soft shadow, which is the same hover it wears in its open state and on
+   every other card on this screen. Same values, lifted from the rule that was
+   already there (.sp2-ln:hover .sp2-ln-drv) rather than chosen afresh. */
+.sp2-ln.shut:hover .sp2-v2-bar{border-color:var(--fp-outline-2);
+  box-shadow:0 4px 8px -2px rgba(3,4,5,.12),0 2px 4px -2px rgba(3,4,5,.08);}
 .sp2-ln.shut.on .sp2-v2-bar{border-color:var(--primary);}
 /* the rig's name is a fixed column so the drivers line up down the list */
 .sp2-ln.shut .sp2-ln-truck-id{min-width:76px;justify-content:flex-start;}
