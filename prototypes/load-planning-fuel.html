@@ -652,6 +652,17 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-cfm-pt+.sp2-cfm-pt{border-top:1px dashed var(--fp-stroke-hairline);}
 .sp2-cfm-pt dl{display:flex;align-items:baseline;gap:12px;margin:0;}
 .sp2-cfm-pt dl+dl{margin-top:1px;}
+.sp2-cfm-pt.trk{padding:12px;}
+.sp2-trk-l{display:flex;align-items:center;gap:10px;}
+.sp2-trk-l+.sp2-trk-l{margin-top:6px;}
+.sp2-trk-n{width:52px;flex-shrink:0;font-size:12px;line-height:16px;color:var(--fp-ink-3);}
+.sp2-trk-rail{position:relative;flex:1;height:10px;border-radius:var(--r-sm);
+  background:var(--fp-surface-1a);box-shadow:inset 0 0 0 1px var(--fp-stroke-hairline);}
+.sp2-trk-b{position:absolute;top:0;bottom:0;border-radius:var(--r-sm);min-width:3px;}
+.sp2-trk-b.shift{background:color-mix(in oklab,var(--fp-ink-3) 40%,var(--fp-surface-1b));}
+.sp2-trk-b.win{background:color-mix(in oklab,var(--status-info) 55%,var(--fp-surface-1b));}
+.sp2-trk-s{display:flex;justify-content:space-between;margin:5px 0 0 62px;
+  font-size:11px;line-height:14px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 /* the person is the label here; their hours are the reading */
 .sp2-cfm-pt.face>.sp2-cfm-pt-b>dl:first-child dt{font-weight:400;color:var(--fp-ink-2);}
 .sp2-cfm-pt dt{font-size:14px;line-height:20px;font-weight:500;color:var(--fp-ink-1);min-width:0;}
@@ -6238,6 +6249,29 @@ function sp2Hhmm(m){ return String(Math.floor(m/60)).padStart(2,'0') + ':' + Str
 function sp2Short(m){
   var h24 = Math.floor(m/60), mm = m%60, h = h24%12===0 ? 12 : h24%12;
   return h + (mm ? ':'+String(mm).padStart(2,'0') : '') + (h24<12 ? 'a' : 'p');
+}
+// A READ-ONLY DAY TRACK, off the DS delivery-timeline unit: midnight to
+// midnight, a lane per range, the hour scale beneath. The field version of
+// this is a slider the reader drags; here nothing is being set, so it is the
+// same drawn day with the thumbs and the hanging add taken off.
+// The scale is labelled every six hours \u2014 the unit labels every hour, which
+// needs the full width of a sheet; at a dialog's width those labels would sit
+// on top of each other, and only the 12s carry a/p either way.
+function sp2DayTrack(lanes) {
+  var at = function (m) { return (Math.max(0, Math.min(1440, m)) / 1440 * 100); };
+  var rows = lanes.map(function (l) {
+    return '<div class="sp2-trk-l">' +
+        '<span class="sp2-trk-n">' + l.k + '</span>' +
+        '<span class="sp2-trk-rail"><span class="sp2-trk-b ' + (l.kind || '') + '" ' +
+          'style="left:' + at(l.from).toFixed(2) + '%;width:' +
+          (at(l.to) - at(l.from)).toFixed(2) + '%" title="' + l.k + ' \u2014 ' +
+          sp2Hhmm(l.from) + '\u2013' + sp2Hhmm(l.to) + '"></span></span>' +
+      '</div>';
+  }).join('');
+  var ticks = ['12a', '6a', '12p', '6p', '12a']
+    .map(function (t) { return '<span>' + t + '</span>'; }).join('');
+  return '<div class="sp2-trk">' + rows +
+      '<div class="sp2-trk-s">' + ticks + '</div></div>';
 }
 function sp2ShiftLabel(k){ var s = SP2_SHIFTS[k]; return s ? s.name + ' ' + sp2Hhmm(s.from) + '–' + sp2Hhmm(s.to) : '—'; }
 // the same hours, read the other way round: what time, then which shift
@@ -13591,6 +13625,16 @@ function sp2Confirm(title, line, label, fn, opts) {
     lb.appendChild(b);
   });
   lb.classList.toggle('on', Boolean(line && line.list && line.list.length));
+  // ONE DAY DRAWN ONCE (the DS delivery-timeline unit, read-only here). Two
+  // sets of hours said in words are two readings to hold in the head; laid on
+  // the same track they are one picture, and the gap between them is the
+  // conflict itself.
+  if (line && line.track) {
+    var tr = document.createElement('div');
+    tr.className = 'sp2-cfm-pt trk';
+    tr.innerHTML = sp2DayTrack(line.track);
+    box.appendChild(tr);
+  }
   document.getElementById('sp2CfmOk').textContent = label;
   document.getElementById('sp2CfmNo').textContent = opts.cancel || 'Cancel';
   document.getElementById('sp2CfmOk').classList.toggle('off', !label);
@@ -14176,7 +14220,7 @@ function sp2ShiftAsk(ids, unit, idx, k, pick) {
   // Timing mismatch"). Naming the driver in the title made it read as a
   // complaint about a person; what is being shown is two sets of hours that
   // do not meet.
-  var ttl = clear ? 'Timing matches' : 'Timing mismatch';
+  var ttl = clear ? 'No timing conflict' : 'Timing conflict';
   var lead = clear
     ? (pick === k
         ? (one ? 'It falls inside the shift. Pull it on?'
@@ -14206,6 +14250,16 @@ function sp2ShiftAsk(ids, unit, idx, k, pick) {
           return { k:'Delivery window', move:late.indexOf(o) >= 0,
                    v:sp2Clock(w.from) + ' \u2013 ' + sp2Clock(w.to),
                    s:o.ship };
+        })),
+      // and the same two things again, on one day, where the gap between
+      // them is the conflict
+      track:[{ k:'Shift', kind:'shift',
+               from:SP2_SHIFTS[d.shift] ? SP2_SHIFTS[d.shift].from : 0,
+               to:SP2_SHIFTS[d.shift] ? SP2_SHIFTS[d.shift].to : 0 }].concat(
+        os.map(function (o) {
+          var w = sp2Win(o);
+          return { k:one ? 'Window' : o.ship.split(' \u2014 ')[0],
+                   kind:'win', from:w.from, to:w.to };
         })) },
     one ? 'Confirm and pull the order' : 'Confirm and pull the orders',
     function () {
