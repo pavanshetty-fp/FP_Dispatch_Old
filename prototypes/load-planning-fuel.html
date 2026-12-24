@@ -155,8 +155,6 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-nav-btn:hover{background:var(--fp-emphasis);}
 .sp2-date-inp{height:36px;background:var(--fp-surface-1b);border:1px solid var(--fp-stroke-field);border-radius:var(--r-md);color:var(--fp-ink-1);font-family:inherit;font-size:14px;padding:0 12px;outline:none;text-align:center;min-width:164px;cursor:pointer;font-variant-numeric:tabular-nums;}
 .sp2-date-inp:focus{border-color:var(--ring);box-shadow:0 0 0 2px color-mix(in oklab,var(--ring) 50%,transparent);}
-.sp2-today{height:36px;padding:0 14px;border:1px solid var(--fp-stroke-field);border-radius:var(--r-md);background:var(--fp-surface-1b);color:var(--fp-ink-1);font-family:inherit;font-size:14px;font-weight:500;cursor:pointer;}
-.sp2-today:hover{background:var(--fp-emphasis);}
 
 /* ── Two columns ──────────────────────────────────────────── */
 .sp2-body{flex:1;display:flex;overflow:hidden;min-height:0;}
@@ -312,6 +310,9 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    had been invisible since. Up here it parses. */
 .sp2-tools-rule{width:1px;height:18px;margin:0 2px;background:var(--fp-outline-1);flex-shrink:0;}
 .sp2-los{padding:2px;flex-shrink:0;}
+/* the segment is a different question from the date, so it keeps the
+   toolbar's own cluster gap between them rather than sitting flush */
+.sp2-tools-r > .sp2-los{margin-right:12px;}
 /* ── PACKAGED GOODS ────────────────────────────────────────
    The deck, looked down on, and what rides on it. The drawing's own three
    type sizes are in DESIGN units, so they scale with the picture. */
@@ -3094,23 +3095,49 @@ select.sp2-dt-c{padding-right:26px;
    as well as down each one */
 .sp2-ln.shut span.sp2-ln-truck-id{min-width:96px;}
 .sp2-ln.shut .sp2-v2-drv{padding-left:0;}
-/* THE READINGS ARE COLUMNS. Fixed widths, text left in each, so twenty rigs
-   can be read straight down any one of them. */
-.sp2-bar-read{display:inline-flex;align-items:center;gap:20px;min-width:0;}
-.sp2-c-rig{display:inline-flex;align-items:center;gap:14px;min-width:0;}
-.sp2-c{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;
+/* THE READINGS ARE COLUMNS, AND THEY FILL THE BAR (Pavan, 2026-12-24: "why
+   is the spacing of each card so bad?"). Three things were wrong and they
+   compounded. Each column was sized to its own text plus two pixels, so
+   nothing had room to breathe. The widths and gaps were picked by eye -
+   150, 78, 86, 130, 14, 6 - and six of nine were off the design system's 4px
+   scale. And the whole group hung off the right edge, leaving 308px of the
+   bar, a quarter of its width, empty in the middle.
+   Every length here is on the scale now, the gaps are the DS's own (16px in
+   a dense grid, 8px inside a cell), and each column takes its share of
+   whatever room is left over instead of crowding into the end. Every row has
+   the same container, so every row computes the same columns: they still
+   read straight down, with no hole beside them. */
+/* A GRID, BECAUSE A ROW OF FLEX COLUMNS IS NOT A TABLE. With flex, a column's
+   share of the leftover room is worked out from what is IN it, so "Bobtail"
+   and "Tank wagon" resolved a few pixels apart and every column after them
+   drifted - 1,149 on one row and 1,160 on the next. Close enough to look like
+   a mistake, which is what it was. A grid's tracks are the same on every row
+   by definition, so the table is square whatever the rigs are called. */
+.sp2-bar-read{display:grid;align-items:center;gap:16px;min-width:0;flex:1 1 auto;
+  grid-template-columns:152px 68px 80px 64px 104px minmax(132px,1fr);}
+/* the three that say what the rig IS are one idea in the markup and three
+   tracks in the grid, so they stay a group without breaking the table */
+.sp2-c-rig{display:contents;}
+/* and the group is parted from what is ON the rig by more than a column gap */
+.sp2-c-ord{margin-left:8px;}
+.sp2-c{display:inline-flex;align-items:center;gap:8px;
   font-size:12px;color:var(--fp-ink-3);white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;}
 .sp2-c b{font-weight:600;color:var(--fp-ink-1);}
 .sp2-c i{font-style:normal;overflow:hidden;text-overflow:ellipsis;}
 .sp2-c em{font-style:normal;color:var(--fp-ink-3);}
 .sp2-c svg{color:var(--fp-ink-3);flex:0 0 auto;}
-.sp2-c-type{width:150px;}
-.sp2-c-comps{width:68px;}
-.sp2-c-cap{width:78px;}
-.sp2-c-ord{width:64px;}
-.sp2-c-full{width:86px;}
-.sp2-c-sched{width:130px;}
+/* the track widths above are what the longest value in each column needs;
+   "1,200 gal over" is the widest the fill column ever reads */
+/* The driver is a column too, or every column after it starts somewhere new
+   on each row. The width has to go on the BAR'S OWN CHILD: on fuel and
+   transport the driver is wrapped in the hover card that carries their shift,
+   so the flex item is that wrapper, not the button inside it. Naming only the
+   button left the names auto-width and the whole table staggered. */
+.sp2-ln.shut .sp2-v2-bar > .sp2-hv-drv,
+.sp2-ln.shut .sp2-v2-bar > .sp2-v2-drv{flex:0 0 176px;min-width:0;}
+.sp2-ln.shut .sp2-hv-drv .sp2-v2-drv{width:100%;}
+.sp2-ln.shut .sp2-v2-bar-r{margin-left:0;flex:1 1 auto;min-width:0;}
 /* the fill reading keeps the bands it has everywhere else */
 .sp2-c-full.ok b{color:var(--status-success);}
 .sp2-c-full.mid b{color:var(--status-caution);}
@@ -3441,8 +3468,8 @@ select.sp2-dt-c{padding-right:26px;
 /* A CARD, NOT A FILL (Pavan, 2026-12-18). It carries the same two things the
    other cards on this screen do \u2014 a rim and the card's own ground \u2014 so it
    reads as one of them rather than as a toolbar stuck to the top. */
-.sp2-v2-bar{display:flex;align-items:center;gap:8px;margin-bottom:10px;
-  padding:7px 10px;border:1px solid var(--fp-outline-1);
+.sp2-v2-bar{display:flex;align-items:center;gap:8px;margin-bottom:12px;
+  padding:8px 12px;border:1px solid var(--fp-outline-1);
   border-radius:var(--r-md);background:var(--fp-surface-1b);}
 /* free first, then what is already spoken for */
 .sp2-v2-room{display:inline-flex;align-items:center;gap:14px;margin-right:4px;
@@ -4308,6 +4335,16 @@ select.sp2-dt-c{padding-right:26px;
       </div>
 
       <div class="sp2-tools-r">
+        <!-- WHAT IS BEING PLANNED COMES BEFORE WHEN (Pavan, 2026-12-24:
+             "move the segment control on top next to the date filter, the
+             segment control should come first, with enough padding, and then
+             the date filter"). The line of service decides which fleet and
+             which orders the whole page is about, so it belongs at the top
+             of the page with the date, not down in the planner column's own
+             tools - and it reads first, because the day only means something
+             once you know whose day it is. -->
+        <div class="sp2-seg sp2-los" id="sp2Los" role="tablist"
+             aria-label="Line of service"></div>
         <div class="sp2-date">
           <button class="sp2-nav-btn" onclick="sp2Shift(-1)" title="Previous day">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
@@ -4316,7 +4353,11 @@ select.sp2-dt-c{padding-right:26px;
           <button class="sp2-nav-btn" onclick="sp2Shift(1)" title="Next day">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
-          <button class="sp2-today" onclick="sp2Today()">Today</button>
+          <!-- THE DAY IS PICKED, NOT JUMPED TO (Pavan, 2026-12-24: "in the
+               date filter, remove the today part ... there is one more bar on
+               the right that says today; that is not required"). The board
+               plans tomorrow, so a button labelled Today was never where the
+               work is, and the arrows and the field already reach any day. -->
           <!-- The DS keeps Light/Dark in the account menu under Profile; this
                screen has no account menu, so the switch sits here. -->
           <button class="sp2-nav-btn" id="sp2Theme" onclick="sp2ThemeFlip()"
@@ -4473,9 +4514,6 @@ select.sp2-dt-c{padding-right:26px;
                  same rule that already parts the named button from the
                  window, because picking what is planned and acting on it are
                  not the same kind of thing. -->
-            <div class="sp2-seg sp2-los" id="sp2Los" role="tablist"
-                 aria-label="Line of service"></div>
-            <span class="sp2-tools-rule" aria-hidden="true"></span>
             <button class="sp2-recs-btn" id="sp2RecsBtn" onclick="sp2FleetOpen(event)"
               title="Match the day&#39;s orders to the rigs that can take them">
               <svg class="sp2-recs-spark" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -18487,7 +18525,6 @@ function sp2ThemeFlip() {
       '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>';
 }
 // "Today" comes back to the day the board plans, which is tomorrow.
-function sp2Today() { sp2Cursor = sp2Tomorrow(); document.getElementById('sp2Date').value = sp2Fmt(sp2Cursor); sp2Render(); }
 
 // The planner opens with a driver selected. Their lane was the eleventh of
 // twenty, 650px below the fold, so the selection — and anything that lane is
@@ -19476,7 +19513,9 @@ function sp2PkLaneHtml(t) {
           '<span class="sp2-av sp2-av-2xs">' + sp2Face(d.name) + '</span>' +
           '<span class="sp2-ln-name">' + sp2Esc(d.name) + '</span></span>' +
         '<span class="sp2-v2-bar-r">' +
-          '<span class="sp2-ln-sh">' + sp2ShiftLabel(d.shift) + '</span>' +
+          // the shift reads on the open bar and in the driver's own card, as
+          // it does on the other two lines; carrying it here as well started
+          // packaged's table 140px right of theirs
           sp2PkRigRead(t, p, pc) +
         '</span>' +
       '</div></div>';
