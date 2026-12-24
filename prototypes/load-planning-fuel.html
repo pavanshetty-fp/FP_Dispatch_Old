@@ -971,33 +971,24 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
   background:var(--muted);border-radius:var(--r-md,8px);max-width:100%;}
 /* the breakdown: the chips the unit used to carry, and the same numbers drawn */
 .sp2-util-chips{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
-.sp2-pie-wrap{position:relative;display:inline-flex;align-items:center;margin-left:6px;}
 /* the mark and what it is, together: a donut on its own said nothing */
-.sp2-pie-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
   width:auto;height:24px;padding:0 4px;
   border:none;border-radius:var(--r-sm,6px);background:transparent;color:var(--fp-ink-1);
   cursor:pointer;}
-.sp2-pie-btn:hover,.sp2-pie-btn.on{background:var(--fp-emphasis);}
 /* Shut until the mark is pressed. It came up on hover as well, which put
    it over the lane whenever the pointer crossed the readings line, so it
    read as a breakdown that was simply open. A press opens it and shuts it. */
 /* scoped to the foot it lives in: a blanket `.sp2-rig-foot span{display:
    inline-flex}` outranks a single class, and had been holding this card open
    on every lane since the day it was added */
-.sp2-rig-box .sp2-pie-pop{display:none;position:absolute;right:-6px;left:auto;top:calc(100% + 8px);z-index:60;
   align-items:center;gap:14px;width:max-content;max-width:min(460px,70vw);padding:12px 14px;
   border:1px solid var(--fp-outline-1);border-radius:var(--r-md);background:var(--fp-surface-1b);
   box-shadow:0 8px 20px -6px rgba(3,4,5,.18);cursor:default;}
-.sp2-rig-box .sp2-pie-pop.pinned{display:flex;}
 /* One order to a line. Laid in a row and wrapped, the card took its whole
    460px and the widest line still ran into the padding; stacked, the card
    is as wide as its widest line and nothing reaches the edge. */
-.sp2-pie-pop .sp2-util-chips{flex-direction:column;align-items:flex-start;
   flex-wrap:nowrap;gap:5px;}
-.sp2-pie-art{flex-shrink:0;}
-.sp2-pie-c{font-size:14px;font-weight:600;fill:var(--fp-ink-1);
   font-family:inherit;font-variant-numeric:tabular-nums;}
-.sp2-pie-list{min-width:0;}
 /* the board's own recommendations, in the column's tools after a rule */
 .sp2-tools-rule{width:1px;height:18px;margin:0 2px;background:var(--fp-outline-1);flex-shrink:0;}
 /* The Unified View's recommendations button, as 3PL's recurring orders wear it:
@@ -3039,7 +3030,6 @@ select.sp2-dt-c{padding-right:26px;
 
 /* the ratio took the drawing's top corner, and the drawing keeps 20px clear
    of it, truck or trailer */
-.sp2-rig-box>.sp2-pie-wrap{position:absolute;right:10px;top:8px;z-index:2;}
 /* 8px to the mark, 28px of mark, then the 20px the drawing keeps clear of it */
 .sp2-rig-box .sp2-rig-mid{padding-top:48px;}
 /* the drawing takes the room the two readings leave, and sits in the middle of it */
@@ -3095,8 +3085,6 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-rig-act{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;}
 /* what is still in hand, and the ratio, close the line */
 .sp2-rig-tail{display:inline-flex;align-items:center;gap:10px;margin-left:auto;}
-.sp2-pie-l{font-size:12px;color:var(--fp-ink-3);white-space:nowrap;}
-.sp2-pie-btn:hover .sp2-pie-l,.sp2-pie-btn.on .sp2-pie-l{color:var(--fp-ink-1);}
 .sp2-rig-foot b{font-weight:600;color:var(--fp-ink-1);}
 .sp2-rig-foot span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
 .sp2-rig-foot i{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
@@ -3269,13 +3257,10 @@ select.sp2-dt-c{padding-right:26px;
 /* ── V3: the order ratio moved onto this bar ──────────────
    Its card hung off the drawing's corner before; it hangs off the mark here,
    which is what the mark is for. Same card, re-anchored. */
-.sp2-v2-bar .sp2-pie-wrap{margin-left:2px;}
-.sp2-v2-bar .sp2-pie-pop{display:none;position:absolute;right:-6px;left:auto;
   top:calc(100% + 8px);z-index:60;align-items:center;gap:14px;width:max-content;
   max-width:min(460px,70vw);padding:12px 14px;border:1px solid var(--fp-outline-1);
   border-radius:var(--r-md);background:var(--fp-surface-1b);
   box-shadow:0 8px 20px -6px rgba(3,4,5,.18);cursor:default;}
-.sp2-v2-bar .sp2-pie-pop.pinned{display:flex;}
 /* ── V3: 28px of air on all four sides of the drawing ────────
    The band was padded 6px on top and 8px below, and the drawing kept a
    further 48px clear of the ratio in the corner — so it sat low in a box
@@ -3286,6 +3271,9 @@ select.sp2-dt-c{padding-right:26px;
    taller than it needed to be, in a card that has a table to fit under it.
    Half of it reads as room; the rest was emptiness. (Pavan, 2026-12-19) */
 .sp2-body[data-ver="v3"] .sp2-v2-art .sp2-rig-box{padding:28px;}
+/* and on a short column the band's air goes before the table's rows do */
+.sp2-body[data-ver="v3"] .sp2-ln.on .sp2-v2-art .sp2-rig-box{
+  padding:clamp(12px, 3vh, 28px);}
 .sp2-body[data-ver="v3"] .sp2-v2-art .sp2-rig-box .sp2-rig-mid{padding-top:0;}
 
 /* ── the route moves to the right ──
@@ -3335,7 +3323,7 @@ select.sp2-dt-c{padding-right:26px;
    the stops, which is what gets worked on */
 .sp2-v2-map.bare{flex:1 1 auto;}
 .sp2-v2-map{flex:0 0 33%;min-height:148px;min-width:0;display:flex;
-  flex-direction:column;border-bottom:1px solid var(--fp-outline-1);}
+  flex-direction:column;}
 /* A SECTION HEAD, NOT A TABLE HEAD (Pavan, 2026-12-21). This wore
    --fp-table-header: a filled grey band, 500 weight in ink-1, a hairline
    under it. That token says "the head row of a table", and a map is not a
@@ -3464,8 +3452,16 @@ select.sp2-dt-c{padding-right:26px;
    and two of its three items could not be pressed. isolation:isolate shuts
    Leaflet's numbers inside the map, where they belong, so any popover over
    the map behaves \u2014 this one and the next one. */
+/* ROUNDED, LIKE EVERY OTHER BOX ON THE PANEL (Pavan, 2026-12-24: "the
+   container for the map add rounded edges instead of sharp square"). The
+   tiles are a square of pixels and the box took their shape, so the one
+   element on the card with corners was the one nobody had drawn. It is
+   clipped to the same radius the cards around it use. */
 .sp2-map-live{flex:1 1 auto;width:100%;min-height:0;background:var(--fp-card-1);
-  isolation:isolate;}
+  isolation:isolate;border-radius:var(--r-md);overflow:hidden;
+  border:1px solid var(--fp-outline-1);}
+/* the expanded map fills its own sheet, where a rim would be a box in a box */
+.sp2-mapx-art .sp2-map-live,.sp2-dep-map .sp2-map-live{border:0;}
 .sp2-map-live .leaflet-container{width:100%;height:100%;
   background:var(--fp-card-1);font:inherit;}
 /* One light basemap serves both themes: dark inverts it, which keeps the
@@ -4229,10 +4225,12 @@ select.sp2-dt-c{padding-right:26px;
             <span class="sp2-count" id="sp2DrvCount">0</span>
           </span>
           <div class="sp2-tools-r">
-            <button class="sp2-ico-tool" id="sp2LaneAllBtn" onclick="sp2LanesAll()" title="Collapse every lane"></button>
-            <button class="sp2-ico-tool sp2-pop-out" onclick="sp2PopOut('drivers')" title="Open this column in its own browser tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button><button class="sp2-ico-tool sp2-pop-in" onclick="sp2PopIn()" title="Put this column back in the planner and close this tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 3 9 9 3 9"/><line x1="2" y1="2" x2="9" y2="9"/><polyline points="15 21 15 15 21 15"/><line x1="22" y1="22" x2="15" y2="15"/></svg></button>
-            <!-- what the whole board would do with itself, counted here -->
-            <span class="sp2-tools-rule" aria-hidden="true"></span>
+            <!-- RECOMMENDATIONS FIRST, THE WINDOW LAST (Pavan, 2026-12-24).
+                 The collapse-every-lane tool is gone: one truck is planned at
+                 a time here, so there is never a set of open lanes to collapse.
+                 What is left is a thing to do and a place to put the column,
+                 and they are not the same kind of control — the named button
+                 leads, the rule parts them, the window sits in the corner. -->
             <button class="sp2-recs-btn" id="sp2RecsBtn" onclick="sp2FleetOpen(event)"
               title="Match the day&#39;s orders to the rigs that can take them">
               <svg class="sp2-recs-spark" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -4246,6 +4244,8 @@ select.sp2-dt-c{padding-right:26px;
                 <path fill="url(#sp2Spark)" d="M21.5 8.2C22.08 9.42 22.08 9.42 23.3 10C22.08 10.58 22.08 10.58 21.5 11.8C20.92 10.58 20.92 10.58 19.7 10C20.92 9.42 20.92 9.42 21.5 8.2Z"/>
               </svg>
               Recommendations<span class="sp2-recs-n" id="sp2RecsN">0</span></button>
+            <span class="sp2-tools-rule" aria-hidden="true"></span>
+            <button class="sp2-ico-tool sp2-pop-out" onclick="sp2PopOut('drivers')" title="Open this column in its own browser tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button><button class="sp2-ico-tool sp2-pop-in" onclick="sp2PopIn()" title="Put this column back in the planner and close this tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 3 9 9 3 9"/><line x1="2" y1="2" x2="9" y2="9"/><polyline points="15 21 15 15 21 15"/><line x1="22" y1="22" x2="15" y2="15"/></svg></button>
           </div>
         </div>
 
@@ -9614,10 +9614,6 @@ function sp2FltClose() {
   if (typeof sp2RigCloseMenus === 'function') sp2RigCloseMenus();
 }
 document.addEventListener('click', sp2FltClose);
-// a click anywhere else shuts the breakdown, as it shuts every other pop-up
-document.addEventListener('click', function () {
-  if (sp2PieOn !== null) { sp2PieOn = null; sp2RenderUnit(); }
-});
 
 function sp2ToggleBlend() {
   sp2BlendOnly = !sp2BlendOnly;
@@ -10834,6 +10830,29 @@ function sp2HosWorst(h) {
 function sp2OnToday() {
   var el = document.getElementById('sp2Date');
   return !el || el.value === sp2Fmt(new Date(2026, 11, 17));
+}
+
+// THE DRIVER IS THE WAY IN TO THE DRIVER (Pavan, 2026-12-24: "that entry
+// point should be from the driver itself. So on hover, we show the HOS
+// smaller card and give a CTA to view details"). The hours card used to hang
+// off a clock line in the run's rail, which put a fact about the person on
+// the panel about the road, and the way to open them was a bare chevron at
+// the far end of the truck bar — as far from their name as the bar allowed.
+// Both are gone. Their name carries their hours, and their hours carry the
+// way in.
+function sp2DrvHover(k, trigger) {
+  var d = SP2_DRIVERS[k];
+  return '<span class="sp2-hv sp2-hv-drv">' + trigger +
+      '<div class="sp2-hv-card" onclick="event.stopPropagation()">' +
+        sp2ShiftStrip(d) +
+        (sp2OnToday() ? sp2HosStrip(k, true) : '') +
+        '<button class="sp2-hv-cta" onclick="sp2CrewOpen(event,\'' + k + '\')">' +
+          'View details' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+          'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<polyline points="9 18 15 12 9 6"/></svg></button>' +
+      '</div>' +
+    '</span>';
 }
 
 function sp2ShiftBlock(k) {
@@ -13380,36 +13399,6 @@ function sp2ClearGo(k, what) {
 // divider, then the three that change the rig itself \u2014 hitch, set the
 // compartments, clear it out. The drawing keeps 20px clear of them, so a short
 // bobtail and a transport with a trailer behind it read the same way.
-// \u2500\u2500 how the tanks are taken up, in the drawing's own corner \u2500\u2500\u2500\u2500\u2500
-// The mark is the reading itself: a 16px donut filled to what is in the tanks,
-// named so it is not a glyph to be guessed at. Hovering gives the breakdown;
-// pressing it pins the same thing with the full-size donut beside it.
-function sp2RigRatio(k) {
-  var r = sp2RigRoom(k);
-  var pct = Math.max(0, Math.min(100, r.usedPct));
-  var C = 8, R = 6.4, len = 2 * Math.PI * R;
-  var mark = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">' +
-    '<circle cx="' + C + '" cy="' + C + '" r="' + R + '" fill="none" ' +
-      'stroke="var(--fp-card-1)" stroke-width="3.2"/>' +
-    '<circle cx="' + C + '" cy="' + C + '" r="' + R + '" fill="none" ' +
-      'stroke="currentColor" stroke-width="3.2" stroke-linecap="butt" ' +
-      'stroke-dasharray="' + (len * pct / 100).toFixed(2) + ' ' + len.toFixed(2) + '" ' +
-      'transform="rotate(-90 ' + C + ' ' + C + ')"/>' +
-  '</svg>';
-  return '<span class="sp2-pie-wrap' + (sp2PieOn === k ? ' on' : '') + '">' +
-      '<button class="sp2-pie-btn' + (sp2PieOn === k ? ' on' : '') + '" ' +
-        'title="How the tanks are taken up, order by order" aria-expanded="' +
-        (sp2PieOn === k ? 'true' : 'false') +
-        '" onclick="sp2PieToggle(event,\'' + k + '\')">' + mark +
-        '<span class="sp2-pie-l">Order ratio</span></button>' +
-      '<span class="sp2-pie-pop' + (sp2PieOn === k ? ' pinned' : '') +
-        '" onclick="event.stopPropagation()">' +
-        '<span class="sp2-pie-art">' + sp2UtilPie(k, 92) + '</span>' +
-        '<span class="sp2-pie-list">' + sp2UtilChips(k) + '</span>' +
-      '</span>' +
-    '</span>';
-}
-
 function sp2RigTools(k) {
   var d = SP2_DRIVERS[k];
   var ico = function (cls, title, onclick, svg, off, id) {
@@ -14663,6 +14652,11 @@ function sp2FitRig() {
   var mid = sp2Ver === 'v3' ? box.closest('.sp2-rig-mid') : null;
   var avail = mid ? mid.clientWidth
     : (col ? col.clientWidth : box.clientWidth) - 2 * TK_SIDE_PAD;
+  // Drawing it narrower to make it shorter was tried here and taken out: the
+  // rig's height does not follow the width it is given, so a narrower draw
+  // squashed the cab into the tank instead of scaling. The band gives up its
+  // padding on a short column (see .sp2-rig-box) and the table takes the rest
+  // of the squeeze by scrolling, which it is built to do.
   if (avail < 160 || !SP2_DRIVERS[box.dataset.k]) return;
   var had = [].slice.call(box.querySelectorAll('.sp2-sv'));
   if (had.length && Math.abs(+had[0].getAttribute('width') - avail) < 2) return;
@@ -14675,7 +14669,9 @@ function sp2FitRig() {
 }
 window.addEventListener('resize', function () {
   clearTimeout(window._sp2fit);
-  window._sp2fit = setTimeout(function () { sp2FitRig(); sp2FoldSync(); sp2MapFit(); }, 120);
+  window._sp2fit = setTimeout(function () {
+    sp2LaneFit(); sp2FitRig(); sp2FoldSync(); sp2MapFit();
+  }, 120);
 });
 
 // Every other lane: plain rectangles, filled to the level. No cab, no wheels —
@@ -14961,7 +14957,27 @@ function sp2RtDrop(e, k, id) {
 
 function sp2RouteHtml(k) {
   var rs = sp2Route(k);
-  if (!rs.length) return '';
+  // THE HUB IS THE FIRST STOP BEFORE THERE IS A SECOND (Pavan, 2026-12-24:
+  // "the first stop should be the hub ... and as and when I add more
+  // ship-to's that keeps adding as a route"). An empty truck used to have no
+  // route at all, so the rail was a map over nothing and the yard the truck
+  // is standing in went unnamed. The run starts where the truck is: that row
+  // is drawn from the first, and each drop joins the list under it.
+  if (!rs.length) {
+    var d0 = SP2_DRIVERS[k], s0 = SP2_SHIFTS[d0.shift];
+    return '<div class="sp2-rt">' +
+        '<div class="sp2-rt-row hub" title="' + d0.hub +
+          ' \u2014 where the run starts and ends">' +
+          '<span class="sp2-rt-dot"></span>' +
+          '<span class="sp2-rt-top' + (sp2Ver !== 'v1' ? ' v2' : '') + '">' +
+            '<span class="sp2-rt-ship">' + d0.hub + '</span>' +
+          '</span>' +
+          '<span class="sp2-rt-note">' +
+            (s0 ? '<span class="sp2-rt-eta">' + sp2Hhmm(s0.from) + '</span> \u00b7 ' : '') +
+            '<span class="sp2-rt-v">Standing here</span></span>' +
+        '</div>' +
+      '</div>';
+  }
   var open = k === sp2Driver, cap = open ? rs.length : 5;   // a day is four or five stops
   var miss = rs.filter(function (r) { return r.kind === 'late'; }).length;
   // Where the rig runs out it goes back to the rack, and the run says so at
@@ -15050,17 +15066,15 @@ function sp2RouteHtml(k) {
       (e.over ? ' <span class="sp2-rt-over">\u00b7 ' + sp2Dur(e.over) +
                 ' past the shift</span>' : '') + '</div>';
   return '<div class="sp2-rt">' +
-      '<div class="sp2-rt-hd"><span>Route</span>' +
-        // STOPS FIRST, THEN LOAD ORDERS (Pavan, 2026-12-23). Both are counts
-        // of this route, so both belong to its head rather than to the hours
-        // under the map; and the stops come first because the route is a list
-        // of stops — the loads are how many trips out of the rack it takes to
-        // serve them. The count is said whether it is one or four: "1 load
-        // order" is an answer, and leaving it out below two made the line
-        // change shape as the day grew.
-        '<span class="sp2-rt-n">' + rs.length + ' stop' + (rs.length === 1 ? '' : 's') +
-          ' \u00b7 ' + lds.n + ' load order' + (lds.n === 1 ? '' : 's') +
-          (miss ? ' \u00b7 ' + miss + ' outside' : '') + '</span></div>' +
+      // ONE HEAD FOR THE RAIL, NOT TWO (Pavan, 2026-12-24: "let's just call
+      // it route"). The map wore "Run map" and the stops under it wore
+      // "Route", ten pixels apart in the same panel \u2014 two heads for one
+      // thing. Route is the name, it sits on top where it lines up with the
+      // truck's own head, and it carries the counts that used to sit here.
+      // What is left of this line is the one thing the head above cannot
+      // say, and only when there is something to say.
+      (miss ? '<div class="sp2-rt-hd"><span class="sp2-rt-n">' + miss +
+        ' outside the window</span></div>' : '') +
       dep + rows + foot +
     '</div>';
 }
@@ -15132,16 +15146,16 @@ function sp2MapHtml(k, big) {
     return '<div class="sp2-v2-map bare">' +
         '<div class="sp2-v2-map-h" title="' + SP2_DRIVERS[k].hub +
           ', where this truck is standing">' +
-          '<span>Run map</span>' +
-          '<button class="sp2-v2-map-x" title="See the hub bigger" ' +
+          '<span>Route</span>' +
+          '<button class="sp2-v2-map-x" title="Open the map in its own browser tab" ' +
             'onclick="event.stopPropagation();sp2MapOpen(\'' + k + '\')">' +
-            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" ' +
+            '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" ' +
               'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-              'stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/>' +
-              '<polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/>' +
-              '<line x1="3" y1="21" x2="10" y2="14"/></svg></button>' +
+              'stroke-linejoin="round">' +
+              '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>' +
+              '<polyline points="15 3 21 3 21 9"/>' +
+              '<line x1="10" y1="14" x2="21" y2="3"/></svg>' + '</button>' +
         '</div>' + bare +
-        '<div class="sp2-v2-map-f">Standing at ' + hub + '</div>' +
       '</div>';
   }
 
@@ -15152,7 +15166,10 @@ function sp2MapHtml(k, big) {
   return '<div class="sp2-v2-map">' +
       '<div class="sp2-v2-map-h" title="' + rs.length + ' stops out of ' + hub +
         ', on the road route between them">' +
-        '<span>Run map</span>' +
+        '<span>Route</span>' +
+        '<span class="sp2-v2-map-n">' + rs.length + ' stop' +
+          (rs.length === 1 ? '' : 's') + ' \u00b7 ' + sp2Loads(k).n + ' load order' +
+          (sp2Loads(k).n === 1 ? '' : 's') + '</span>' +
         (sp2DepStops(k).length
           ? '<button class="sp2-v2-map-x" ' +
               'title="See how the truck empties over the run" ' +
@@ -15163,13 +15180,14 @@ function sp2MapHtml(k, big) {
                 '<path d="M12 2.7 6.9 8.4a7.2 7.2 0 1 0 10.2 0z"/>' +
                 '<path d="M5.6 14.6h12.8"/></svg></button>'
           : '') +
-        '<button class="sp2-v2-map-x" title="See the run bigger" ' +
+        '<button class="sp2-v2-map-x" title="Open the map in its own browser tab" ' +
           'onclick="event.stopPropagation();sp2MapOpen(\'' + k + '\')">' +
-          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-            'stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/>' +
-            '<polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/>' +
-            '<line x1="3" y1="21" x2="10" y2="14"/></svg></button>' +
+          '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" ' +
+              'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+              'stroke-linejoin="round">' +
+              '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>' +
+              '<polyline points="15 3 21 3 21 9"/>' +
+              '<line x1="10" y1="14" x2="21" y2="3"/></svg>' + '</button>' +
       '</div>' +
       canvas +
     '</div>';
@@ -15883,43 +15901,6 @@ function sp2UtilRows(k) {
     };
   });
 }
-// The breakdown, as the chips the unit used to carry: one per order, with how
-// much of the truck it takes. The pie is the same numbers as a shape.
-function sp2UtilPie(k, size) {
-  var r = sp2RigRoom(k), cap = r.cap || 1;
-  var mine = SP2_ORDERS.filter(function (o) { return o.driver === k; })
-                       .sort(function (x, y) { return x.t - y.t; });
-  var R = (size || 92) / 2, C = R, ring = R * 0.42;
-  var at = -Math.PI / 2, out = '';
-  var arc = function (frac, col, title) {
-    if (frac <= 0) return '';
-    var a0 = at, a1 = at + Math.PI * 2 * Math.min(1, frac);
-    at = a1;
-    // a full circle cannot be drawn as one arc, so it is drawn as the ring
-    if (a1 - a0 >= Math.PI * 2 - 0.001)
-      return '<circle cx="' + C + '" cy="' + C + '" r="' + ((R + ring) / 2) + '" fill="none" ' +
-        'stroke="' + col + '" stroke-width="' + (R - ring) + '"><title>' + title + '</title></circle>';
-    var p = function (a, rad) {
-      return (C + Math.cos(a) * rad).toFixed(2) + ' ' + (C + Math.sin(a) * rad).toFixed(2);
-    };
-    var big = a1 - a0 > Math.PI ? 1 : 0;
-    return '<path d="M' + p(a0, R) + 'A' + R + ' ' + R + ' 0 ' + big + ' 1 ' + p(a1, R) +
-      'L' + p(a1, ring) + 'A' + ring + ' ' + ring + ' 0 ' + big + ' 0 ' + p(a0, ring) + 'Z" ' +
-      'fill="' + col + '"><title>' + title + '</title></path>';
-  };
-  mine.forEach(function (o) {
-    var g = sp2Gal(o);
-    out += arc(g / cap, sp2ProdCol(sp2Lines(o)[0] ? sp2Lines(o)[0].p : ''),
-      o.id + ' \u00b7 ' + g.toLocaleString() + ' gal');
-  });
-  if (r.free > 0) out += arc(r.free / cap, 'var(--fp-card-1)',
-    r.free.toLocaleString() + ' gal free');
-  return '<svg class="sp2-pie" width="' + (size || 92) + '" height="' + (size || 92) + '" ' +
-    'viewBox="0 0 ' + (size || 92) + ' ' + (size || 92) + '" role="img" ' +
-    'aria-label="How the tanks are taken up">' + out +
-    '<text x="' + C + '" y="' + (C + 4) + '" text-anchor="middle" class="sp2-pie-c">' +
-      r.usedPct + '%</text></svg>';
-}
 function sp2UtilChips(k) {
   var mine = SP2_ORDERS.filter(function (o) { return o.driver === k; })
                        .sort(function (x, y) { return x.t - y.t; });
@@ -16267,13 +16248,6 @@ function sp2RecDraw() {
 // Greedy and in the open: the best match is taken first, the rig it lands on
 // is updated, and the next best is found against what is left \u2014 so the list
 // can be read top to bottom and applied in that order.
-// which rig has its breakdown open, if any
-var sp2PieOn = null;
-function sp2PieToggle(e, k) {
-  if (e) e.stopPropagation();
-  sp2PieOn = sp2PieOn === k ? null : k;
-  sp2RenderUnit();
-}
 var sp2RecsCache = null;
 function sp2FleetRecs() {
   if (sp2RecsCache) return sp2RecsCache;
@@ -16845,23 +16819,26 @@ function sp2LaneHtml(k) {
           'stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg></button>' +
         '<span class="sp2-v2-bar-div" aria-hidden="true"></span>' +
         (d.name
-          ? '<button class="sp2-v2-drv" title="Change the driver on ' + d.truck + '" ' +
+          ? sp2DrvHover(k,
+              '<button class="sp2-v2-drv" title="' + d.name + '\u2019s shift and hours \u00b7 ' +
+                'click to change the driver on ' + d.truck + '" ' +
               'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
               '<span class="sp2-av sp2-av-2xs">' + sp2Face(d.name) + '</span>' +
               '<span class="sp2-ln-name">' + d.name + '</span>' +
               '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-              'stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg></button>'
+              'stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg></button>')
           : '<button class="sp2-ln-assign" ' +
               'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
               '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
               'stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/>' +
               '<line x1="5" y1="12" x2="19" y2="12"/></svg>Assign driver</button>') +
         '<span class="sp2-v2-bar-r">' +
-          // THE ORDER RATIO RIDES THIS LINE IN V3 (Pavan, 2026-12-18). It is
-          // a reading, and the readings of this card are on the bar that names
-          // the rig. Off the drawing's corner, the drawing stops having to
-          // keep 48px clear of it and can sit in the middle of its own band.
-          (sp2Ver === 'v3' ? sp2RigRatio(k) : '') +
+          // THE ORDER RATIO IS GONE (Pavan, 2026-12-24: "not adding a lot of
+          // value, so remove order ratio complete unit itself"). The donut
+          // said what share of the tanks each order had taken \u2014 a breakdown
+          // of a number the bar under the card already gives as one figure,
+          // and the card's own table gives order by order. Three tellings of
+          // one fact, and this was the one nobody opened.
           // THE TWO NUMBERS THAT DECIDE THE NEXT MOVE ride the card's own bar,
           // at its right, where the eye ends up (Pavan, 2026-12-18). Free
           // first \u2014 it is what may still be added, which is the question being
@@ -16871,13 +16848,10 @@ function sp2LaneHtml(k) {
           // (Pavan, 2026-12-18): what would fill it, hitching a trailer,
           // emptying it. They sat on a bar under the table, a long way from
           // the truck they act on, and that bar is a line of readings now.
+          // The chevron that used to close this bar opened the driver, from
+          // the far end of a bar that names the truck. It is on their name
+          // now (sp2DrvHover), where it was always being looked for.
           sp2RigTools(k) +
-          ico2('Open ' + d.truck + (trl ? ' and ' + d.trailer : '') +
-               (d.name ? ', ' + d.name : ''),
-               'sp2CrewOpen(event,\'' + k + '\')',
-               '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-               'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-               '<polyline points="9 18 15 12 9 6"/></svg>') +
         '</span>' +
       '</div>';
 
@@ -16917,7 +16891,6 @@ function sp2LaneHtml(k) {
               // itself when the cursor is on the picture, so a rig being
               // looked at is a rig, not a rig with a button on it.
               sp2RigDetailsCta(k) +
-              (sp2Ver === 'v3' ? '' : sp2RigRatio(k)) +
               '<div class="sp2-rig-mid">' +
                 // the band stands the shown load in for the length of the
                 // draw, so the picked load and the picked drop both hold
@@ -16948,7 +16921,7 @@ function sp2LaneHtml(k) {
         // 70% to the left, is what is being loaded.
         '<div class="sp2-ln-drv v2">' +
           sp2MapHtml(k) +
-          '<div class="sp2-v2-rt">' + sp2ShiftBlock(k) + sp2RouteHtml(k) + '</div>' +
+          '<div class="sp2-v2-rt">' + sp2RouteHtml(k) + '</div>' +
           // the stops scroll; what the day comes to does not
           sp2RunFoot(k) +
         '</div>' +
@@ -17061,7 +17034,6 @@ function sp2LaneHtml(k) {
             '<div class="sp2-two-row">' +
               '<div class="sp2-two-l">' + sp2CompTable(k) + '</div>' +
               '<div class="sp2-two-r"><div class="sp2-rig-box">' +
-                sp2RigRatio(k) +
                 '<div class="sp2-rig-mid">' + sp2RigBareArt(k, 300) + '</div>' +
               '</div></div>' +
             '</div>' +
@@ -17103,6 +17075,40 @@ function sp2ConfirmLoad(e, k) {
   sp2LaneClick(next);
   sp2TlTop();
   sp2Toast(SP2_DRIVERS[k].truck + said + ' · now on ' + SP2_DRIVERS[next].truck, 'ok');
+}
+
+// THE COLUMN IS THE CARD'S BOUNDS WHENEVER IT IS ASKED, NOT ONCE (Pavan,
+// 2026-12-24: "nothing loaded yet is still going behind the bottom ...
+// today's overview. It should not be behind that"). The open card was cut to
+// the column at render and then kept that as a number of pixels. Make the
+// window shorter and it stayed as tall as the old window had made it, so its
+// foot — the load reading and the button that hands the truck on — slid
+// down behind the day's banner, out of sight and out of reach. The banner is
+// the bottom of the sheet at every window size now, because the card is
+// re-cut every time the column's own size changes.
+var sp2FitRO = null;
+function sp2LaneFit() {
+  var host = document.getElementById('sp2V2');
+  if (!host || sp2Ver === 'v1') return;
+  if (!sp2FitRO && window.ResizeObserver) {
+    // the window is not the only thing that resizes this column: dragging the
+    // splitter between the two columns does too, and that fires no resize.
+    sp2FitRO = new ResizeObserver(function () { sp2LaneFit(); sp2FitRig(); });
+    sp2FitRO.observe(host);
+  }
+  var open = host.querySelector('.sp2-ln.on');
+  if (!open) return;
+  // only when it has actually changed, so the observer cannot answer its own
+  // write and loop
+  var want = host.clientHeight + 'px';
+  if (open.style.height !== want) open.style.height = want;
+  if (sp2FitTo !== sp2Driver) {
+    sp2FitTo = sp2Driver;
+    // offsetTop is measured from the nearest POSITIONED ancestor, which this
+    // column is not, so it put the card 131px above the top. The rects say
+    // where the card is against the column whatever is between.
+    host.scrollTop += open.getBoundingClientRect().top - host.getBoundingClientRect().top;
+  }
 }
 
 function sp2RenderLanes() {
@@ -17149,17 +17155,7 @@ function sp2RenderLanes() {
   // render would snatch the view back while the dispatcher is reading.
   if (sp2Ver !== 'v1') {
     host.style.paddingBottom = '';
-    if (open) {
-      open.style.height = host.clientHeight + 'px';
-      if (sp2FitTo !== sp2Driver) {
-        sp2FitTo = sp2Driver;
-        // offsetTop is measured from the nearest POSITIONED ancestor, which
-        // this column is not, so it put the card 131px above the top. The
-        // rects say where the card is against the column whatever is between.
-        var mv = open.getBoundingClientRect().top - host.getBoundingClientRect().top;
-        host.scrollTop += mv;
-      }
-    }
+    sp2LaneFit();
   } else
   // Room under the last lane, so even that one can come to the middle of the
   // column rather than stopping wherever the list runs out.
