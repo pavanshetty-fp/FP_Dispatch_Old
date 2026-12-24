@@ -6792,6 +6792,12 @@ function sp2ForThisRig(o, k) {
 function sp2VisibleRaw() {
   var w = sp2Window();
   var list = SP2_ORDERS.filter(function(o) {
+    // A LINE OF SERVICE CARRIES ITS OWN WORK. Tank-wagon orders are a yard's
+    // worth of small parcels; a transport order is one terminal's worth of
+    // one grade. They are the same card and the same column, and they are
+    // not the same orders, so each line sees only its own and fuel's pool is
+    // exactly what it always was.
+    if ((o.los || 'fuel') !== sp2Los) return false;
     if (o.t < w.from || o.t > w.to) return false;
     if (!sp2ForThisRig(o)) return false;
     if (!sp2OrderMatch(o, sp2Facet)) return false;
@@ -14704,6 +14710,20 @@ function sp2BareCells(k) {
 }
 // pour an order into a set of cells the way a drop would; returns what was
 // left over with nowhere to go
+// ONE COMPARTMENT, ONE SHIP-TO (Pavan, 2026-12-24: "if there are multiple
+// ship-to's, one whole compartment will be a drop at one ship-to. That is a
+// mandate when it comes to transport"). A tank wagon tops a compartment up
+// from whichever orders want that grade, because it hoses off a part of a
+// compartment at each yard. A transport does not: it drops a whole
+// compartment at a terminal, meters it as one movement and leaves. So on
+// this line a compartment belongs to the order that claimed it, and nothing
+// else goes in beside it - which is also why a transport order is one big
+// parcel of one grade rather than a yard's worth of small ones.
+function sp2CompMine(c, id) {
+  if (sp2Los !== 'transport') return true;
+  return !c.l.by || !c.l.by.length ||
+         c.l.by.every(function (x) { return x.id === id || x.id === SP2_TOPOFF; });
+}
 function sp2PourInto(cells, o) {
   var over = 0;
   o.prods.forEach(function (pr) {
@@ -14711,6 +14731,7 @@ function sp2PourInto(cells, o) {
     [1, 2].forEach(function (pass) {
       cells.forEach(function (c) {
         if (!left) return;
+        if (!sp2CompMine(c, o.id)) return;
         var same = c.l.p === pr.p, empty = !c.l.p || c.l.q === 0;
         if (pass === 1 ? !(same && c.l.q > 0) : !empty) return;
         if (pass === 2) c.l.p = pr.p;
@@ -14755,7 +14776,17 @@ function sp2PackFit(caps, need) {
   for (var j = n - 1; j >= 0; j--) { sum += bays[j]; tail[j] = sum; }
   tail[n] = 0;
   var put = [];
+  // A BUDGET, SO A PATHOLOGICAL LOAD CANNOT HANG THE SCREEN. The search is
+  // bays x thirsts, and on fuel a thirst is a grade, so six of them across
+  // eight bays is nothing. On transport a thirst is one ship-to's parcel,
+  // and a rig left holding forty parcels - which is what an orphaned seed
+  // did - is 40^8 branches and a frozen tab. Fuel never comes within sight
+  // of this ceiling, so the layouts it finds are exactly the ones it always
+  // found; past it the caller falls back to pouring in bay order, which is
+  // worse but finite, and the screen keeps moving.
+  var steps = 0;
   var go = function (i) {
+    if (++steps > 60000) return false;
     var rem = 0;
     for (var g = 0; g < left.length; g++) rem += left[g];
     if (rem <= 0) return true;
@@ -14782,11 +14813,20 @@ function sp2PackFit(caps, need) {
 // pours each order into the bays its grades were given. Returns the gallons
 // that found nowhere to go, which is 0 whenever a layout exists.
 function sp2PourPlan(cells, orders) {
-  var need = {}, names = [];
+  var need = {}, names = [], prodOf = {}, ownOf = {};
+  // On transport the thing a compartment is laid out FOR is one ship-to's
+  // grade, not the grade: two terminals both wanting ULSD are two parcels
+  // that may not share a tank, so they are searched as two.
+  var keyOf = function (o, pr) {
+    return sp2Los === 'transport' ? o.id + '\u0000' + pr.p : pr.p;
+  };
   orders.forEach(function (o) {
     o.prods.forEach(function (pr) {
-      if (need[pr.p] === undefined) { need[pr.p] = 0; names.push(pr.p); }
-      need[pr.p] += pr.q;
+      var key = keyOf(o, pr);
+      if (need[key] === undefined) {
+        need[key] = 0; names.push(key); prodOf[key] = pr.p; ownOf[key] = o.id;
+      }
+      need[key] += pr.q;
     });
   });
   // bays the rig already holds fuel in keep it: this lays out an empty rack
@@ -14814,7 +14854,11 @@ function sp2PourPlan(cells, orders) {
   var order = free.slice().sort(function (a, b) { return b.cap - a.cap; });
   order.forEach(function (c, j) {
     var g = fit.put[j];
-    if (g !== undefined && g >= 0) c.l.p = names[g];
+    if (g !== undefined && g >= 0) {
+      c.l.p = prodOf[names[g]] !== undefined ? prodOf[names[g]] : names[g];
+      // the compartment is spoken for, and the pour below honours it
+      c.l.own = sp2Los === 'transport' ? ownOf[names[g]] : null;
+    }
   });
   var over2 = 0;
   orders.forEach(function (o) {
@@ -14822,6 +14866,7 @@ function sp2PourPlan(cells, orders) {
       var want = pr.q;
       cells.forEach(function (c) {
         if (!want || c.l.p !== pr.p) return;
+        if (c.l.own && c.l.own !== o.id) return;
         var take = Math.min(c.cap - c.l.q, want);
         if (take <= 0) return;
         c.l.q += take; want -= take;
@@ -18180,6 +18225,15 @@ var sp2ShownRig = null;        // the rig the column was last scrolled to
 //  what you are looking at, never what the day is — so a bar that moved
 //  with the filters would answer a question nobody asked.
 // ══════════════════════════════════════════════════════════
+// THE DAY BAR READS THE LINE IT IS STANDING ON. It counted every order and
+// every truck in the yard, which was right while there was one fleet and one
+// pool. Now a dispatcher looking at Transport was told about 148 unassigned
+// orders and 20 trucks, none of which were in front of them.
+function sp2DayOrders() {
+  return SP2_ORDERS.filter(function (o) {
+    return (o.los || 'fuel') === (sp2Los || 'fuel');
+  });
+}
 function sp2DayTotals() {
   var t = { rigs:0, done:0, going:0, none:0, over:0, avail:0,
             driving:0, onDuty:0, offDuty:0,
@@ -18187,6 +18241,11 @@ function sp2DayTotals() {
             scheduled:0, unassigned:0, outside:0, galPlanned:0, galUnplanned:0 };
   Object.keys(SP2_DRIVERS).forEach(function (k) {
     var d = SP2_DRIVERS[k];
+    // and a rig counts towards the day of the line it runs on: "20 trucks
+    // available" under Transport was the whole yard, tankers included
+    var ty = (SP2_TRUCKS[d.truck] || {}).type;
+    var only = typeof SP2_LOS_TYPE !== 'undefined' && SP2_LOS_TYPE[sp2Los];
+    if (only && only.indexOf(ty) < 0) return;
     if (d.state === 'driving') t.driving++;
     else if (d.state === 'on-duty') t.onDuty++;
     else t.offDuty++;
@@ -18200,7 +18259,7 @@ function sp2DayTotals() {
       t.comps++;
       if (c.l.q < c.cap) t.compsFree++;
     });
-    var mine = SP2_ORDERS.filter(function (o) { return o.driver === k; }).length;
+    var mine = sp2DayOrders().filter(function (o) { return o.driver === k; }).length;
     // A plan is DONE when the rig is scheduled to its capacity — the only
     // finish the day knows. Over capacity is not done, it is broken.
     if (r.over) t.over++;
@@ -18208,7 +18267,7 @@ function sp2DayTotals() {
     else if (!r.free) t.done++;
     else t.going++;
   });
-  SP2_ORDERS.forEach(function (o) {
+  sp2DayOrders().forEach(function (o) {
     var g = sp2Gal(o);
     if (sp2Planned(o)) {
       t.scheduled++; t.galPlanned += g;
@@ -18224,7 +18283,7 @@ function sp2DayTotals() {
 // (DS Claude 2026 \u00b7 plan-load-rules TF-4.1)
 function sp2Coverage() {
   var galOn = 0, galAll = 0, ordOn = 0, ordAll = 0, by = {}, order = [];
-  SP2_ORDERS.forEach(function (o) {
+  sp2DayOrders().forEach(function (o) {
     var g = sp2Gal(o), on = sp2Planned(o);
     galAll += g; ordAll++;
     if (on) { galOn += g; ordOn++; }
@@ -19589,6 +19648,126 @@ function sp2PkOrders(tl) {
 // not when the browser restores it on a reload. Without this, a reload on
 // packaged goods came back showing twenty tankers under a Packaged goods tab.
 sp2Render();
+
+
+// ═════ TRANSPORT ═══════════════════════════════════════════
+//  The work a transport does is not the work a tank wagon does. A wagon
+//  calls at a yard and hoses part of a compartment into each tank it finds
+//  there; a transport runs one terminal's worth of one grade from the rack
+//  to a bulk plant, drops the whole compartment and meters it as one
+//  movement. So its orders are big and plain: a grade, a few thousand
+//  gallons, one place to put them - and one compartment is never shared
+//  between two of them.
+//
+//  The ladder a demo walks down, as on the other two lines: a truck filled
+//  to the brim across three terminals, the same fill to a SINGLE terminal
+//  (the whole truck as one drop, which is the other shape this line takes),
+//  then nineteen twentieths, four fifths, seven tenths, and the two edge
+//  cases at a fifth and a tenth.
+//     HV  2000 2000 2000 1500 1500  =  9,000
+//     LT  2500 2500 2000 2000 1500  = 10,500
+var SP2_TR_ORDERS = [
+  // HV-13 · 9,000 of 9,000 · three terminals, a compartment each
+  { id:'T-7201', ship:'Gulfport Bulk Plant \u2014 Rack 2', addr:'4100 Port Blvd, Tampa FL 33605',
+    t:330, los:'transport', prods:[{ p:'ULSD #2', q:6000 }] },
+  { id:'T-7202', ship:'Lakeland Fuel Depot \u2014 Tank farm', addr:'2200 Depot Rd, Lakeland FL 33801',
+    t:390, los:'transport', prods:[{ p:'UNL87', q:1500 }] },
+  { id:'T-7203', ship:'Brandon Cardlock \u2014 Bulk tank', addr:'915 Cardlock Way, Brandon FL 33510',
+    t:450, los:'transport', prods:[{ p:'UNL91', q:1500 }] },
+  // HV-73 · the whole truck as ONE drop
+  { id:'T-7204', ship:'Plant City Terminal \u2014 Receipt bay', addr:'70 Terminal Dr, Plant City FL 33563',
+    t:360, los:'transport', prods:[{ p:'UNL87', q:9000 }] },
+  // LT-16 · 9,975 of 10,500
+  { id:'T-7205', ship:'Alviso Marine Terminal \u2014 Dock 3', addr:'1 Alviso Pier, San Jose CA 95002',
+    t:375, los:'transport', prods:[{ p:'UNL87', q:5000 }] },
+  { id:'T-7206', ship:'Milpitas Bulk Plant \u2014 Rack 1', addr:'800 Bulk Plant Rd, Milpitas CA 95035',
+    t:435, los:'transport', prods:[{ p:'ULSD #2', q:4000 }] },
+  { id:'T-7207', ship:'Alameda Fuel Yard \u2014 Tank 6', addr:'55 Yard St, Alameda CA 94501',
+    t:495, los:'transport', prods:[{ p:'E10', q:975 }] },
+  // HV-28 · 7,200 of 9,000
+  { id:'T-7208', ship:'Tampa Bay Bulk \u2014 Rack 5', addr:'5000 Rack Rd, Tampa FL 33607',
+    t:405, los:'transport', prods:[{ p:'CLR DSL', q:4000 }] },
+  { id:'T-7209', ship:'Niceville Co-op \u2014 Bulk tank', addr:'310 Co-op Ln, Niceville FL 32578',
+    t:465, los:'transport', prods:[{ p:'DYED DSL', q:2000 }] },
+  { id:'T-7210', ship:'Brandon Transit \u2014 Fuel island', addr:'44 Transit Ct, Brandon FL 33511',
+    t:525, los:'transport', prods:[{ p:'UNL87', q:1200 }] },
+  // LT-31 · 7,350 of 10,500
+  { id:'T-7211', ship:'Oakland Harbor Rack \u2014 Berth 9', addr:'300 Harbor Way, Oakland CA 94607',
+    t:345, los:'transport', prods:[{ p:'UNL87', q:5000 }] },
+  { id:'T-7212', ship:'Burlingame Bulk \u2014 Tank 4', addr:'120 Bulk Ave, Burlingame CA 94010',
+    t:420, los:'transport', prods:[{ p:'ULSD #2', q:2350 }] },
+  // LT-46 · 2,100 of 10,500 · a fifth
+  { id:'T-7213', ship:'Cupertino Yard \u2014 Bulk tank', addr:'900 Yard Rd, Cupertino CA 95014',
+    t:510, los:'transport', prods:[{ p:'UNL91', q:2100 }] },
+  // HV-58 · 900 of 9,000 · a tenth, the edge case
+  { id:'T-7214', ship:'Tampa Marine Fuel \u2014 Slip 2', addr:'18 Marine Slip, Tampa FL 33602',
+    t:540, los:'transport', prods:[{ p:'MARINE DSL', q:900 }] },
+  // and the spares, so the column is a day rather than a worked example
+  { id:'T-7215', ship:'Mesa Terminal \u2014 Rack 4', addr:'7700 Rack Rd, Mesa AZ 85201',
+    t:570, los:'transport', prods:[{ p:'UNL87', q:4000 }] },
+  { id:'T-7216', ship:'Beaverton Bulk \u2014 Tank 2', addr:'450 Bulk Way, Beaverton OR 97005',
+    t:600, los:'transport', prods:[{ p:'ULSD #2', q:5000 }] },
+  { id:'T-7217', ship:'Salt Lake Rack \u2014 Bay 7', addr:'1200 Rack Blvd, Salt Lake City UT 84104',
+    t:630, los:'transport', prods:[{ p:'UNL89', q:3000 }] },
+  { id:'T-7218', ship:'Tucson Bulk Plant \u2014 Tank 1', addr:'600 Plant Rd, Tucson AZ 85701',
+    t:660, los:'transport', prods:[{ p:'DYED DSL', q:2500 }] }
+];
+SP2_TR_ORDERS.forEach(function (o) {
+  o.type = 'Delivery'; o.driver = '';
+  SP2_ORDERS.push(o);
+});
+// which orders walk which rung, so the demo is the same every time
+var SP2_TR_DEMO = {
+  'HV-13':{ pct:100, ids:['T-7201', 'T-7202', 'T-7203'] },
+  'HV-73':{ pct:100, ids:['T-7204'] },
+  'LT-16':{ pct:95,  ids:['T-7205', 'T-7206', 'T-7207'] },
+  'HV-28':{ pct:80,  ids:['T-7208', 'T-7209', 'T-7210'] },
+  'LT-31':{ pct:70,  ids:['T-7211', 'T-7212'] },
+  'LT-46':{ pct:20,  ids:['T-7213'] },
+  'HV-58':{ pct:10,  ids:['T-7214'] }
+};
+
+// A TRANSPORT RIG DOES NOT START THE DAY HOLDING TANK-WAGON WORK. The seed
+// scattered scheduled orders over the whole fleet, from before the fleet was
+// split by line of service. Thirteen of them landed on three transports,
+// where they are now invisible - the rig is not in the fuel column and the
+// orders are not in the transport one - so they were a load nobody could see
+// and nobody could move. Each goes back to a rig of its own line that is
+// plumbed for it and has the room; one that finds none goes back on the
+// unassigned list, which is a state this screen says out loud.
+(function rehomeStrays() {
+  var typeOf = function (k) {
+    var d = SP2_DRIVERS[k], t = d && SP2_TRUCKS[d.truck];
+    return t && t.type;
+  };
+  var fuelKeys = Object.keys(SP2_DRIVERS).filter(function (k) {
+    return (SP2_LOS_TYPE.fuel || []).indexOf(typeOf(k)) >= 0;
+  });
+  SP2_ORDERS.forEach(function (o) {
+    if (!o.driver || (o.los || 'fuel') !== 'fuel') return;
+    if ((SP2_LOS_TYPE.transport || []).indexOf(typeOf(o.driver)) < 0) return;
+    var home = fuelKeys.filter(function (k) {
+      return sp2OrderFits(k, o) && sp2RigRoom(k) >= sp2Gal(o);
+    })[0];
+    o.driver = home || '';
+  });
+  // And the rigs the ladder walks start bare, as the fuel demo does. Two of
+  // them were seeded with a pup trailer behind, so a load worked out against
+  // a 10,500 gal truck read 64% of 15,500 - a true number about a rig nobody
+  // meant to be looking at. Hitching one is still a move you make on the
+  // screen; it is just not where the demo begins.
+  Object.keys(SP2_TR_DEMO || {}).forEach(function (truck) {
+    Object.keys(SP2_DRIVERS).forEach(function (k) {
+      if (SP2_DRIVERS[k].truck === truck) {
+        var dd = SP2_DRIVERS[k];
+        dd.trailer = null; dd.tload = [];
+        dd.load = SP2_TRUCKS[dd.truck].comps.map(function () {
+          return { p:'', q:0, by:[] };
+        });
+      }
+    });
+  });
+})();
 
 // the header arrows move the day
 function sp2Shift(n){ sp2ShiftDay(n); }
