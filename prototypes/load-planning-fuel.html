@@ -3072,6 +3072,32 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-lanes-wrap.focus .sp2-ln:not(.on){opacity:.2;transition:opacity .14s;}
 .sp2-lanes-wrap.focus .sp2-ln:not(.on):hover{opacity:1;}
 .sp2-hv{position:relative;margin-top:9px;}
+/* THE BAR IS ONE LINE (Pavan, 2026-12-24: "BT-34 seems above and Priya
+   Sharma seems below ... it should look like a clean one line"). The driver
+   rides inside the generic hover wrapper, which carries a 9px top margin for
+   the places it hangs under something. On a centred row that margin pushed
+   its item down by half of itself, so the name sat 4.5px below the truck it
+   belongs to - far too little to look deliberate and far too much to look
+   right. The wrapper keeps its margin everywhere else. */
+.sp2-v2-bar .sp2-hv{margin-top:0;}
+/* A shut lane IS its bar: no card under it, so the bar carries the lane's own
+   outline and hover, and its readings sit where the open rig's tools do. */
+.sp2-ln.shut{padding:0;border:none;background:none;box-shadow:none;}
+.sp2-ln.shut .sp2-v2-bar{margin-bottom:0;cursor:pointer;min-height:48px;}
+.sp2-ln.shut .sp2-v2-bar:hover{background:var(--fp-row-hover);
+  border-color:var(--fp-outline-2);}
+.sp2-ln.shut.on .sp2-v2-bar{border-color:var(--primary);}
+/* the rig's name is a fixed column so the drivers line up down the list */
+.sp2-ln.shut .sp2-ln-truck-id{min-width:76px;justify-content:flex-start;}
+/* a packaged rig's name is a plain span with no chevron on it, so it reserves
+   that chevron's room itself and the drivers line up across the three lines
+   as well as down each one */
+.sp2-ln.shut span.sp2-ln-truck-id{min-width:96px;}
+.sp2-ln.shut .sp2-v2-drv{padding-left:0;}
+.sp2-bar-read{display:inline-flex;align-items:center;gap:14px;min-width:0;}
+.sp2-bar-read > svg{color:var(--fp-ink-3);flex:0 0 auto;}
+.sp2-bar-read .sp2-ln-comps{white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;}
 .sp2-ln-shift{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fp-ink-3);
   font-variant-numeric:tabular-nums;margin-top:0;cursor:help;}
 .sp2-ln-shift svg{flex-shrink:0;}
@@ -17291,6 +17317,105 @@ function sp2FleetDraw() {
     '</span>');
 }
 
+// THE SAME BAR, OPEN OR SHUT (Pavan, 2026-12-24: "the unselected trucks ...
+// should look like the same bar on top, like the BT-34 top bar where the
+// truck and driver details are there"). A shut lane used to be a different
+// thing altogether - two boxes side by side, the rig named in one and
+// described in the other - so a column of twenty rigs changed shape under
+// the one you opened. It is one bar now, the whole way down. What differs is
+// only what sits at its right end: on the open rig, the things you can do to
+// it; on a shut one, what it IS and how full, since it has no card beneath
+// to say so.
+function sp2RigBar(k, open) {
+  var d = SP2_DRIVERS[k], t = SP2_TRUCKS[d.truck];
+  var trl = d.trailer ? SP2_TRAILERS[d.trailer] : null;
+  var caps = t.comps.map(function (c) { return c.cap; });
+  var cap = caps.concat(trl ? trl.caps : []).reduce(function (x, y) { return x + y; }, 0);
+  var mine = SP2_ORDERS.filter(function (o) { return o.driver === k; });
+  return (
+      '<div class="sp2-v2-bar">' +
+        '<button class="sp2-grip" title="Move this lane to where its space puts it" ' +
+          'onclick="sp2MoveLane(event,\'' + k + '\')">' +
+          '<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor">' +
+          '<circle cx="3.5" cy="3" r="1.3"/><circle cx="8.5" cy="3" r="1.3"/>' +
+          '<circle cx="3.5" cy="8" r="1.3"/><circle cx="8.5" cy="8" r="1.3"/>' +
+          '<circle cx="3.5" cy="13" r="1.3"/><circle cx="8.5" cy="13" r="1.3"/></svg></button>' +
+        '<button class="sp2-ln-truck-id" title="Change the truck on this lane" ' +
+          'onclick="event.stopPropagation();sp2TruckPop(this,\'' + k + '\')">' +
+          // THE RIG NAME IS A COLUMN (Pavan, 2026-12-24: "leave equal space
+          // after the truck name and align all the driver names vertically").
+          // Names run from four characters to five, and with a trailer to
+          // fourteen, so every driver down the list started at a different
+          // place - a wobble of 14px that read as carelessness. The column is
+          // fixed now, and a hitched trailer is said in the rig's description
+          // at the right, where its compartments are already being counted.
+          (open ? d.truck + (trl ? ' + ' + d.trailer : '') : d.truck) +
+          '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+          'stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg></button>' +
+        '<span class="sp2-v2-bar-div" aria-hidden="true"></span>' +
+        (d.name
+          ? sp2DrvHover(k,
+              '<button class="sp2-v2-drv" title="' + d.name + '\u2019s shift and hours \u00b7 ' +
+                'click to change the driver on ' + d.truck + '" ' +
+              'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
+              '<span class="sp2-av sp2-av-2xs">' + sp2Face(d.name) + '</span>' +
+              '<span class="sp2-ln-name">' + d.name + '</span>' +
+              '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+              'stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg></button>')
+          : '<button class="sp2-ln-assign" ' +
+              'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
+              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+              'stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/>' +
+              '<line x1="5" y1="12" x2="19" y2="12"/></svg>Assign driver</button>') +
+        '<span class="sp2-v2-bar-r">' +
+          // THE ORDER RATIO IS GONE (Pavan, 2026-12-24: "not adding a lot of
+          // value, so remove order ratio complete unit itself"). The donut
+          // said what share of the tanks each order had taken \u2014 a breakdown
+          // of a number the bar under the card already gives as one figure,
+          // and the card's own table gives order by order. Three tellings of
+          // one fact, and this was the one nobody opened.
+          // THE TWO NUMBERS THAT DECIDE THE NEXT MOVE ride the card's own bar,
+          // at its right, where the eye ends up (Pavan, 2026-12-18). Free
+          // first \u2014 it is what may still be added, which is the question being
+          // asked \u2014 then what is already spoken for. They leave the foot: the
+          // same fact twice in two places is two facts to keep in step.
+          // WHAT CAN BE DONE TO THE RIG rides the card that names it
+          // (Pavan, 2026-12-18): what would fill it, hitching a trailer,
+          // emptying it. They sat on a bar under the table, a long way from
+          // the truck they act on, and that bar is a line of readings now.
+          // The chevron that used to close this bar opened the driver, from
+          // the far end of a bar that names the truck. It is on their name
+          // now (sp2DrvHover), where it was always being looked for.
+          (open ? sp2RigTools(k) : sp2RigRead(k)) +
+        '</span>' +
+      '</div>');
+}
+// What a shut rig says about itself, in the words its open card's head uses:
+// what it is, what is on it, how full that makes it. No buttons - nothing
+// here acts on the rig, because the rig is not the one being planned.
+function sp2RigRead(k) {
+  var d = SP2_DRIVERS[k], t = SP2_TRUCKS[d.truck];
+  var trl = d.trailer ? SP2_TRAILERS[d.trailer] : null;
+  var n = t.comps.length + (trl ? trl.caps.length : 0);
+  var what = t.type + (trl ? ' + ' + d.trailer : '');
+  var cap = t.comps.map(function (c) { return c.cap; })
+    .concat(trl ? trl.caps : []).reduce(function (x, y) { return x + y; }, 0);
+  var mine = SP2_ORDERS.filter(function (o) { return o.driver === k; });
+  return '<span class="sp2-ln-truck sp2-bar-read">' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="2"><rect x="1" y="3" width="15" height="13"/>' +
+      '<polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>' +
+      '<circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
+      '<span class="sp2-ln-comps">' + what + ' \u00b7 ' + n + ' compartments' +
+        (mine.length ? '' : ' \u00b7 ' + cap.toLocaleString() + ' gal') + '</span>' +
+      (mine.length
+        ? '<span class="sp2-ln-orders">' + mine.length + ' order' +
+            (mine.length === 1 ? '' : 's') + '</span>'
+        : '') +
+      sp2BarRoom(k) +
+    '</span>';
+}
+
 function sp2LaneHtml(k) {
   var shut = sp2LaneIsShut(k);
   var d = SP2_DRIVERS[k], t = SP2_TRUCKS[d.truck];
@@ -17490,56 +17615,7 @@ function sp2LaneHtml(k) {
         '</div>'
       : '';
 
-    var bar =
-      '<div class="sp2-v2-bar">' +
-        '<button class="sp2-grip" title="Move this lane to where its space puts it" ' +
-          'onclick="sp2MoveLane(event,\'' + k + '\')">' +
-          '<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor">' +
-          '<circle cx="3.5" cy="3" r="1.3"/><circle cx="8.5" cy="3" r="1.3"/>' +
-          '<circle cx="3.5" cy="8" r="1.3"/><circle cx="8.5" cy="8" r="1.3"/>' +
-          '<circle cx="3.5" cy="13" r="1.3"/><circle cx="8.5" cy="13" r="1.3"/></svg></button>' +
-        '<button class="sp2-ln-truck-id" title="Change the truck on this lane" ' +
-          'onclick="event.stopPropagation();sp2TruckPop(this,\'' + k + '\')">' +
-          d.truck + (trl ? ' + ' + d.trailer : '') +
-          '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-          'stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg></button>' +
-        '<span class="sp2-v2-bar-div" aria-hidden="true"></span>' +
-        (d.name
-          ? sp2DrvHover(k,
-              '<button class="sp2-v2-drv" title="' + d.name + '\u2019s shift and hours \u00b7 ' +
-                'click to change the driver on ' + d.truck + '" ' +
-              'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
-              '<span class="sp2-av sp2-av-2xs">' + sp2Face(d.name) + '</span>' +
-              '<span class="sp2-ln-name">' + d.name + '</span>' +
-              '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-              'stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg></button>')
-          : '<button class="sp2-ln-assign" ' +
-              'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
-              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-              'stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/>' +
-              '<line x1="5" y1="12" x2="19" y2="12"/></svg>Assign driver</button>') +
-        '<span class="sp2-v2-bar-r">' +
-          // THE ORDER RATIO IS GONE (Pavan, 2026-12-24: "not adding a lot of
-          // value, so remove order ratio complete unit itself"). The donut
-          // said what share of the tanks each order had taken \u2014 a breakdown
-          // of a number the bar under the card already gives as one figure,
-          // and the card's own table gives order by order. Three tellings of
-          // one fact, and this was the one nobody opened.
-          // THE TWO NUMBERS THAT DECIDE THE NEXT MOVE ride the card's own bar,
-          // at its right, where the eye ends up (Pavan, 2026-12-18). Free
-          // first \u2014 it is what may still be added, which is the question being
-          // asked \u2014 then what is already spoken for. They leave the foot: the
-          // same fact twice in two places is two facts to keep in step.
-          // WHAT CAN BE DONE TO THE RIG rides the card that names it
-          // (Pavan, 2026-12-18): what would fill it, hitching a trailer,
-          // emptying it. They sat on a bar under the table, a long way from
-          // the truck they act on, and that bar is a line of readings now.
-          // The chevron that used to close this bar opened the driver, from
-          // the far end of a bar that names the truck. It is on their name
-          // now (sp2DrvHover), where it was always being looked for.
-          sp2RigTools(k) +
-        '</span>' +
-      '</div>';
+    var bar = sp2RigBar(k, true);
 
     // IN V2 THE ROW IS THE BAR (Pavan, 2026-12-21). The open view sits under
     // the row that opened it, and that row already names the truck and the
@@ -17613,125 +17689,15 @@ function sp2LaneHtml(k) {
     '</div>';
   }
 
-  return '<div class="sp2-ln' + (k === sp2Driver ? ' on' : '') + ' ' + d.state + '" data-k="' + k + '" ' +
+  // A SHUT LANE IS THE SAME BAR. It carries the rig's own readings at its
+  // right instead of its tools, and nothing else: no second box beside it, no
+  // per-order bars under it. Twenty rigs read as twenty lines of one list, and
+  // opening one adds a card under its bar rather than changing its shape.
+  return '<div class="sp2-ln shut' + (k === sp2Driver ? ' on' : '') + ' ' + d.state +
+      '" data-k="' + k + '" ' +
       'ondragover="sp2DragOver(event)" ondragleave="sp2DragLeave(event)" ' +
       'ondrop="sp2Drop(event,\'auto\',-1,\'' + k + '\')" onclick="sp2LaneClick(\'' + k + '\')">' +
-
-    '<div class="sp2-ln-row">' +
-
-    // The truck is the thing being planned, so the card leads with the rig.
-    // Who is driving it reads under that name \u2014 and where nobody is on it yet,
-    // that line is the way to put somebody there. (Pavan, 2026-12-15)
-    '<div class="sp2-ln-drv">' +
-      '<div class="sp2-ln-drv-top">' +
-        '<button class="sp2-grip" title="Move this lane to where its space puts it" ' +
-          'onclick="sp2MoveLane(event,\'' + k + '\')">' +
-          '<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor">' +
-          '<circle cx="3.5" cy="3" r="1.3"/><circle cx="8.5" cy="3" r="1.3"/>' +
-          '<circle cx="3.5" cy="8" r="1.3"/><circle cx="8.5" cy="8" r="1.3"/>' +
-          '<circle cx="3.5" cy="13" r="1.3"/><circle cx="8.5" cy="13" r="1.3"/></svg></button>' +
-        '<button class="sp2-ln-truck-id" title="Change the truck on this lane" ' +
-          'onclick="event.stopPropagation();sp2TruckPop(this,\'' + k + '\')">' +
-          d.truck + (trl ? ' + ' + d.trailer : '') +
-          '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-          'stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg></button>' +
-        // The chevron holds the card's top right corner on every lane, so the
-        // column reads down one edge. The pencil sits with what it edits, at
-        // the driver's line. (Pavan, 2026-12-15)
-        '<span class="sp2-ln-acts">' +
-          '<button class="sp2-ico-sm" title="Open ' + d.truck +
-              (trl ? ' and ' + d.trailer : '') + (d.name ? ', ' + d.name : '') + '" ' +
-            'onclick="sp2CrewOpen(event,\'' + k + '\')">' +
-            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-            'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-            '<polyline points="9 18 15 12 9 6"/></svg></button>' +
-        '</span>' +
-      '</div>' +
-
-      (shut ? '' : sp2ShiftBlock(k) + sp2RouteHtml(k)) +
-
-      // The driver signs the foot of the card. The truck is the unit being
-      // planned and the route is the work; who takes it out is a name at the
-      // bottom, the size of a signature. (Pavan, 2026-12-15)
-      '<div class="sp2-ln-foot' + (d.name ? '' : ' none') + '">' +
-        (d.name
-          ? '<button class="sp2-ln-sign" title="Change the driver on ' + d.truck + '" ' +
-              'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
-              '<span class="sp2-av sp2-av-2xs">' + sp2Face(d.name) + '</span>' +
-              '<span class="sp2-ln-name">' + d.name + '</span></button>' +
-            '<button class="sp2-ico-sm sp2-ln-edit" title="Change the driver on ' +
-              d.truck + '" onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
-              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-              'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-              '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>' +
-              '</svg></button>'
-          : '<button class="sp2-ln-assign" ' +
-              'onclick="event.stopPropagation();sp2DriverPop(this,\'' + k + '\')">' +
-              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-              'stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/>' +
-              '<line x1="5" y1="12" x2="19" y2="12"/></svg>Assign driver</button>') +
-      '</div>' +
-    '</div>' +
-
-    '<div class="sp2-ln-day">' +
-      '<div class="sp2-ln-truck">' +
-        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
-        // The rig's name is the head of the card beside this one, so this row
-        // says only what the rig IS. (Pavan, 2026-12-15)
-        // what the rig IS: its class, its compartments, and — while nothing is
-        // scheduled on it — the capacity those compartments add up to
-        '<span class="sp2-ln-comps">' + t.type + ' \u00b7 ' +
-          (caps.length + (trl ? trl.caps.length : 0)) + ' compartments' +
-          (mine.length ? '' : ' \u00b7 ' + cap.toLocaleString() + ' gal') + '</span>' +
-        // what is ON it, in its own group
-        (mine.length
-          ? '<span class="sp2-ln-orders">' + mine.length + ' order' +
-              (mine.length === 1 ? '' : 's') + '</span>' +
-            sp2LnCap(k, pct, q, cap)
-          : '') +
-        // Hitching and clearing read in the rig's own bar, under the tanks,
-        // beside the gallons they change — not in a row about what the rig IS.
-        '' +
-      '</div>' +
-
-      // Collapsed, the lane still shows the fill as a shape: one track the
-      // width of the tanks, filled by what is in them. The numbers beside the
-      // rig say the same thing, but a row of twenty is read by its bars.
-      (shut
-        ? '<span class="sp2-ln-bar" title="' + q.toLocaleString() + ' of ' +
-            cap.toLocaleString() + ' gal in the tanks"><i style="width:' + pct +
-            '%;"></i></span>'
-        : '') +
-
-      // A shut lane with nothing scheduled on it says so, and nothing else:
-      // five empty boxes and a "0 orders" are a row of furniture.
-      (!shut && k !== sp2Driver && !mine.length
-        ? '<div class="sp2-ln-none">Load planning not started.</div>'
-        : '') +
-
-      // The open lane's middle is one band: the compartments as a table on the
-      // left, the truck drawn beside it on the right. The drawing drops its
-      // numbers because the table carries them. Head and foot are unchanged.
-      (shut ? ''
-        : k === sp2Driver
-        ? '<div class="sp2-two">' +
-            '<div class="sp2-two-row">' +
-              '<div class="sp2-two-l">' + sp2CompTable(k) + '</div>' +
-              '<div class="sp2-two-r"><div class="sp2-rig-box">' +
-                '<div class="sp2-rig-mid">' + sp2RigBareArt(k, 300) + '</div>' +
-              '</div></div>' +
-            '</div>' +
-            sp2RigRoomFoot(k) +
-          '</div>'
-        : mine.length ? sp2SimpleBars(k) : '') +
-
-      (shut ? '' : warn) +
-      // The utilization chips and the inline offers were V1's. The breakdown
-      // is a hover on the fill reading now, and the offers are the
-      // Recommendation sheet. (Pavan, 2026-12-15)
-    '</div>' +
-
-    '</div>' + ready +
+    sp2RigBar(k, false) +
   '</div>';
 }
 
@@ -19409,25 +19375,26 @@ function sp2PkLaneHtml(t) {
     '</div>';
 
   if (!open) {
-    // the closed card is the one this column already draws: the rig on the
-    // left with its driver under it, the day it is holding on the right
-    return '<div class="sp2-ln ' + (mine.length ? 'on-duty' : 'off-duty') + '" ' +
+    // A SHUT LANE IS THE SAME BAR HERE TOO. Fuel's shut lanes became one line
+    // of the same bar the open rig wears, and a dispatcher moving between the
+    // lines should not meet a different shape for the same idea: the rig, who
+    // drives it, what it is and how full - on one line, with nothing on it to
+    // press but the rig itself.
+    return '<div class="sp2-ln shut ' + (mine.length ? 'on-duty' : 'off-duty') + '" ' +
         'data-k="' + t.id + '" ' +
         'ondragover="sp2PkOver(event)" ondragleave="sp2PkLeave(event)" ' +
         'ondrop="sp2PkDrop(event,\'' + t.id + '\')" ' +
         'onclick="sp2PkPick(\'' + t.id + '\')">' +
-      '<div class="sp2-ln-row">' +
-        '<div class="sp2-ln-drv">' +
-          '<div class="sp2-ln-drv-top">' +
-            '<span class="sp2-ln-truck-id">' + sp2Esc(t.id) + '</span>' +
-          '</div>' +
-          '<div class="sp2-ln-drv-b">' +
-            '<span class="sp2-av sp2-av-2xs">' + sp2Face(d.name) + '</span>' +
-            '<span class="sp2-ln-name">' + sp2Esc(d.name) + '</span>' +
-            '<span class="sp2-ln-sh">' + sp2ShiftLabel(d.shift) + '</span>' +
-          '</div>' +
-        '</div>' +
-        '<div class="sp2-ln-day">' + head + sp2PkBar(t, p, pc) + '</div>' +
+      '<div class="sp2-v2-bar">' +
+        '<span class="sp2-ln-truck-id">' + sp2Esc(t.id) + '</span>' +
+        '<span class="sp2-v2-bar-div" aria-hidden="true"></span>' +
+        '<span class="sp2-v2-drv">' +
+          '<span class="sp2-av sp2-av-2xs">' + sp2Face(d.name) + '</span>' +
+          '<span class="sp2-ln-name">' + sp2Esc(d.name) + '</span></span>' +
+        '<span class="sp2-v2-bar-r">' +
+          '<span class="sp2-ln-sh">' + sp2ShiftLabel(d.shift) + '</span>' +
+          head.replace('class="sp2-ln-truck"', 'class="sp2-ln-truck sp2-bar-read"') +
+        '</span>' +
       '</div></div>';
   }
 
