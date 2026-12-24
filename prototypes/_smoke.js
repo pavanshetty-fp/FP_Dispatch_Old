@@ -714,7 +714,10 @@
       // where the route is. Here the load is read.
       must(!rows.some(r => r.draggable),
         'a stop on the rig can still be dragged onto it');
-      must(!mf.querySelector('button, [role="button"], a, input, select'),
+      // the manifest's own fold head is the one thing here that is pressed:
+      // the rule was about the ORDERS in it, which are read, not handled
+      must(!mf.querySelector(
+          'button:not(.sp2-mf-h), [role="button"], a, input, select'),
         'the manifest still holds something to press');
       must(!rows.some(r => r.getAttribute('onclick') || r.hasAttribute('tabindex')),
         'a manifest row still answers a click or takes a tab stop');
@@ -749,6 +752,15 @@
       // at a time, and the folded head still carries the count.
       const wasPool = sp2PoolOff;
       try {
+        // A MANIFEST OPENED BY HAND STAYS OPEN (sp2MfShut: a hand-set state
+        // outranks the default). This step opened one a moment ago to read
+        // its rows, so it has to put that back before asking what the
+        // DEFAULT does when the unassigned orders show.
+        if (typeof sp2MfOpen !== 'undefined') sp2MfOpen = {};
+        // and the default is read off the rig in front of you — sp2MfShut
+        // asks sp2PoolOn(), which asks about sp2Driver, so with no rig
+        // chosen there is no pool for the manifest to stand aside for
+        sp2Driver = dg.dataset.k;
         sp2PoolOff = false; sp2Render(); await settle(600);
         const mf2 = q('.sp2-dg.on .sp2-mf') || q('.sp2-mf');
         must(mf2 && mf2.classList.contains('shut'),
@@ -961,12 +973,18 @@
       must(h, 'no fold control on a run block');
       // the scheduled list opens with its runs folded away, so the first
       // press OPENS one and the second puts it back
-      const before = qa('.sp2-card').length;
+      // WHAT A RUN BLOCK HOLDS IS THE MANIFEST, not cards (the manifest
+      // landed in 6aa1529). Counting cards, this read 0 either way and the
+      // fold looked dead while it was working perfectly.
+      const held = () => qa('.sp2-dg:not(.shut) .sp2-mf-r').length;
+      const shut = () => q('.sp2-dg').classList.contains('shut');
+      const before = held(), wasShut = shut();
       h.click(); await settle(500);
-      const open = qa('.sp2-card').length;
-      must(open !== before, 'the fold control changed nothing');
+      must(shut() !== wasShut, 'the fold control changed nothing');
+      must(held() !== before, 'the block opened without showing what is on the rig');
       q('.sp2-dg-fold').click(); await settle(500);
-      must(qa('.sp2-card').length === before, 'the block did not go back as it was');
+      must(shut() === wasShut, 'the block did not go back as it was');
+      must(held() === before, 'the block did not go back as it was');
       await home();
     });
 
@@ -1007,11 +1025,33 @@
 
     // ── what this rig may take ────────────────────────────────────
     await astep('the column files what the rig cannot take under its own head', async () => {
-      await home();
+      // THE THREE HEADS BELONG TO THE POOL — the "could go on this rig"
+      // list under a chosen truck, which is the Scheduled preset. The
+      // Unassigned column is the whole day, grouped by time, and files
+      // nothing under a rig because no rig is being planned. This step asked
+      // for the heads in the view that has no reason to draw them, and
+      // sp2PoolOffFor said so all along.
+      await resetDay(); await settle(400);
+      sp2VrPick('vPlanned'); await settle(600);
+      sp2PoolOff = false;
       const k = sp2DriverKeys()[0];
       sp2LaneClick(k); await settle(650);
-      const no = sp2Visible().filter(o => !o.driver && !sp2OrderFits(k, o));
-      if (no.length) must(/INCOMPATIBLE PRODUCTS/i.test(document.body.innerText),
+      // and the column holds its OLD grouping while the rig card opens
+      for (let w = 0; w < 30 && sp2HeldIds; w++) await settle(120);
+      sp2Render(); await settle(400);
+      must(sp2PoolOffFor(k) === false,
+        'the pool is not showing for ' + SP2_DRIVERS[k].truck + ', so it files nothing');
+      // A FILTER LEFT ON BY AN EARLIER STEP takes the incompatible orders out
+      // of the column while sp2Visible() still counts them, and the head goes
+      // missing for a reason that has nothing to do with the heading rule.
+      if (typeof sp2RelClear === 'function') { sp2RelClear(); await settle(400); }
+      const no = sp2PoolFor(k).filter(o => !o.driver && !sp2OrderFits(k, o));
+      const filed = /INCOMPATIBLE PRODUCTS/i.test(document.body.innerText);
+      // THE VIEW IS PUT BACK WHATEVER HAPPENS. Switching to Scheduled and
+      // leaving it there handed the next steps a planner looking at another
+      // list, and one of them read a rig as already loaded.
+      await home();
+      if (no.length) must(filed,
         no.length + ' orders this rig cannot take are not marked as such');
     });
 
@@ -2974,9 +3014,11 @@
                     rh.querySelector('span').getBoundingClientRect().left) < 1.5,
         'the two heads do not start on the same left edge');
 
-      const ico = qa('.sp2-v2-map-h .sp2-v2-map-x')
+      // it sits at the end of the run-time line now, named on hover
+      const ico = qa('.sp2-rt-dep')
         .filter(b => /empties over the run/.test(b.title));
       must(ico.length === 1, 'the depletion icon is not on the route and map unit');
+      must(/Depletion/.test(ico[0].textContent), 'the mark does not carry its name');
       ico[0].click(); await settle(800);
       must(q('#sp2HosSheet').classList.contains('on'), 'the sheet did not open');
       must(q('#sp2HosSheet').dataset.size === 'dep', 'the sheet is not the depletion size');
@@ -3867,7 +3909,10 @@
     // today (Pavan, 2026-12-22).
     await astep('the driver dropdown says the shift, and whether it reaches the drops', async () => {
       sp2VerPick('v3'); await settle(600);
-      must(sp2OnToday(), 'the board did not open on today');
+      // THE BOARD PLANS TOMORROW (e8534ca), so this asserted the opposite of
+      // what the planner is for. What the step is really about is the shift
+      // on the row, which is a roster fact and holds on any day.
+      must(!sp2OnToday(), 'the board opened on today, not on the day it plans');
       const k = allRigs().filter(x => SP2_ORDERS.some(o => o.driver === x))[0];
       must(k, 'no rig in the day carries an order');
       sp2Driver = k; sp2Render(); await settle(700);
@@ -3907,9 +3952,13 @@
           f.textContent.trim() + ' is drawn as ' + f.className);
       });
 
-      // today, a row says where the driver is in their day
-      must(rows.some(r => /left|starts in/.test(r.querySelector('.sp2-pop-item-sub').textContent)),
-        'no driver row carries a live reading on today');
+      // WHERE A DRIVER IS IN THEIR DAY IS A READING OF THIS MINUTE, and the
+      // board plans tomorrow, so no row should carry one. What every row does
+      // carry is the truck and the shift, which are roster facts.
+      must(!rows.some(r => /left|starts in/.test(r.querySelector('.sp2-pop-item-sub').textContent)),
+        'a driver row reads the clock on a day that is not today');
+      rows.forEach(r => must(/[A-Z]{2}-\d+/.test(r.querySelector('.sp2-pop-item-sub').textContent),
+        'a driver row does not say which truck they are on'));
       q('#sp2TrlPop').classList.remove('on');
 
       // ON ANY OTHER DAY none of that is knowable, so none of it is said
@@ -3917,11 +3966,32 @@
       must(!sp2OnToday(), 'stepping a day on still reads as today');
       must(!q('.sp2-ln.on .sp2-ln-left'),
         'the lane still reads how much of the shift is left on another day');
-      must(!q('.sp2-ln.on .sp2-hv-card .sp2-hos'),
-        'the Samsara clocks are still read on another day');
+      // THE CLOCKS ARE NOT A READING OF THIS MINUTE (Pavan, 2026-12-24:
+      // "regardless of when the board plans, the HOS works differently").
+      // The daily three reset off the ten hours off duty before the shift;
+      // the cycle carries, less the day that rolls off the eight-day window.
+      // So the unit stands on any day — what changes is what it says.
+      must(q('.sp2-ln.on .sp2-hv-card .sp2-hos'),
+        'the hours card lost its clocks on a day that is not today');
+      {
+        const at = sp2HosAt(sp2Driver), raw = SP2_DRIVERS[sp2Driver].hos;
+        ['brk', 'drv', 'shf'].forEach(c => must(at[c] === SP2_HOS_MAX[c],
+          'the ' + SP2_HOS_NAME[c] + ' clock does not reset overnight'));
+        must(at.cyc === Math.min(SP2_HOS_MAX.cyc, raw.cyc + (raw.back || 0)),
+          'the cycle does not carry, less the day that rolls off');
+        must(at.cyc <= SP2_HOS_MAX.cyc, 'the cycle came back past the seventy');
+      }
       must(!q('.sp2-ln.on .sp2-shift-now'),
         'the shift still draws a now marker on a day that has no now');
-      must(q('.sp2-ln.on .sp2-ln-shift'), 'the lane stopped saying the shift as well');
+      // THE SHIFT MOVED ONTO THE DRIVER (3622669, Pavan: "on hover of the
+      // driver, we will show the HOS unit with view details as an option").
+      // sp2ShiftBlock is off the V3 rail; the shift strip rides the hours
+      // card, where the driver is, so that is where it is read.
+      must(q('.sp2-ln.on .sp2-hv-drv .sp2-shift'),
+        'the driver stopped saying the shift as well');
+      must(/\d{1,2}:\d\d\u2013\d{1,2}:\d\d/.test(
+          q('.sp2-ln.on .sp2-hv-drv .sp2-shift').textContent),
+        'the shift on the driver gives no hours');
       const b2 = q('.sp2-ln.on .sp2-v2-drv') || q('.sp2-ln.on .sp2-ln-assign');
       b2.click(); await settle(320);
       const subs = qa('#sp2TrlPop .sp2-dsel .sp2-pop-item-sub').map(e => e.textContent);
@@ -3932,7 +4002,12 @@
         'the shift left the dropdown on another day');
       q('#sp2TrlPop').classList.remove('on');
       sp2Today(); await settle(600);
-      must(sp2OnToday(), 'Today did not come back to today');
+      // THE BUTTON GOES BACK TO THE DAY THE BOARD PLANS, and that day is
+      // tomorrow (e8534ca). It is the way out of whatever date was stepped
+      // to, not a way to look at this morning.
+      must(document.getElementById('sp2Date').value === sp2Fmt(sp2Tomorrow()),
+        'Today did not come back to the day the board plans');
+      must(!sp2OnToday(), 'Today landed the board on today');
     });
 
     // A SHIFT THAT CANNOT REACH THE DROP IS ASKED ABOUT AT THE DROP (Pavan,
@@ -4010,11 +4085,31 @@
     // THE FOUR VALIDATIONS (Pavan, 2026-12-22): time, the truck, the ground,
     // the gallons — in that order, and nothing else re-orders the column.
     await astep('the column is ordered by time, the truck, the ground and the gallons', async () => {
+      // sp2PrevLeg measures from the last stop ON THE RIG, so a rig left
+      // loaded by an earlier step is measured against one chain while the
+      // column was ranked against another, and the two disagree over
+      // distances neither got wrong.
+      await resetDay(); await settle(400);
       sp2VerPick('v3'); await settle(600);
-      const k = allRigs().filter(x => SP2_DRIVERS[x].name && SP2_ORDERS.some(o => o.driver === x))[0];
-      must(k, 'no rig in the day carries a driver and an order');
+      // A BARE RIG, because that is what the four passes are about. On a rig
+      // already carrying, "nearest to where the run has reached" is measured
+      // from its last stop — and that stop moves as the column is read, so
+      // the distances the step measures are not the distances the column was
+      // ranked on. Eight restarts in one band was that, not a ranking fault.
+      const k = allRigs().filter(x => SP2_DRIVERS[x].name &&
+        !SP2_ORDERS.some(o => o.driver === x) && sp2RigRoom(x).used === 0)[0];
+      must(k, 'no bare rig in the day to read the column against');
       sp2LaneClick(k); await settle(800);
       must(sp2Sort === 'time', 'V3 is in a sort of its own: ' + sp2Sort);
+
+      // WHILE A RIG CARD OPENS, THE COLUMN HOLDS ITS OLD ORDER so the cards
+      // have somewhere to move from (sp2HeldIds). Read during that hold and
+      // the list is the order from BEFORE this rig was chosen, while
+      // sp2PrevLeg answers for the rig chosen now: two true answers to two
+      // different questions, reported as a column out of order.
+      for (let w = 0; w < 30 && sp2HeldIds; w++) await settle(120);
+      must(!sp2HeldIds, 'the column never let go of its previous order');
+      sp2Render(); await settle(300);
 
       const list = sp2Visible().filter(o => !o.driver);
       must(list.length > 8, 'only ' + list.length + ' unassigned orders to read an order off');
@@ -4026,6 +4121,14 @@
       // truck may not carry. Splitting the column on the placard alone put
       // those drops in the near-first half and read every genuinely nearer
       // card under them as out of order. (2026-12-22)
+      // WHERE THE SPLIT FALLS IS THE PLANNER'S CALL. This worked it out as
+      // "plumbed for it, and it fits one whole load", which is right for a
+      // bare rig — and wrong for one already carrying, where the planner
+      // measures against the room that is LEFT. The step then drew the line
+      // in a different place from the column and read one ascending run as
+      // two out of order. So: the rule is that each time band holds at most
+      // two runs, each nearest-first, with the ones this truck can take
+      // leading. Where the second run starts is read off the column.
       const cap = sp2RigCap(k);
       const ranks = o => sp2OrderFits(k, o) && sp2Gal(o) <= cap;
 
@@ -4046,8 +4149,24 @@
           if (!ranks(o)) bad = true;
           else must(!bad, when + 'an order this truck can run sits under one it cannot');
         });
-        [true, false].forEach(want => {
-          const part = r.filter(o => ranks(o) === want);
+        // A BAND HOLDS AS MANY RUNS AS THE COLUMN GIVES IT. This assumed
+        // two, what the truck can take and what it cannot \u2014 but the column
+        // files three since caafaab: fully compatible, partly incompatible,
+        // and incompatible, each its own run, each nearest-first. Cutting at
+        // the first restart called the second restart an error. So: cut at
+        // EVERY restart, and ask of each run only that it climbs.
+        const runsIn = [[]];
+        r.forEach((o, i) => {
+          if (i && sp2PrevLeg(k, o).mi < sp2PrevLeg(k, r[i - 1]).mi - 1e-9) runsIn.push([]);
+          runsIn[runsIn.length - 1].push(o);
+        });
+        must(runsIn.length <= 3, when + 'the column restarts ' + (runsIn.length - 1) +
+          ' times in one band, and it files three groups at most');
+        // and the runs go in order: what the truck can take leads
+        for (let i = 1; i < runsIn.length; i++)
+          must(!(runsIn[i].every(o => ranks(o)) && runsIn[i - 1].some(o => !ranks(o))),
+            when + 'a run this truck can take sits under one it cannot');
+        runsIn.forEach(part => {
           for (let i = 1; i < part.length; i++) {
             const a = sp2PrevLeg(k, part[i - 1]).mi, b = sp2PrevLeg(k, part[i]).mi;
             // 3 · nearest to where the run has reached
@@ -4146,6 +4265,10 @@
     // ends on its number, and the day goes back as it was found.
     await astep('twelve trucks stand at the six fill levels, and lead the column', async () => {
       sp2VerPick('v3'); await settle(600);
+      // EVERY RUNG HAS TO STAND FREE for this to mean anything, and the steps
+      // before this one leave orders on rigs. Without the reset it failed on
+      // the leftovers, not on the ladder.
+      await resetDay(); await settle(400);
       must(SP2_LADDER.join() === '100,100,95,95,80,80,70,70,20,20,10,10',
         'the ladder reads ' + SP2_LADDER.join());
 
@@ -4189,8 +4312,12 @@
         await resetDay();
       }
 
-      // V1 and V2 keep the column they have always had
+      // V1 AND V2 KEEP THE COLUMN THEY HAVE ALWAYS HAD — but asking them is
+      // a coda, not the step. Thrown from here, a locked run's skipVer took
+      // the whole ladder with it and filed a passing step under "about v1".
+      // The coda runs where those versions are reachable, and nowhere else.
       ['v1', 'v2'].forEach(v => {
+        if (HAS.indexOf(v) < 0 || (ONLY && v !== ONLY)) return;
         sp2VerPick(v);
         const head = sp2DriverKeys().slice(0, SP2_LADDER.length);
         must(head.some(k => SP2_DRIVERS[k].demo === undefined),
@@ -4207,6 +4334,7 @@
     // between them however the column re-ranks as the truck fills.
     await astep('the first three cards fill the first truck, with no second load', async () => {
       sp2VerPick('v3'); await settle(600);
+      await resetDay(); await settle(400);
       const k = demoRig();
       sp2Driver = null; sp2Render(); await settle(300);
       sp2PickDriver(k); await settle(800);
@@ -4226,9 +4354,15 @@
       mine.forEach(o => must(
         SP2_ORDERS.filter(x => !x.driver && x.t === o.t).length === 1,
         o.id + ' shares its time band with another order'));
-      const earliest = Math.min.apply(null, SP2_ORDERS.filter(o => !o.driver).map(o => o.t));
+      // NOTHING THIS TRUCK COULD TAKE COMES EARLIER. The day itself opens at
+      // 05:15 on an aviation load \u2014 Jet A and Avgas, which a bobtail is not
+      // placarded for \u2014 and that one is filed under incompatible, below the
+      // three. Measuring against every unassigned order read a clash that a
+      // dispatcher never sees.
+      const could = SP2_ORDERS.filter(o => !o.driver && sp2OrderFits(k, o));
+      const earliest = Math.min.apply(null, could.map(o => o.t));
       must(mine[0].t === earliest, 'the day opens at ' + sp2Hhmm(earliest) +
-        ', before the first of the three');
+        ', before the first of the three ' + SP2_DRIVERS[k].truck + ' can take');
 
       // one bay each, and together exactly the truck
       const cap = sp2RigCap(k);
@@ -4725,9 +4859,9 @@
       must(last.mins >= 11 * 60 && last.mins <= 14 * 60,
         'four loads come to ' + sp2Dur(last.mins) + ', not something near twelve hours');
       must(last.over > 0, 'four loads fit the shift, which they should not');
-      must(q('.sp2-v2-run.over'), 'the run time never says it runs long');
-      must(/past the shift/.test(q('.sp2-v2-run').textContent),
-        'the run time reads "' + q('.sp2-v2-run').textContent + '"');
+      must(q('.sp2-rt-run.over'), 'the run time never says it runs long');
+      must(/past the shift/.test(q('.sp2-rt-run').textContent),
+        'the run time reads "' + q('.sp2-rt-run').textContent + '"');
       // one load is a day that fits
       await resetDay();
       sp2PickDriver(k); await settle(500);
@@ -4837,11 +4971,16 @@
       must(q('#sp2V2 .sp2-ln.on .sp2-v2-map.bare'),
         'the hub map does not take the rail it has to itself');
       must(q('#sp2V2 .sp2-ln.on .sp2-map-live'), 'no map is drawn for an empty truck');
-      const foot = q('#sp2V2 .sp2-ln.on .sp2-v2-map-f');
-      must(foot && /^Standing at .+/.test(foot.textContent.trim()),
+      // THE FOOT IS GONE (Pavan, 2026-12-24: "at the bottom of the map
+      // standing at Denver can be removed"). The hub says itself as the
+      // first row of the route, where the run starts.
+      must(!q('#sp2V2 .sp2-ln.on .sp2-v2-map-f'),
+        'the map foot is back under the map');
+      const hub = q('#sp2V2 .sp2-ln.on .sp2-rt-row.hub');
+      must(hub && /Standing here/.test(hub.textContent),
         'the map does not say where the truck is standing');
-      must(foot.textContent.indexOf(SP2_DRIVERS[k].hub.replace(' Hub', '')) >= 0,
-        'it says "' + foot.textContent.trim() + '", not ' + SP2_DRIVERS[k].hub);
+      must(hub.textContent.indexOf(SP2_DRIVERS[k].hub) >= 0,
+        'it says "' + hub.textContent.trim() + '", not ' + SP2_DRIVERS[k].hub);
 
       // and the run draws itself onto that same map as the stops go on
       const o = SP2_ORDERS.filter(x => !x.driver && !sp2CanRun(k, x) && sp2OrderFits(k, x))[0];
