@@ -303,6 +303,10 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-seg-btn:hover{background:var(--fp-emphasis-hover);color:var(--fp-ink-1);}
 .sp2-seg-btn.on{background:var(--primary);color:var(--primary-foreground);font-weight:600;}
 .sp2-seg-n{font-size:11px;opacity:.75;font-variant-numeric:tabular-nums;}
+/* a segmented control standing in a column head is one of that row's
+   controls, so it stands as tall as the rest of them and no taller */
+.sp2-los{padding:2px;flex-shrink:0;}
+.sp2-los .sp2-seg-btn{height:26px;}
 .sp2-custom{display:none;align-items:center;gap:6px;}
 .sp2-custom.on{display:flex;}
 .sp2-time{height:32px;width:72px;background:var(--fp-surface-1b);border:1px solid var(--fp-stroke-field);border-radius:var(--r-md);color:var(--fp-ink-1);font-family:inherit;font-size:13px;padding:0 8px;outline:none;text-align:center;font-variant-numeric:tabular-nums;}
@@ -4324,6 +4328,12 @@ select.sp2-dt-c{padding-right:26px;
             <span class="sp2-col-title">Truck planning</span>
             <span class="sp2-count" id="sp2DrvCount">0</span>
           </span>
+          <!-- WHICH LINE OF SERVICE IS BEING PLANNED (Pavan, 2026-12-24).
+               It is the screen's own segmented control, so it needs nothing
+               invented here; it sits beside the column's name because it says
+               what that column is planning, not what to do with it. -->
+          <div class="sp2-seg sp2-los" id="sp2Los" role="tablist"
+               aria-label="Line of service"></div>
           <div class="sp2-tools-r">
             <!-- RECOMMENDATIONS FIRST, THE WINDOW LAST (Pavan, 2026-12-24).
                  The collapse-every-lane tool is gone: one truck is planned at
@@ -18442,6 +18452,33 @@ var SP2_ONLY_T = { orders:'Orders', drivers:'Truck planning' };
     if (saved) { col.style.flexBasis = saved; sp2FitRig(); }
   } catch (e) {}
 })();
+
+// THE THREE LINES OF SERVICE. Fuel is this planner; the other two are named
+// here because the control is where a planner is chosen, and a control that
+// shows only where you already are says nothing. Nothing is wired behind them
+// yet.
+var SP2_LOS = [{ k:'fuel', t:'Fuel' },
+               { k:'transport', t:'Transport' },
+               { k:'pkg', t:'Packaged goods' }];
+var sp2Los = 'fuel';
+try { sp2Los = localStorage.getItem('sp2Los') || 'fuel'; } catch (e) {}
+if (!SP2_LOS.filter(function (x) { return x.k === sp2Los; }).length) sp2Los = 'fuel';
+function sp2LosDraw() {
+  var box = document.getElementById('sp2Los');
+  if (!box) return;
+  box.innerHTML = SP2_LOS.map(function (x) {
+    return '<button class="sp2-seg-btn' + (x.k === sp2Los ? ' on' : '') + '" ' +
+      'type="button" role="tab" aria-selected="' + (x.k === sp2Los) + '" ' +
+      'onclick="sp2LosPick(\'' + x.k + '\')">' + x.t + '</button>';
+  }).join('');
+}
+function sp2LosPick(k) {
+  if (k === sp2Los) return;
+  sp2Los = k;
+  try { localStorage.setItem('sp2Los', k); } catch (e) {}
+  sp2LosDraw();
+}
+sp2LosDraw();
 
 // the header arrows move the day
 function sp2Shift(n){ sp2ShiftDay(n); }
