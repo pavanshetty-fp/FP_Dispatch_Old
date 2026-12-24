@@ -312,6 +312,60 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    had been invisible since. Up here it parses. */
 .sp2-tools-rule{width:1px;height:18px;margin:0 2px;background:var(--fp-outline-1);flex-shrink:0;}
 .sp2-los{padding:2px;flex-shrink:0;}
+/* ── PACKAGED GOODS ────────────────────────────────────────
+   The deck, looked down on, and what rides on it. The drawing's own three
+   type sizes are in DESIGN units, so they scale with the picture. */
+.sp2-pk-sv{display:block;width:100%;height:auto;}
+.sp2-pk-sv text{font-family:inherit;text-anchor:middle;dominant-baseline:middle;fill:var(--fp-ink-1);}
+.sp2-pk-c{font-size:13px;font-weight:600;letter-spacing:.04em;opacity:.55;}
+.sp2-pk-p{font-size:18px;font-weight:600;}
+.sp2-pk-p.empty{font-weight:400;opacity:.45;}
+.sp2-pk-q{font-size:16px;}
+.sp2-pk-tag{font-size:14px;font-weight:600;letter-spacing:.11em;fill:var(--fp-ink-3);text-transform:uppercase;}
+.sp2-pk-z{font-size:13px;font-weight:600;letter-spacing:.09em;fill:var(--fp-ink-3);}
+.sp2-pk-z.full{fill:var(--fp-ink-1);}
+/* how full the truck is, read in payload - packaged runs out of weight long
+   before it runs out of deck */
+.sp2-pk-room{margin-left:auto;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;}
+.sp2-pk-room.ok{color:var(--status-success);}
+.sp2-pk-room.mid{color:var(--status-caution);}
+.sp2-pk-room.low{color:var(--status-failed);}
+.sp2-pk-room-s{font-size:12px;color:var(--fp-ink-3);white-space:nowrap;}
+/* the load, in the screen's own table */
+.sp2-pk-tbl{width:100%;border-collapse:collapse;font-size:13px;}
+.sp2-pk-tbl th{padding:8px 10px;text-align:left;font-size:12px;font-weight:500;
+  color:var(--fp-ink-3);background:var(--fp-table-header);white-space:nowrap;}
+.sp2-pk-tbl td{padding:9px 10px;border-top:1px solid var(--fp-stroke-hairline);
+  color:var(--fp-ink-1);vertical-align:middle;}
+.sp2-pk-tbl td.n{font-variant-numeric:tabular-nums;}
+.sp2-pk-tbl td.m{color:var(--fp-ink-3);}
+.sp2-pk-sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px;
+  vertical-align:middle;}
+.sp2-pk-none{padding:18px 12px;font-size:13px;color:var(--fp-ink-3);}
+/* why an order will not go on this truck, said where it was refused */
+.sp2-pk-why{margin:10px 0 0;padding:8px 11px;border-radius:var(--r-md);font-size:12px;
+  line-height:1.5;color:var(--status-failed);
+  background:color-mix(in oklab,var(--status-failed) 8%,var(--fp-surface-1b));}
+/* an order waiting for a truck */
+.sp2-pk-grp{padding:14px 16px 6px;font-size:11px;font-weight:600;letter-spacing:.07em;
+  text-transform:uppercase;color:var(--fp-ink-3);}
+.sp2-pk-card{cursor:grab;}
+.sp2-pk-card.on{opacity:.62;cursor:default;}
+.sp2-pk-win{margin-top:2px;font-size:13px;color:var(--fp-ink-2);font-variant-numeric:tabular-nums;}
+.sp2-pk-wt{margin-top:9px;font-size:13px;color:var(--fp-ink-3);}
+.sp2-pk-wt b{margin-left:5px;font-size:15px;color:var(--fp-ink-1);font-variant-numeric:tabular-nums;}
+.sp2-pk-pals{margin-left:9px;}
+.sp2-pk-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;}
+.sp2-pk-chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;
+  border-radius:9999px;background:var(--chip);font-size:12px;color:var(--fp-ink-1);}
+.sp2-pk-chip i{width:7px;height:7px;border-radius:2px;flex-shrink:0;}
+.sp2-pk-chip b{font-weight:600;font-variant-numeric:tabular-nums;}
+.sp2-pk-foot{display:flex;align-items:center;gap:9px;margin-top:11px;padding-top:10px;
+  border-top:1px solid var(--fp-stroke-hairline);}
+.sp2-pk-id{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
+.sp2-pk-foot .sp2-pill{margin-left:auto;}
+.sp2-ln.over{outline:2px solid var(--primary);outline-offset:-2px;}
+
 /* the rule parts two things that each carry their own outline, so it needs
    air on both sides or it reads as a third edge rather than a divider */
 .sp2-los+.sp2-tools-rule{margin:0 7px;}
@@ -9560,6 +9614,8 @@ function sp2AssetsFor(o) {
 }
 
 function sp2RenderTimeline() {
+  var tl0 = document.getElementById('sp2Tl');
+  if (sp2Los === 'pkg') { tl0.classList.remove('pooled'); return sp2PkOrders(tl0); }
   sp2PoolBtn();
   var orders = sp2Visible();
   var tl = document.getElementById('sp2Tl');
@@ -10887,6 +10943,9 @@ function sp2DriverKeys() {
   if (room && !sp2AvailOrder) sp2FreezeAvail();
   var keys = Object.keys(SP2_DRIVERS).filter(function (k) {
     var d = SP2_DRIVERS[k];
+    // a line of service shows its own trucks and no others
+    var ty = (SP2_TRUCKS[d.truck] || {}).type;
+    if (SP2_LOS_TYPE && SP2_LOS_TYPE[sp2Los] && SP2_LOS_TYPE[sp2Los].indexOf(ty) < 0) return false;
     if (q && (d.name + ' ' + d.truck + ' ' + d.hub).toLowerCase().indexOf(q) < 0) return false;
     // A rig that had room when you arrived keeps its place even once you have
     // filled it — otherwise the card you just loaded disappears from under you.
@@ -17653,7 +17712,12 @@ function sp2LaneFit() {
 }
 
 function sp2RenderLanes() {
-  var keys = sp2DriverKeys(), host = document.getElementById('sp2V2');
+  var host = document.getElementById('sp2V2');
+  // PACKAGED GOODS IS A DIFFERENT TRUCK, NOT A DIFFERENT SCREEN. The column
+  // it fills, and the card inside it, are this planner's; only what a truck
+  // is changes.
+  if (sp2Los === 'pkg') { sp2DrvCounts(0); return sp2PkLanes(host); }
+  var keys = sp2DriverKeys();
   sp2DrvCounts(keys.length);
   sp2RecsCount();
   if (!keys.length) { host.innerHTML = '<div class="sp2-empty">No driver matches that.</div>'; return; }
@@ -18534,9 +18598,605 @@ function sp2LosPick(k) {
   if (k === sp2Los) return;
   sp2Los = k;
   try { localStorage.setItem('sp2Los', k); } catch (e) {}
-  sp2LosDraw();
+  // a line of service is a different fleet and a different column of orders,
+  // so picking one redraws the board, not just the control
+  sp2Driver = null;
+  sp2PkRigSel = null;
+  sp2Render();
 }
 sp2LosDraw();
+
+
+// ══════════════════════════════════════════════════════════
+//  PACKAGED GOODS (Pavan, 2026-12-24: "whatever we had done in load planning
+//  bulk fuel or packaged goods ... you can bring that in when a user clicks
+//  on packaged goods ... but it has to be mapped to this layout").
+//  ────────────────────────────────────────────────────────
+//  The fuel planner plans a tanker: one axis of compartments, one unit of
+//  measure. Packaged goods are two loads on one truck. The bulk goes into
+//  totes that sit in plumbed bays at the front; everything else is freight —
+//  drums, pails and cases on pallets, stacked into the zones behind them in
+//  the order the day will take them off.
+//
+//  So what a truck IS changes, and nothing else does. The column, the card,
+//  the table, the map and the day bar are this screen's, unchanged; only the
+//  drawing and the arithmetic inside them come from the lubes planner, where
+//  they already worked.
+//
+//  The drawing is looked DOWN on, because a pallet has a side of the truck as
+//  well as a place along it.
+// ══════════════════════════════════════════════════════════
+
+// bulk, which rides in a tote. `kind` is what a bay has to be plumbed for:
+// DEF and oil do not share a tote or a bay, since a trace of oil in a DEF
+// tote fails the load.
+var SP2_PK_BULK = [
+  { id:'B-1540', name:'15W-40 CK-4',     sh:'15W-40', kind:'oil', lbgal:7.4, c:'#c2772f' },
+  { id:'B-1030', name:'10W-30',          sh:'10W-30', kind:'oil', lbgal:7.3, c:'#b2893a' },
+  { id:'B-AW46', name:'AW-46 hydraulic', sh:'AW-46',  kind:'oil', lbgal:7.2, c:'#6e8f52' },
+  { id:'B-8090', name:'80W-90 gear',     sh:'80W-90', kind:'oil', lbgal:7.6, c:'#8a6a4a' },
+  { id:'B-DEF',  name:'DEF',             sh:'DEF',    kind:'def', lbgal:9.1, c:'#4a7fa8' }
+];
+// packaged, which rides on a pallet. `per` is how many of that pack make a
+// pallet; `lb` is one of them, full.
+var SP2_PK_SKU = [
+  { id:'D-1540', name:'15W-40 CK-4',     sh:'15W-40', u:'drum', pack:'55 gal drum',     lb:425, per:4,  c:'#c2772f' },
+  { id:'P-1540', name:'15W-40 CK-4',     sh:'15W-40', u:'pail', pack:'5 gal pail',      lb:38,  per:48, c:'#c2772f' },
+  { id:'C-1030', name:'10W-30',          sh:'10W-30', u:'case', pack:'case \u00b7 12 qt', lb:26, per:60, c:'#b2893a' },
+  { id:'D-AW46', name:'AW-46 hydraulic', sh:'AW-46',  u:'drum', pack:'55 gal drum',     lb:410, per:4,  c:'#6e8f52' },
+  { id:'C-GRS',  name:'Lithium grease',  sh:'Grease', u:'case', pack:'case \u00b7 10 tubes', lb:18, per:80, c:'#7a6a86' },
+  { id:'C-DEF',  name:'DEF',             sh:'DEF',    u:'case', pack:'case \u00b7 2\u00d72.5 gal', lb:44, per:48, c:'#4a7fa8' },
+  { id:'D-COOL', name:'Coolant 50/50',   sh:'Coolant',u:'drum', pack:'55 gal drum',     lb:470, per:4,  c:'#5f8fa0' }
+];
+// a cube is a portable tank the customer keeps on site. It is not plumbed
+// into the truck: it is freight that happens to hold product, craned on at
+// the yard and craned off at the stop, so it rides on an open deck and takes
+// a whole zone. `tare` is the empty cube.
+var SP2_PK_CUBES = [
+  { id:'FC-250',  name:'250 gal cube',   sh:'250 gal',   gal:250,  tare:480,  comps:1, zones:1, c:'#6b7a8f' },
+  { id:'FC-500',  name:'500 gal cube',   sh:'500 gal',   gal:500,  tare:900,  comps:2, zones:1, c:'#6b7a8f' },
+  { id:'FC-1000', name:'1,000 gal cube', sh:'1,000 gal', gal:1000, tare:1650, comps:2, zones:2, c:'#6b7a8f' }
+];
+var SP2_PK_DRV = {
+  'FB-21':{ name:'Marcus Webb',   shift:'e6' }, 'BX-07':{ name:'Arpita Shah',   shift:'e5' },
+  'FB-22':{ name:'Linh Tran',     shift:'l7' }, 'BX-08':{ name:'Diego Fuentes', shift:'e6' },
+  'FB-25':{ name:'Yusuf Demir',   shift:'l8' }, 'VN-03':{ name:'Grace Okoro',   shift:'l7' }
+};
+// every order is already a delivery order: the dispatcher is not creating
+// them here, they are deciding which truck carries which, and in what order
+// it comes off. `bulk` rides in totes, `pkg` on pallets.
+var SP2_PK_ORDERS = [
+  { id:'D-6104221', ship:'Rocky Ridge Quarry \u2014 Pit 3', win:[360,540],
+    bulk:[{ p:'B-1540', gal:420 }], pkg:[{ s:'D-1540', q:6 }, { s:'C-GRS', q:40 }] },
+  { id:'D-6104235', ship:'Northline Freight \u2014 Yard A', win:[390,600],
+    bulk:[{ p:'B-1540', gal:500 }, { p:'B-DEF', gal:265 }], pkg:[] },
+  { id:'D-6104240', ship:'Caldera Mining \u2014 Shop', win:[420,660],
+    bulk:[{ p:'B-AW46', gal:330 }], pkg:[{ s:'D-AW46', q:8 }] },
+  { id:'D-6104248', ship:'Summit Ag Co-op \u2014 Main', win:[450,630],
+    bulk:[], pkg:[{ s:'C-1030', q:120 }, { s:'P-1540', q:60 }] },
+  { id:'D-6104253', ship:'Harbor Transit \u2014 Depot 2', win:[480,720],
+    bulk:[{ p:'B-DEF', gal:500 }], pkg:[{ s:'C-DEF', q:48 }] },
+  { id:'D-6104258', ship:'Sierra Grading \u2014 Laydown yard', win:[510,690],
+    cube:{ s:'FC-500' }, bulk:[{ p:'B-DEF', gal:265 }], pkg:[] },
+  { id:'D-6104261', ship:'Granite Works \u2014 Plant 1', win:[540,780],
+    bulk:[{ p:'B-8090', gal:265 }], pkg:[{ s:'D-COOL', q:4 }] },
+  { id:'D-6104266', ship:'Pinecrest Logistics \u2014 Hub', win:[570,750],
+    bulk:[], pkg:[{ s:'C-1030', q:180 }, { s:'C-GRS', q:160 }] },
+  { id:'D-6104272', ship:'Westfork Ready-Mix \u2014 Batch 4', win:[600,840],
+    bulk:[{ p:'B-1540', gal:265 }], pkg:[{ s:'P-1540', q:96 }] },
+  { id:'D-6104275', ship:'Ironwood Precast \u2014 Yard 2', win:[630,840],
+    cube:{ s:'FC-250' }, bulk:[], pkg:[{ s:'C-GRS', q:40 }] },
+  { id:'D-6104280', ship:'Alder Creek Farms \u2014 Barn', win:[660,900],
+    bulk:[{ p:'B-1030', gal:330 }], pkg:[{ s:'C-1030', q:60 }] },
+  { id:'D-6104288', ship:'Copperline Rail \u2014 Siding 7', win:[720,960],
+    bulk:[], pkg:[{ s:'D-1540', q:12 }, { s:'D-COOL', q:8 }] },
+  { id:'D-6104295', ship:'Bluestem Trucking \u2014 Wash bay', win:[780,960],
+    bulk:[{ p:'B-AW46', gal:265 }], pkg:[{ s:'C-GRS', q:80 }] },
+  // a real day stacks: three more ship-tos all want their drop at 10:00
+  { id:'D-6104301', ship:'Lakeshore Marine \u2014 Fuel dock', win:[600,840],
+    bulk:[{ p:'B-1540', gal:330 }], pkg:[{ s:'C-GRS', q:24 }] },
+  { id:'D-6104302', ship:'Verdant Landscaping \u2014 Depot', win:[600,780],
+    bulk:[], pkg:[{ s:'C-1030', q:90 }, { s:'D-AW46', q:4 }] },
+  { id:'D-6104303', ship:'Stonebridge Concrete \u2014 Plant 2', win:[600,900],
+    bulk:[{ p:'B-DEF', gal:265 }], pkg:[{ s:'P-1540', q:48 }] }
+];
+// where each of them is, so the map puts them on the earth like every other
+// stop on this screen
+var SP2_PK_ADDR = {
+  'Rocky Ridge Quarry \u2014 Pit 3':'4180 Quarry Rd, Golden, CO 80403',
+  'Northline Freight \u2014 Yard A':'920 Yosemite St, Denver, CO 80230',
+  'Caldera Mining \u2014 Shop':'77 Caldera Way, Idaho Springs, CO 80452',
+  'Summit Ag Co-op \u2014 Main':'1215 County Rd 23, Brighton, CO 80603',
+  'Harbor Transit \u2014 Depot 2':'3300 Havana St, Aurora, CO 80010',
+  'Sierra Grading \u2014 Laydown yard':'88 Sierra Loop, Commerce City, CO 80022',
+  'Granite Works \u2014 Plant 1':'560 Granite Pkwy, Arvada, CO 80002',
+  'Pinecrest Logistics \u2014 Hub':'7401 Pinecrest Ave, Henderson, CO 80640',
+  'Westfork Ready-Mix \u2014 Batch 4':'210 Westfork Dr, Lakewood, CO 80215',
+  'Ironwood Precast \u2014 Yard 2':'1902 Ironwood St, Thornton, CO 80229',
+  'Alder Creek Farms \u2014 Barn':'14400 Alder Creek Rd, Platteville, CO 80651',
+  'Copperline Rail \u2014 Siding 7':'455 Rail Yard Rd, Commerce City, CO 80022',
+  'Bluestem Trucking \u2014 Wash bay':'6100 Washington St, Denver, CO 80216',
+  'Lakeshore Marine \u2014 Fuel dock':'3800 Marina Dr, Aurora, CO 80013',
+  'Verdant Landscaping \u2014 Depot':'980 Depot St, Westminster, CO 80031',
+  'Stonebridge Concrete \u2014 Plant 2':'77 Batch Plant Rd, Brighton, CO 80601'
+};
+
+function sp2PkBulk(id){ return SP2_PK_BULK.filter(function(b){return b.id===id;})[0]; }
+function sp2PkSku(id){  return SP2_PK_SKU.filter(function(p){return p.id===id;})[0]; }
+function sp2PkCube(id){ return SP2_PK_CUBES.filter(function(c){return c.id===id;})[0]; }
+function sp2PkRig(id){  return SP2_PKG_RIGS.filter(function(t){return t.id===id;})[0]; }
+function sp2PkOrd(id){  return SP2_PK_ORDERS.filter(function(o){return o.id===id;})[0]; }
+function sp2PkPal(q, per){ return Math.ceil(q / per); }
+
+// what an order weighs, and what it takes up
+function sp2PkLb(o) {
+  var lb = 0;
+  o.bulk.forEach(function (l) { lb += l.gal * sp2PkBulk(l.p).lbgal; });
+  o.pkg.forEach(function (l) { lb += l.q * sp2PkSku(l.s).lb; });
+  if (o.cube) lb += sp2PkCube(o.cube.s).tare;   // the cube travels empty
+  return Math.round(lb);
+}
+function sp2PkGalOf(o){ return o.bulk.reduce(function(a,l){return a+l.gal;},0); }
+function sp2PkPals(o){
+  return o.pkg.reduce(function(a,l){return a+sp2PkPal(l.q, sp2PkSku(l.s).per);},0);
+}
+
+// ── Fitting a set of orders onto a truck ──────────────────
+//  Three things have to be true at once, and each fails in a way the
+//  dispatcher can act on, so each gets its own sentence rather than one
+//  "will not fit":
+//    1. every gallon of bulk has a bay plumbed for it
+//    2. every pallet has a position
+//    3. the whole thing is inside the truck's payload
+//  The packaged goods go into the zones in DELIVERY ORDER, last stop first:
+//  the first drop of the day has to be the one nearest the door.
+function sp2PkPlan(t, ids) {
+  var ords = (ids || []).map(sp2PkOrd).filter(Boolean);
+  var out = { bays:[], lb:0, gal:0, pals:0, cubes:0, ok:true, why:null };
+  var run = ords.slice().sort(function (a, b) { return a.win[0] - b.win[0]; });
+  run.forEach(function (o, i) { o._stop = i + 1; });
+
+  // 1 — bulk into bays
+  out.bays = t.bays.map(function (b, i) { return { i:i, s:b.s, t:b.t, p:null, gal:0 }; });
+  var need = {};
+  ords.forEach(function (o) { o.bulk.forEach(function (l) {
+    need[l.p] = (need[l.p] || 0) + l.gal; }); });
+  var prods = Object.keys(need).sort(function (a, b) { return need[b] - need[a]; });
+  for (var k = 0; k < prods.length && out.ok; k++) {
+    var prod = sp2PkBulk(prods[k]), left = need[prods[k]];
+    out.gal += left;
+    while (left > 0.5) {
+      var free = out.bays.filter(function (b) { return !b.p && b.t === prod.kind; })[0];
+      if (!free) {
+        var rated = t.bays.filter(function (b) { return b.t === prod.kind; }).length;
+        out.ok = false;
+        out.why = rated === 0
+          ? t.id + ' has no ' + (prod.kind === 'def' ? 'DEF-rated' : 'oil') + ' tote bay, and ' +
+            prod.name + ' cannot travel in one that is not.'
+          : t.id + ' has ' + rated + ' bay' + (rated === 1 ? '' : 's') + ' for ' +
+            (prod.kind === 'def' ? 'DEF' : 'oil') + ', and this load needs more than that.';
+        break;
+      }
+      free.p = prods[k];
+      free.gal = Math.min(free.s, left);
+      left -= free.gal;
+    }
+  }
+
+  // 2 — the deck, zone by zone, last stop nearest the cab. A cube is craned
+  //     on and off, so it takes whole zones to itself and will not go in a
+  //     box. Pallets fill what the cubes leave.
+  var want = [];
+  run.slice().reverse().forEach(function (o) {
+    if (o.cube) want.push({ k:'cube', c:sp2PkCube(o.cube.s), stop:o._stop, ord:o.id });
+    o.pkg.forEach(function (l) {
+      var p = sp2PkSku(l.s), left = l.q;
+      for (var i = 0; i < sp2PkPal(l.q, p.per); i++) {
+        var q = Math.min(p.per, left); left -= q;
+        want.push({ k:'pal', s:l.s, q:q, stop:o._stop, ord:o.id });
+      }
+    });
+  });
+  out.pals  = want.filter(function (x) { return x.k === 'pal'; }).length;
+  out.cubes = want.filter(function (x) { return x.k === 'cube'; }).length;
+
+  if (out.ok && out.cubes && !t.flat) {
+    out.ok = false;
+    out.why = t.id + ' is a ' + t.body.split(' \u00b7 ')[0].toLowerCase() +
+      ', and a cube is craned on from the side, onto an open deck.';
+  }
+
+  out.grid = [];
+  for (var z = 0; z < t.zones; z++) out.grid.push({ k:'pal', a:null, b:null });
+  if (out.ok) {
+    var zi = 0, si = 0;
+    for (var w = 0; w < want.length; w++) {
+      var it = want[w];
+      if (it.k === 'cube') {
+        if (si > 0) { zi++; si = 0; }            // a cube starts a zone of its own
+        if (zi + it.c.zones > t.zones) {
+          out.ok = false;
+          out.why = t.id + ' has ' + t.zones + ' zones, and this load leaves none clear for the ' +
+            it.c.name + ', which rides on ' +
+            (it.c.zones === 1 ? 'a zone of its own.' : it.c.zones + ' zones of its own.');
+          break;
+        }
+        out.grid[zi] = { k:'cube', c:it.c, stop:it.stop, ord:it.ord, span:it.c.zones };
+        for (var sp = 1; sp < it.c.zones; sp++) out.grid[zi + sp] = { k:'span' };
+        zi += it.c.zones; si = 0;
+      } else {
+        if (zi >= t.zones) {
+          out.ok = false;
+          out.why = t.id + ' runs out of deck: ' + out.pals + ' pallet' +
+            (out.pals === 1 ? '' : 's') + ' will not fit in what its ' + t.zones +
+            ' zones have left' + (out.cubes ? ' beside the cube.' : '.');
+          break;
+        }
+        out.grid[zi][si ? 'b' : 'a'] = it;
+        si++; if (si === 2) { zi++; si = 0; }
+      }
+    }
+  }
+
+  // 3 — payload. Packaged runs out of weight long before it runs out of deck.
+  out.lb = ords.reduce(function (a, o) { return a + sp2PkLb(o); }, 0);
+  if (out.ok && out.lb > t.payload) {
+    out.ok = false;
+    out.why = 'it would put ' + t.id + ' ' + (out.lb - t.payload).toLocaleString() +
+      ' lb over its ' + t.payload.toLocaleString() + ' lb payload.';
+  }
+  out.run = run;
+  return out;
+}
+var SP2_PK_PLAN = {};          // order id -> rig id
+var sp2PkRigSel = null;        // the rig being planned
+function sp2PkIds(id) {
+  return SP2_PK_ORDERS.filter(function (o) { return SP2_PK_PLAN[o.id] === id; })
+                      .map(function (o) { return o.id; });
+}
+function sp2PkLanePlan(id) { return sp2PkPlan(sp2PkRig(id), sp2PkIds(id)); }
+
+// ── The truck, looked down on ─────────────────────────────
+//  A pallet has a side of the truck as well as a place along it, so this
+//  drawing is a plan view where the fuel planner's is an elevation. The
+//  geometry and the palette are the lubes planner's, unchanged.
+var SP2_PKV = {
+  cab:176,     // nose to the back of the cab
+  gap:28,      // the bare frame you can see between cab and deck
+  cell:124,    // one position, along the truck
+  tail:16,     // deck behind the last position
+  across:170,  // the deck, across the truck
+  out:13,      // how far a wheel stands outside the body
+  tag:26,      // the band above the deck that names its two halves
+  zlab:24      // the band below it that names the zones
+};
+var SP2_PKC = { shell:'#E0E0DF', divider:'#878686', frame:'#303436', dark:'#242425',
+                chassis:'#878686', marker:'#FE8F04', hub:'#8B8A8A' };
+
+function sp2PkWheel(cx, yTop, yBot) {
+  var w = 34, h = 14;
+  return '<rect x="' + (cx - w / 2) + '" y="' + (yTop - SP2_PKV.out + 1) + '" width="' + w +
+         '" height="' + h + '" rx="3" fill="' + SP2_PKC.dark + '"/>' +
+         '<rect x="' + (cx - w / 2) + '" y="' + (yBot - 1) + '" width="' + w +
+         '" height="' + h + '" rx="3" fill="' + SP2_PKC.dark + '"/>';
+}
+
+function sp2PkDeck(t, p) {
+  var V = SP2_PKV, C = SP2_PKC, E = sp2Esc;
+  var bayCols = Math.ceil(t.bays.length / 2), cols = bayCols + t.zones;
+  var across = V.across, yTop = V.tag + V.out, yBot = yTop + across;
+  var deckX = V.cab + V.gap, deckLen = cols * V.cell + V.tail;
+  var W = deckX + deckLen, H = yBot + V.out + V.zlab;
+  var cabW = across * 0.94, cabY = yTop + (across - cabW) / 2;
+
+  // the frame, under everything
+  var g = [yTop + across * 0.30 - 4, yTop + across * 0.70 - 4].map(function (y) {
+    return '<rect x="' + (V.cab * 0.42) + '" y="' + y + '" width="' +
+      (W - V.cab * 0.42 - 6) + '" height="8" rx="2" fill="' + C.chassis + '"/>';
+  }).join('');
+
+  // the wheels: steer, the drive pair, and the bogies under the deck
+  g += sp2PkWheel(48, yTop, yBot) +
+       sp2PkWheel(V.cab - 64, yTop, yBot) + sp2PkWheel(V.cab - 30, yTop, yBot) +
+       sp2PkWheel(W - 122, yTop, yBot) + sp2PkWheel(W - 70, yTop, yBot);
+
+  // the cab
+  g += '<rect x="0" y="' + (cabY - 5) + '" width="13" height="' + (cabW + 10) +
+         '" rx="4" fill="' + C.frame + '"/>' +
+       '<rect x="9" y="' + cabY + '" width="' + (V.cab - 9) + '" height="' + cabW +
+         '" rx="16" fill="' + C.shell + '"/>' +
+       '<rect x="30" y="' + (cabY + 8) + '" width="22" height="' + (cabW - 16) +
+         '" rx="6" fill="' + C.dark + '"/>' +
+       '<rect x="37" y="' + (cabY - 16) + '" width="9" height="18" rx="2" fill="' + C.dark + '"/>' +
+       '<rect x="37" y="' + (cabY + cabW - 2) + '" width="9" height="18" rx="2" fill="' + C.dark + '"/>' +
+       '<rect x="' + (V.cab - 54) + '" y="' + (cabY + 4) + '" width="2.5" height="' + (cabW - 8) +
+         '" rx="1" fill="' + C.divider + '" opacity=".75"/>' +
+       '<circle cx="' + (V.cab - 30) + '" cy="' + (cabY + 14) + '" r="7" fill="' + C.divider + '"/>' +
+       '<rect x="15" y="' + (cabY + 4) + '" width="11" height="9" rx="2" fill="' + C.divider + '"/>' +
+       '<rect x="15" y="' + (cabY + cabW - 13) + '" width="11" height="9" rx="2" fill="' + C.divider + '"/>';
+
+  // the deck, and the marker lamps at its four corners
+  g += '<rect x="' + deckX + '" y="' + yTop + '" width="' + deckLen + '" height="' + across +
+       '" rx="10" fill="' + C.shell + '"/>';
+  [[deckX + 12, yTop - 4], [deckX + 12, yBot - 1],
+   [W - 26, yTop - 4], [W - 26, yBot - 1]].forEach(function (m) {
+    g += '<rect x="' + m[0] + '" y="' + m[1] + '" width="14" height="5" rx="2" fill="' + C.marker + '"/>';
+  });
+
+  // a place on the deck
+  var pad = 7, gap = 5, rowH = (across - pad * 2 - gap) / 2, cw = V.cell - gap;
+  function cell(col, row, fill, body, bay) {
+    var x = deckX + col * V.cell + gap, y = yTop + pad + row * (rowH + gap);
+    return '<rect x="' + x + '" y="' + y + '" width="' + cw + '" height="' + rowH +
+      '" rx="' + (bay ? 10 : 5) + '" fill="' + (fill || '#F3F2F0') + '"' +
+      (fill ? '' : ' stroke="' + C.divider + '" stroke-width="1.5" stroke-dasharray="' +
+        (bay ? '6 5' : '0') + '" stroke-opacity="' + (bay ? '.8' : '.35') + '"') + '/>' +
+      body(x + cw / 2, y + rowH / 2);
+  }
+  // a cube stands the full depth of the deck, across however many zones it takes
+  function zcell(col, span, fill, body) {
+    span = span || 1;
+    var x = deckX + col * V.cell + gap, y = yTop + pad,
+        w = span * V.cell - gap, h = across - pad * 2;
+    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h +
+      '" rx="8" fill="' + fill + '" stroke="' + C.divider +
+      '" stroke-width="1.5" stroke-opacity=".5"/>' + body(x + w / 2, y + h / 2);
+  }
+  function wash(c) { return 'color-mix(in srgb,' + c + ' 26%,#EDECEA)'; }
+  function txt(cx, cy, down, right, cls, body) {
+    return '<text x="' + (cx + right) + '" y="' + (cy + down) + '" class="' + cls + '">' +
+      body + '</text>';
+  }
+
+  // the tote bays, two across
+  t.bays.forEach(function (b, i) {
+    var f = p.bays[i] || {}, pr = f.p ? sp2PkBulk(f.p) : null;
+    g += cell(Math.floor(i / 2), i % 2, pr ? wash(pr.c) : null, function (cx, cy) {
+      return pr
+        ? txt(cx, cy, -12, 0, 'sp2-pk-p', E(pr.sh)) +
+          txt(cx, cy, 14, 0, 'sp2-pk-q', f.gal.toLocaleString() + ' gal')
+        : txt(cx, cy, -9, 0, 'sp2-pk-p empty', 'Empty') +
+          txt(cx, cy, 15, 0, 'sp2-pk-c', b.s.toLocaleString() + ' gal \u00b7 ' +
+            (b.t === 'def' ? 'DEF' : 'OIL'));
+    }, true);
+  });
+
+  // the zones behind them: a cube takes a whole one, pallets take positions
+  for (var z = 0; z < t.zones; z++) {
+    var zn = (p.grid || [])[z];
+    if (zn && zn.k === 'span') continue;
+    if (zn && zn.k === 'cube') {
+      g += (function (zn) {
+        return zcell(bayCols + z, zn.span, wash(zn.c.c), function (cx, cy) {
+          return txt(cx, cy, -(across - pad * 2) / 2 + 15,
+                     -((zn.span || 1) * V.cell - gap) / 2 + 24, 'sp2-pk-c', 'S' + zn.stop) +
+            txt(cx, cy, -11, 0, 'sp2-pk-p', E(zn.c.sh)) +
+            txt(cx, cy, 16, 0, 'sp2-pk-q', 'cube');
+        });
+      })(zn);
+      continue;
+    }
+    for (var r = 0; r < 2; r++) {
+      g += (function (it, z, r) {
+        var sk = it ? sp2PkSku(it.s) : null;
+        return cell(bayCols + z, r, sk ? wash(sk.c) : null, function (cx, cy) {
+          return sk
+            ? txt(cx, cy, -rowH / 2 + 15, -cw / 2 + 24, 'sp2-pk-c', 'S' + it.stop) +
+              txt(cx, cy, -7, 0, 'sp2-pk-p', E(sk.sh)) +
+              txt(cx, cy, 19, 0, 'sp2-pk-q', it.q.toLocaleString() + ' \u00d7 ' + E(sk.u))
+            : txt(cx, cy, 0, 0, 'sp2-pk-p empty', 'Empty');
+        }, false);
+      })(zn ? (r ? zn.b : zn.a) : null, z, r);
+    }
+  }
+
+  // what each half of the deck is for, and the zones named
+  if (bayCols) g += '<text x="' + (deckX + bayCols * V.cell / 2) + '" y="' + (V.tag / 2 + 2) +
+    '" class="sp2-pk-tag">Tote bays</text>';
+  g += '<text x="' + (deckX + bayCols * V.cell + t.zones * V.cell / 2) + '" y="' +
+    (V.tag / 2 + 2) + '" class="sp2-pk-tag">Zones \u00b7 last stop first</text>';
+  for (var i = 0; i < t.zones; i++) {
+    var zz = (p.grid || [])[i];
+    var full = !!zz && (zz.k === 'cube' || zz.k === 'span' || (zz.a && zz.b));
+    g += '<text x="' + (deckX + (bayCols + i) * V.cell + V.cell / 2) + '" y="' +
+      (yBot + V.out + 12) + '" class="sp2-pk-z' + (full ? ' full' : '') + '">Z' + (i + 1) + '</text>';
+  }
+
+  return '<svg class="sp2-pk-sv" viewBox="0 0 ' + W + ' ' + H + '" ' +
+    'preserveAspectRatio="xMidYMid meet" role="img" aria-label="' +
+    E(t.id) + ' from above">' + g + '</svg>';
+}
+
+// how a line rides. Quantity carries the count and its unit and nothing else,
+// so the pallets, the zones and the compartments live here instead.
+function sp2PkRidesCube(c) {
+  return 'Asset \u00b7 ' + c.zones + ' zone' + (c.zones === 1 ? '' : 's') +
+    ' \u00b7 ' + c.comps + ' compartment' + (c.comps === 1 ? '' : 's');
+}
+function sp2PkRidesPkg(l) {
+  var s = sp2PkSku(l.s), np = sp2PkPal(l.q, s.per), k = sp2Esc(s.pack);
+  return k.charAt(0).toUpperCase() + k.slice(1) + ' \u00b7 ' + np + ' pallet' + (np === 1 ? '' : 's');
+}
+// Stop, Product, Rides as, Quantity, UOM, Weight - the screen's own column
+// order, with weight where gallons would be on a tanker.
+function sp2PkTable(p) {
+  if (!p.run.length)
+    return '<div class="sp2-pk-none">Nothing loaded yet \u2014 drag an order onto this truck.</div>';
+  var rows = '';
+  p.run.forEach(function (o) {
+    if (o.cube) {
+      var c = sp2PkCube(o.cube.s);
+      rows += '<tr><td class="n">' + o._stop + '</td><td><span class="sp2-pk-sw" style="background:' +
+        c.c + '"></span>' + sp2Esc(c.name) + '</td><td class="m">' + sp2PkRidesCube(c) + '</td>' +
+        '<td class="n">1</td><td class="n">EA</td><td class="n m">' +
+        c.tare.toLocaleString() + ' lb</td></tr>';
+    }
+    o.bulk.forEach(function (l) {
+      var b = sp2PkBulk(l.p);
+      rows += '<tr><td class="n">' + o._stop + '</td><td><span class="sp2-pk-sw" style="background:' +
+        b.c + '"></span>' + sp2Esc(b.name) + '</td><td class="m">Bulk \u00b7 tote' +
+        (o.cube ? ' \u2192 cube' : '') + '</td>' +
+        '<td class="n">' + l.gal.toLocaleString() + '</td><td class="n">GAL</td><td class="n m">' +
+        Math.round(l.gal * b.lbgal).toLocaleString() + ' lb</td></tr>';
+    });
+    o.pkg.forEach(function (l) {
+      var s = sp2PkSku(l.s);
+      rows += '<tr><td class="n">' + o._stop + '</td><td><span class="sp2-pk-sw" style="background:' +
+        s.c + '"></span>' + sp2Esc(s.name) + '</td><td class="m">' + sp2PkRidesPkg(l) + '</td>' +
+        '<td class="n">' + l.q.toLocaleString() + '</td><td class="n">EA</td><td class="n m">' +
+        (l.q * s.lb).toLocaleString() + ' lb</td></tr>';
+    });
+  });
+  return '<table class="sp2-pk-tbl"><thead><tr><th>Stop</th><th>Product</th><th>Rides as</th>' +
+    '<th>Quantity</th><th>UOM</th><th>Weight</th></tr></thead><tbody>' + rows + '</tbody></table>';
+}
+
+function sp2Esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                  .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function sp2PkPct(t, p) { return Math.min(100, Math.round(p.lb / t.payload * 100)); }
+// the fill bands this screen already uses: under 40 red, 40-80 orange, 80+ green
+function sp2PkBand(pc) { return pc >= 80 ? 'ok' : pc >= 40 ? 'mid' : 'low'; }
+
+// ── The column of rigs ────────────────────────────────────
+function sp2PkPick(id) {
+  sp2PkRigSel = sp2PkRigSel === id ? null : id;
+  sp2Render();
+}
+function sp2PkDragGo(ev, oid) {
+  sp2PkDrag = oid;
+  try { ev.dataTransfer.setData('text/plain', oid); ev.dataTransfer.effectAllowed = 'move'; } catch (e) {}
+}
+var sp2PkDrag = null;
+function sp2PkOver(ev) { ev.preventDefault(); ev.currentTarget.classList.add('over'); }
+function sp2PkLeave(ev) { ev.currentTarget.classList.remove('over'); }
+function sp2PkDrop(ev, id) {
+  ev.preventDefault(); ev.stopPropagation();
+  ev.currentTarget.classList.remove('over');
+  var oid = sp2PkDrag; sp2PkDrag = null;
+  if (!oid) return;
+  // nothing is put on a truck that cannot take it, and the refusal says why
+  var t = sp2PkRig(id), test = sp2PkPlan(t, sp2PkIds(id).concat([oid]));
+  if (!test.ok) { sp2Toast(test.why, 'bad'); return; }
+  SP2_PK_PLAN[oid] = id;
+  sp2PkRigSel = id;
+  sp2Render();
+}
+function sp2PkTake(oid) { delete SP2_PK_PLAN[oid]; sp2Render(); }
+
+function sp2PkLanes(host) {
+  host.classList.toggle('focus', Boolean(sp2PkRigSel));
+  host.style.paddingBottom = '';
+  host.innerHTML = SP2_PKG_RIGS.map(sp2PkLaneHtml).join('');
+}
+
+function sp2PkLaneHtml(t) {
+  var open = sp2PkRigSel === t.id, d = SP2_PK_DRV[t.id] || { name:'Unassigned', shift:'e6' };
+  var p = sp2PkLanePlan(t.id), pc = sp2PkPct(t, p), mine = p.run;
+  var head =
+    '<div class="sp2-ln-truck">' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+        '<rect x="1" y="3" width="15" height="13"/>' +
+        '<polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>' +
+        '<circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
+      '<span class="sp2-ln-comps" title="' + sp2Esc(t.body) + ' \u00b7 ' + t.zones + ' zones \u00b7 ' +
+        t.bays.length + ' tote bays">' + sp2Esc(t.body) + ' \u00b7 ' + t.zones + ' zones</span>' +
+      (mine.length ? '<span class="sp2-ln-orders">' + mine.length + ' order' +
+        (mine.length === 1 ? '' : 's') + '</span>' : '') +
+      '<span class="sp2-pk-room ' + sp2PkBand(pc) + '">' + pc + '%</span>' +
+      '<span class="sp2-pk-room-s">of payload \u00b7 ' +
+        Math.max(0, t.payload - p.lb).toLocaleString() + ' lb free</span>' +
+    '</div>';
+
+  if (!open) {
+    return '<div class="sp2-ln ' + (mine.length ? 'on-duty' : 'off-duty') + '" ' +
+        'ondragover="sp2PkOver(event)" ondragleave="sp2PkLeave(event)" ' +
+        'ondrop="sp2PkDrop(event,\'' + t.id + '\')" ' +
+        'onclick="sp2PkPick(\'' + t.id + '\')">' +
+      '<div class="sp2-ln-row">' +
+        '<div class="sp2-ln-truck-id">' + sp2Esc(t.id) + '</div>' +
+        '<div class="sp2-ln-name">' + sp2Esc(d.name) + '</div>' +
+        head +
+      '</div></div>';
+  }
+
+  return '<div class="sp2-ln on on-duty" ' +
+      'ondragover="sp2PkOver(event)" ondragleave="sp2PkLeave(event)" ' +
+      'ondrop="sp2PkDrop(event,\'' + t.id + '\')" ' +
+      'onclick="sp2PkPick(\'' + t.id + '\')">' +
+    '<div class="sp2-ln-row v2">' +
+      '<div class="sp2-ln-day">' +
+        '<div class="sp2-v2-bar">' +
+          '<span class="sp2-v2-drv"><b>' + sp2Esc(t.id) + '</b></span>' +
+          '<span class="sp2-v2-bar-div"></span>' +
+          '<span class="sp2-v2-drv">' + sp2Esc(d.name) + '</span>' +
+          '<span class="sp2-v2-bar-r">' + sp2ShiftLabel(d.shift) + '</span>' +
+        '</div>' +
+        head +
+        '<div class="sp2-two">' +
+          '<div class="sp2-v2-art"><div class="sp2-rig-box">' +
+            '<div class="sp2-rig-mid">' + sp2PkDeck(t, p) + '</div>' +
+          '</div></div>' +
+          '<div class="sp2-two-row"><div class="sp2-two-l plan">' +
+            sp2PkTable(p) +
+          '</div></div>' +
+          (p.why ? '<div class="sp2-pk-why">' + sp2Esc(p.why) + '</div>' : '') +
+        '</div>' +
+      '</div>' +
+    '</div></div>';
+}
+
+// ── The orders this line of service has to place ──────────
+function sp2PkOrdHtml(o) {
+  var on = SP2_PK_PLAN[o.id];
+  var lines = []
+    .concat(o.cube ? [{ c:sp2PkCube(o.cube.s).c, t:sp2PkCube(o.cube.s).sh, q:'1 \u00d7 cube' }] : [])
+    .concat(o.bulk.map(function (l) {
+      var b = sp2PkBulk(l.p);
+      return { c:b.c, t:b.sh, q:l.gal.toLocaleString() + ' gal' };
+    }))
+    .concat(o.pkg.map(function (l) {
+      var s = sp2PkSku(l.s);
+      return { c:s.c, t:s.sh, q:l.q.toLocaleString() + ' \u00d7 ' + s.u };
+    }));
+  return '<div class="sp2-card sp2-pk-card' + (on ? ' on' : '') + '" draggable="' + (on ? 'false' : 'true') +
+      '" ondragstart="sp2PkDragGo(event,\'' + o.id + '\')">' +
+    '<div class="sp2-card-h"><span class="sp2-card-t">' + sp2Esc(o.ship) + '</span></div>' +
+    '<div class="sp2-pk-win">' + sp2Clock(o.win[0]) + ' \u2013 ' + sp2Clock(o.win[1]) + '</div>' +
+    '<div class="sp2-pk-wt">Total weight <b>' + sp2PkLb(o).toLocaleString() + ' lb</b>' +
+      (sp2PkPals(o) ? '<span class="sp2-pk-pals">' + sp2PkPals(o) + ' pallet' +
+        (sp2PkPals(o) === 1 ? '' : 's') + '</span>' : '') + '</div>' +
+    '<div class="sp2-pk-chips">' + lines.map(function (l) {
+      return '<span class="sp2-pk-chip"><i style="background:' + l.c + '"></i>' +
+        sp2Esc(l.t) + '<b>' + l.q + '</b></span>';
+    }).join('') + '</div>' +
+    '<div class="sp2-pk-foot"><span class="sp2-pk-id">' + o.id + '</span>' +
+      (on
+        ? '<span class="sp2-pill sp2-pill-planned">On ' + on + '</span>' +
+          '<button class="sp2-btn ghost sm" onclick="event.stopPropagation();sp2PkTake(\'' + o.id + '\')">Take off</button>'
+        : '<span class="sp2-pill sp2-pill-unplanned">Unassigned</span>') +
+    '</div></div>';
+}
+function sp2PkOrders(tl) {
+  tl.classList.add('sp2-flow');
+  tl.style.padding = '0';
+  var left = SP2_PK_ORDERS.filter(function (o) { return !SP2_PK_PLAN[o.id]; });
+  var done = SP2_PK_ORDERS.filter(function (o) { return SP2_PK_PLAN[o.id]; });
+  tl.innerHTML =
+    '<div class="sp2-pk-grp">Order by time sequence</div>' +
+    left.map(sp2PkOrdHtml).join('') +
+    (done.length ? '<div class="sp2-pk-grp">On a truck</div>' + done.map(sp2PkOrdHtml).join('') : '');
+  var c = document.getElementById('sp2OrdCount');
+  if (c) c.textContent = SP2_PK_ORDERS.length;
+}
+
+// THE BOARD OPENS ON THE LINE IT WAS LEFT ON. Its first render runs higher up
+// this file, before the lines of service exist, so it always draws fuel; and
+// the render at the foot only fires when the date field is empty, which it is
+// not when the browser restores it on a reload. Without this, a reload on
+// packaged goods came back showing twenty tankers under a Packaged goods tab.
+sp2Render();
 
 // the header arrows move the day
 function sp2Shift(n){ sp2ShiftDay(n); }
