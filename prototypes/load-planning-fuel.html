@@ -3082,9 +3082,20 @@ select.sp2-dt-c{padding-right:26px;
    right. The wrapper keeps its margin everywhere else. */
 .sp2-v2-bar .sp2-hv{margin-top:0;}
 /* A shut lane IS its bar: no card under it, so the bar carries the lane's own
-   outline and hover, and its readings sit where the open rig's tools do. */
-.sp2-ln.shut{padding:0;border:none;background:none;box-shadow:none;}
-.sp2-ln.shut .sp2-v2-bar{margin-bottom:0;cursor:pointer;min-height:48px;}
+   outline and hover, and its readings sit where the open rig's tools do.
+   THE LANE KEEPS ITS OWN PADDING (Pavan, 2026-12-24: "before the changes, the
+   spacing and the width padding everything was fine. Why did this change
+   happen?"). It was right: `.sp2-ln` has no border and no background of its
+   own - the card look was always on the boxes inside it - so stripping those
+   from a shut lane did nothing except throw away its padding, which was doing
+   all the work. That 6px/16px is the 16px the cards are inset from the
+   column's edge and the 12px of air between one card and the next, and
+   without it the bars ran edge to edge and sat flush against each other.
+   The bar inside takes the card's own box: the same rim and fill it always
+   had, the larger radius a card uses, and 12px of padding where the card had
+   10 - the nearest value on the 4px scale, two pixels nobody can see. */
+.sp2-ln.shut .sp2-v2-bar{margin-bottom:0;cursor:pointer;min-height:48px;
+  padding:12px;border-radius:var(--r-lg);}
 .sp2-ln.shut .sp2-v2-bar:hover{background:var(--fp-row-hover);
   border-color:var(--fp-outline-2);}
 .sp2-ln.shut.on .sp2-v2-bar{border-color:var(--primary);}
