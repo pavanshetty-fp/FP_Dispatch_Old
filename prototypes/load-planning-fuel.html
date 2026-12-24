@@ -3094,10 +3094,28 @@ select.sp2-dt-c{padding-right:26px;
    as well as down each one */
 .sp2-ln.shut span.sp2-ln-truck-id{min-width:96px;}
 .sp2-ln.shut .sp2-v2-drv{padding-left:0;}
-.sp2-bar-read{display:inline-flex;align-items:center;gap:14px;min-width:0;}
-.sp2-bar-read > svg{color:var(--fp-ink-3);flex:0 0 auto;}
-.sp2-bar-read .sp2-ln-comps{white-space:nowrap;overflow:hidden;
+/* THE READINGS ARE COLUMNS. Fixed widths, text left in each, so twenty rigs
+   can be read straight down any one of them. */
+.sp2-bar-read{display:inline-flex;align-items:center;gap:20px;min-width:0;}
+.sp2-c-rig{display:inline-flex;align-items:center;gap:14px;min-width:0;}
+.sp2-c{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;
+  font-size:12px;color:var(--fp-ink-3);white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;}
+.sp2-c b{font-weight:600;color:var(--fp-ink-1);}
+.sp2-c i{font-style:normal;overflow:hidden;text-overflow:ellipsis;}
+.sp2-c em{font-style:normal;color:var(--fp-ink-3);}
+.sp2-c svg{color:var(--fp-ink-3);flex:0 0 auto;}
+.sp2-c-type{width:150px;}
+.sp2-c-comps{width:68px;}
+.sp2-c-cap{width:78px;}
+.sp2-c-ord{width:64px;}
+.sp2-c-full{width:86px;}
+.sp2-c-sched{width:130px;}
+/* the fill reading keeps the bands it has everywhere else */
+.sp2-c-full.ok b{color:var(--status-success);}
+.sp2-c-full.mid b{color:var(--status-caution);}
+.sp2-c-full.low b{color:var(--status-failed);}
+.sp2-c-full.over b{color:var(--status-failed);}
 .sp2-ln-shift{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fp-ink-3);
   font-variant-numeric:tabular-nums;margin-top:0;cursor:help;}
 .sp2-ln-shift svg{flex-shrink:0;}
@@ -17390,31 +17408,62 @@ function sp2RigBar(k, open) {
         '</span>' +
       '</div>');
 }
-// What a shut rig says about itself, in the words its open card's head uses:
-// what it is, what is on it, how full that makes it. No buttons - nothing
-// here acts on the rig, because the rig is not the one being planned.
+// WHAT A SHUT RIG SAYS ABOUT ITSELF, IN COLUMNS (Pavan, 2026-12-24: "align
+// all the trucks and orders and percentage as well as three different
+// columns ... everything should be left aligned"). It was one sentence with
+// middots in it, so every rig's words fell in a different place and the eye
+// had to read each line to compare any two. It is a table now, laid out in
+// the bar: the rig itself first - its class, its compartments and what they
+// hold, three sub-columns of one idea - then what is on it, how full that
+// makes it, and how much that is. Every cell starts at its column's left
+// edge, so a column of twenty rigs can be read straight down any one of them.
+// A rig with nothing on it says so with a dash rather than leaving a hole.
 function sp2RigRead(k) {
   var d = SP2_DRIVERS[k], t = SP2_TRUCKS[d.truck];
   var trl = d.trailer ? SP2_TRAILERS[d.trailer] : null;
   var n = t.comps.length + (trl ? trl.caps.length : 0);
-  var what = t.type + (trl ? ' + ' + d.trailer : '');
   var cap = t.comps.map(function (c) { return c.cap; })
     .concat(trl ? trl.caps : []).reduce(function (x, y) { return x + y; }, 0);
   var mine = SP2_ORDERS.filter(function (o) { return o.driver === k; });
-  return '<span class="sp2-ln-truck sp2-bar-read">' +
-      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-      'stroke-width="2"><rect x="1" y="3" width="15" height="13"/>' +
-      '<polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>' +
-      '<circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
-      '<span class="sp2-ln-comps">' + what + ' \u00b7 ' + n + ' compartments' +
-        (mine.length ? '' : ' \u00b7 ' + cap.toLocaleString() + ' gal') + '</span>' +
-      (mine.length
-        ? '<span class="sp2-ln-orders">' + mine.length + ' order' +
-            (mine.length === 1 ? '' : 's') + '</span>'
-        : '') +
-      sp2BarRoom(k) +
+  var r = sp2RigRoom(k);
+  var pct = r.cap ? Math.round((r.loadPlan !== undefined ? r.loadPlan : r.plan)
+                               / r.cap * 100) : 0;
+  var cell = function (cls, html, title) {
+    return '<span class="sp2-c ' + cls + '"' +
+      (title ? ' title="' + title + '"' : '') + '>' + html + '</span>';
+  };
+  return '<span class="sp2-bar-read">' +
+      '<span class="sp2-c-rig">' +
+        cell('sp2-c-type',
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" ' +
+          'stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/>' +
+          '<polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>' +
+          '<circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
+          '<i>' + t.type + (trl ? ' + ' + d.trailer : '') + '</i>',
+          t.type + (trl ? ' with ' + d.trailer + ' hitched behind' : '')) +
+        cell('sp2-c-comps', n + ' comp' + (n === 1 ? '' : 's')) +
+        cell('sp2-c-cap', cap.toLocaleString() + ' gal',
+          'what its compartments hold in one go') +
+      '</span>' +
+      cell('sp2-c-ord', mine.length
+        ? mine.length + ' order' + (mine.length === 1 ? '' : 's')
+        : '<em>\u2014</em>',
+        mine.length ? '' : 'nothing is scheduled on ' + d.truck + ' yet') +
+      cell('sp2-c-full' + (r.over ? ' over' : ' ' + sp2FullKind(pct)),
+        r.over
+          ? '<b>' + r.over.toLocaleString() + '</b> gal over'
+          : '<b>' + pct + '%</b> full',
+        r.over
+          ? r.over.toLocaleString() + ' gal more is scheduled than ' + d.truck +
+            ' carries in one go, so the run goes back to the rack and loads again'
+          : r.plan.toLocaleString() + ' of ' + r.cap.toLocaleString() +
+            ' gal of tank is spoken for, leaving ' + r.free.toLocaleString() + ' gal') +
+      cell('sp2-c-sched', '<b>' + r.plan.toLocaleString() + '</b> gal scheduled',
+        r.plan.toLocaleString() + ' gal of orders are on this rig, against ' +
+        r.cap.toLocaleString() + ' gal of tank') +
     '</span>';
 }
+
 
 function sp2LaneHtml(k) {
   var shut = sp2LaneIsShut(k);
@@ -19354,6 +19403,41 @@ function sp2PkBar(t, p, pc) {
   return '<div class="sp2-pk-bar"><span class="' + sp2PkBand(pc) +
     '" style="width:' + pc + '%"></span></div>';
 }
+// The same columns as a tanker's, in the units this line is planned in: a
+// flatbed's zones stand where a tanker's compartments do, and its payload
+// where the tanker's gallons are.
+function sp2PkRigRead(t, p, pc) {
+  var d = SP2_PK_DRV[t.id] || { name:'Unassigned', shift:'e6' };
+  var cell = function (cls, html, title) {
+    return '<span class="sp2-c ' + cls + '"' +
+      (title ? ' title="' + sp2Esc(title) + '"' : '') + '>' + html + '</span>';
+  };
+  return '<span class="sp2-bar-read">' +
+      '<span class="sp2-c-rig">' +
+        cell('sp2-c-type',
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" ' +
+          'stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/>' +
+          '<polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>' +
+          '<circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
+          '<i>' + sp2Esc(t.body) + '</i>', t.body) +
+        cell('sp2-c-comps', t.zones + ' zones',
+          t.zones + ' zones \u00b7 ' + (t.bulk || 0) + ' for bulk, ' +
+          sp2PkPalZones(t) + ' for packaged') +
+        cell('sp2-c-cap', t.payload.toLocaleString() + ' lb',
+          'what it may carry in one go') +
+      '</span>' +
+      cell('sp2-c-ord', p.run.length
+        ? p.run.length + ' order' + (p.run.length === 1 ? '' : 's')
+        : '<em>\u2014</em>',
+        p.run.length ? '' : 'nothing is scheduled on ' + t.id + ' yet') +
+      cell('sp2-c-full ' + sp2PkBand(pc), '<b>' + pc + '%</b> full',
+        p.lb.toLocaleString() + ' of ' + t.payload.toLocaleString() +
+        ' lb of payload is spoken for') +
+      cell('sp2-c-sched', '<b>' + p.lb.toLocaleString() + '</b> lb scheduled',
+        p.lb.toLocaleString() + ' lb of orders are on this rig') +
+    '</span>';
+}
+
 function sp2PkLaneHtml(t) {
   var open = sp2PkRigSel === t.id, d = SP2_PK_DRV[t.id] || { name:'Unassigned', shift:'e6' };
   var p = sp2PkLanePlan(t.id), pc = sp2PkPct(t, p), mine = p.run;
@@ -19393,7 +19477,7 @@ function sp2PkLaneHtml(t) {
           '<span class="sp2-ln-name">' + sp2Esc(d.name) + '</span></span>' +
         '<span class="sp2-v2-bar-r">' +
           '<span class="sp2-ln-sh">' + sp2ShiftLabel(d.shift) + '</span>' +
-          head.replace('class="sp2-ln-truck"', 'class="sp2-ln-truck sp2-bar-read"') +
+          sp2PkRigRead(t, p, pc) +
         '</span>' +
       '</div></div>';
   }
