@@ -365,6 +365,14 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-pk-id{font-size:12px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 .sp2-pk-foot .sp2-pill{margin-left:auto;}
 .sp2-ln.over{outline:2px solid var(--primary);outline-offset:-2px;}
+.sp2-ln-drv-b{display:flex;align-items:center;gap:7px;margin-top:5px;}
+.sp2-ln-sh{margin-left:auto;font-size:12px;color:var(--fp-ink-3);white-space:nowrap;}
+.sp2-pk-bar{height:4px;margin-top:9px;border-radius:9999px;overflow:hidden;
+  background:var(--fp-surface-1a);box-shadow:inset 0 0 0 1px var(--fp-stroke-hairline);}
+.sp2-pk-bar span{display:block;height:100%;border-radius:9999px;}
+.sp2-pk-bar span.ok{background:var(--status-success);}
+.sp2-pk-bar span.mid{background:var(--status-caution);}
+.sp2-pk-bar span.low{background:var(--status-failed);}
 
 /* the rule parts two things that each carry their own outline, so it needs
    air on both sides or it reads as a third edge rather than a divider */
@@ -5004,6 +5012,12 @@ var SP2_CITY = {
   'San Francisco CA':[37.7749,-122.4194],'San Jose CA':[37.3382,-121.8863],
   'Tampa FL':[27.9506,-82.4572],         'Tempe AZ':[33.4255,-111.9400],
   'Tualatin OR':[45.3840,-122.7640],     'Tucson AZ':[32.2226,-110.9747],
+  // the Front Range, where the packaged goods run goes
+  'Arvada CO':[39.8028,-105.0875],       'Aurora CO':[39.7294,-104.8319],
+  'Brighton CO':[39.9853,-104.8205],     'Commerce City CO':[39.8083,-104.9339],
+  'Golden CO':[39.7555,-105.2211],       'Henderson CO':[39.9169,-104.8694],
+  'Idaho Springs CO':[39.7425,-105.5136],'Platteville CO':[40.2158,-104.8222],
+  'Thornton CO':[39.8680,-104.9719],     'Westminster CO':[39.8367,-105.0372],
 };
 var SP2_HUB_LL = {
   'Denver Hub':[39.7392,-104.9903],  'Phoenix Hub':[33.4484,-112.0740],
@@ -5113,6 +5127,9 @@ function sp2CustList() { return sp2UniqOrd(function (o) { return sp2CustOf(o.shi
 function sp2ShipList() { return sp2UniqOrd(function (o) { return o.ship; }); }
 function sp2AddrOf(ship) {
   for (var i = 0; i < SP2_SHIPTOS.length; i++) if (SP2_SHIPTOS[i][0] === ship) return SP2_SHIPTOS[i][1];
+  // the packaged line delivers to yards of its own, and the map places a stop
+  // by its address whichever line of service put it there
+  if (typeof SP2_PK_ADDR !== 'undefined' && SP2_PK_ADDR[ship]) return SP2_PK_ADDR[ship];
   return '';
 }
 function sp2InRegion(hub, addr) {
@@ -15664,6 +15681,21 @@ function sp2MaxCheer(k) {
   }, 30);
 }
 
+// WHOSE RUN THE MAP IS DRAWING. The map only ever needs two things of a key:
+// the yard the day starts from, and the stops in order. Asking through these
+// two lets a packaged truck use the same map, the same route line and the
+// same pins, instead of a second map that would drift from this one.
+function sp2MapHub(k) {
+  if (SP2_DRIVERS[k]) return SP2_DRIVERS[k].hub;
+  return 'Denver Hub';
+}
+function sp2MapStops(k) {
+  if (SP2_DRIVERS[k]) return sp2Route(k);
+  if (typeof sp2PkRig !== 'undefined' && sp2PkRig(k))
+    return sp2PkLanePlan(k).run.map(function (o) { return { o:o, kind:'ok' }; });
+  return [];
+}
+
 // ===== the run, on a real map =====
 // Built the way shipto_map.html builds its: Leaflet over CARTO's OpenStreetMap
 // basemap, with the driving route from OSRM and straight lines when the road
@@ -16199,7 +16231,7 @@ function sp2MapFit() {
   [].forEach.call(document.querySelectorAll('.sp2-map-live'), function (el) {
     var k = el.dataset.k, big = el.dataset.big === '1', id = el.id;
     if (!el.clientHeight || !el.clientWidth) return;
-    var rs = sp2Route(k);
+    var rs = sp2MapStops(k);
     var sig = k + '|' + rs.map(function (r) { return r.o.id; }).join(',') +
       '|' + (document.documentElement.classList.contains('dark') ? 'd' : 'l');
     // A RENDER THROWS THE CONTAINER AWAY AND MAKES A NEW ONE WITH THE SAME ID,
@@ -16222,7 +16254,7 @@ function sp2MapFit() {
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       { maxZoom:19, attribution:'&copy; OpenStreetMap contributors' }).addTo(m);
 
-    var hubLL = SP2_HUB_LL[SP2_DRIVERS[k].hub];
+    var hubLL = SP2_HUB_LL[sp2MapHub(k)];
     var stops = rs.map(function (r) { return { ll: sp2LL(r.o.ship), r:r }; })
                   .filter(function (x) { return x.ll; });
     var chain = (hubLL ? [hubLL] : []).concat(stops.map(function (x) { return x.ll; }));
@@ -16232,7 +16264,7 @@ function sp2MapFit() {
       L.marker(hubLL, { icon: L.divIcon({ className:'sp2-mpin-wrap',
         iconSize:[14, 14], iconAnchor:[7, 7],
         html:'<span class="sp2-mpin hub"></span>' }) })
-        .addTo(m).bindTooltip(SP2_DRIVERS[k].hub);
+        .addTo(m).bindTooltip(sp2MapHub(k));
       m.setView(hubLL, big ? 11 : 10);
       SP2_MAPS[id] = { m:m, sig:sig, line:null, pins:[], hub:null,
                        hubLL:hubLL, stops:[] };
@@ -16244,7 +16276,7 @@ function sp2MapFit() {
       hubM = L.marker(hubLL, { icon: L.divIcon({ className:'sp2-mpin-wrap',
         iconSize:[14, 14], iconAnchor:[7, 7],
         html:'<span class="sp2-mpin hub"></span>' }) })
-        .addTo(m).bindTooltip(SP2_DRIVERS[k].hub);
+        .addTo(m).bindTooltip(sp2MapHub(k));
     }
     stops.forEach(function (x, i) {
       pinM.push(L.marker(x.ll, { icon: sp2PinIcon(i + 1, x.r.kind, big) }).addTo(m)
@@ -18237,6 +18269,43 @@ function sp2DayRender() {
   // the per-product share is the honest detail and lives in the panel, because
   // you can be 70% by gallons and 0% on a product no truck carries.
   var cov = sp2Coverage();
+  // PACKAGED IS WEIGHED, NOT GAUGED. The same eight readings, in the unit the
+  // line of service is actually planned in: a flatbed is full when it is at
+  // its payload, and the gallons on it are only part of that weight. Saying
+  // "gal" here would have been a number that no one on this line can act on.
+  if (sp2Los === 'pkg') {
+    var pk = { lb:0, cap:0, on:0, lbAll:0, lbOn:0 };
+    SP2_PKG_RIGS.forEach(function (t) {
+      var pp = sp2PkLanePlan(t.id);
+      pk.cap += t.payload; pk.lb += pp.lb; if (pp.run.length) pk.on++;
+    });
+    SP2_PK_ORDERS.forEach(function (o) {
+      var w = sp2PkLb(o); pk.lbAll += w; if (SP2_PK_PLAN[o.id]) pk.lbOn += w;
+    });
+    var ordOn = SP2_PK_ORDERS.filter(function (o) { return SP2_PK_PLAN[o.id]; }).length;
+    var lbPct = pk.lbAll ? Math.round(pk.lbOn / pk.lbAll * 100) : 0;
+    var ordPct = SP2_PK_ORDERS.length
+      ? Math.round(ordOn / SP2_PK_ORDERS.length * 100) : 0;
+    bar.innerHTML = [
+      read(lbPct + '%', 'of the day\u2019s weight scheduled', lbPct === 100 ? 'good' : ''),
+      read(ordPct + '%', 'of its orders'),
+      read(pk.on + ' of ' + SP2_PKG_RIGS.length, 'load plans done',
+           pk.on === SP2_PKG_RIGS.length ? 'good' : ''),
+      read(SP2_PKG_RIGS.length - pk.on, 'trucks available'),
+      read(0, 'scheduled orders pending'),
+      read(SP2_PK_ORDERS.length - ordOn, 'unassigned orders pending'),
+      read(n(pk.lbAll - pk.lbOn) + ' lb', 'pending'),
+      read(n(pk.cap - pk.lb) + ' lb', 'payload free')
+    ].join('<span class="sp2-day-sep" aria-hidden="true"></span>') +
+      '<span class="sp2-day-x">' + (sp2DayPanel ? 'Hide the day' : 'The whole day') +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></span>';
+    bar.setAttribute('aria-expanded', sp2DayPanel ? 'true' : 'false');
+    document.getElementById('sp2Day').classList.toggle('on', sp2DayPanel);
+    var pm = document.getElementById('sp2DayMore');
+    pm.hidden = true; pm.innerHTML = ''; sp2DaySize();
+    return;
+  }
   bar.innerHTML = [
     read(cov.galPct + '%', 'of the day\u2019s gallons scheduled',
          cov.galPct === 100 ? 'good' : ''),
@@ -18703,22 +18772,22 @@ var SP2_PK_ORDERS = [
 // where each of them is, so the map puts them on the earth like every other
 // stop on this screen
 var SP2_PK_ADDR = {
-  'Rocky Ridge Quarry \u2014 Pit 3':'4180 Quarry Rd, Golden, CO 80403',
-  'Northline Freight \u2014 Yard A':'920 Yosemite St, Denver, CO 80230',
-  'Caldera Mining \u2014 Shop':'77 Caldera Way, Idaho Springs, CO 80452',
-  'Summit Ag Co-op \u2014 Main':'1215 County Rd 23, Brighton, CO 80603',
-  'Harbor Transit \u2014 Depot 2':'3300 Havana St, Aurora, CO 80010',
-  'Sierra Grading \u2014 Laydown yard':'88 Sierra Loop, Commerce City, CO 80022',
-  'Granite Works \u2014 Plant 1':'560 Granite Pkwy, Arvada, CO 80002',
-  'Pinecrest Logistics \u2014 Hub':'7401 Pinecrest Ave, Henderson, CO 80640',
-  'Westfork Ready-Mix \u2014 Batch 4':'210 Westfork Dr, Lakewood, CO 80215',
-  'Ironwood Precast \u2014 Yard 2':'1902 Ironwood St, Thornton, CO 80229',
-  'Alder Creek Farms \u2014 Barn':'14400 Alder Creek Rd, Platteville, CO 80651',
-  'Copperline Rail \u2014 Siding 7':'455 Rail Yard Rd, Commerce City, CO 80022',
-  'Bluestem Trucking \u2014 Wash bay':'6100 Washington St, Denver, CO 80216',
-  'Lakeshore Marine \u2014 Fuel dock':'3800 Marina Dr, Aurora, CO 80013',
-  'Verdant Landscaping \u2014 Depot':'980 Depot St, Westminster, CO 80031',
-  'Stonebridge Concrete \u2014 Plant 2':'77 Batch Plant Rd, Brighton, CO 80601'
+  'Rocky Ridge Quarry \u2014 Pit 3':'4180 Quarry Rd, Golden CO 80403',
+  'Northline Freight \u2014 Yard A':'920 Yosemite St, Denver CO 80230',
+  'Caldera Mining \u2014 Shop':'77 Caldera Way, Idaho Springs CO 80452',
+  'Summit Ag Co-op \u2014 Main':'1215 County Rd 23, Brighton CO 80603',
+  'Harbor Transit \u2014 Depot 2':'3300 Havana St, Aurora CO 80010',
+  'Sierra Grading \u2014 Laydown yard':'88 Sierra Loop, Commerce City CO 80022',
+  'Granite Works \u2014 Plant 1':'560 Granite Pkwy, Arvada CO 80002',
+  'Pinecrest Logistics \u2014 Hub':'7401 Pinecrest Ave, Henderson CO 80640',
+  'Westfork Ready-Mix \u2014 Batch 4':'210 Westfork Dr, Lakewood CO 80215',
+  'Ironwood Precast \u2014 Yard 2':'1902 Ironwood St, Thornton CO 80229',
+  'Alder Creek Farms \u2014 Barn':'14400 Alder Creek Rd, Platteville CO 80651',
+  'Copperline Rail \u2014 Siding 7':'455 Rail Yard Rd, Commerce City CO 80022',
+  'Bluestem Trucking \u2014 Wash bay':'6100 Washington St, Denver CO 80216',
+  'Lakeshore Marine \u2014 Fuel dock':'3800 Marina Dr, Aurora CO 80013',
+  'Verdant Landscaping \u2014 Depot':'980 Depot St, Westminster CO 80031',
+  'Stonebridge Concrete \u2014 Plant 2':'77 Batch Plant Rd, Brighton CO 80601'
 };
 
 function sp2PkBulk(id){ return SP2_PK_BULK.filter(function(b){return b.id===id;})[0]; }
@@ -19089,8 +19158,68 @@ function sp2PkLanes(host) {
   host.classList.toggle('focus', Boolean(sp2PkRigSel));
   host.style.paddingBottom = '';
   host.innerHTML = SP2_PKG_RIGS.map(sp2PkLaneHtml).join('');
+  // a Leaflet map needs a box with a real height before it will draw, so it
+  // is filled after the lane is laid out, exactly as the fuel lanes do it
+  sp2MapFit();
 }
 
+// ── The day, read down the rail beside the map ────────────
+//  The hub is the first stop, because it is the first place the truck goes.
+//  Each yard after it carries the window it has to be met inside and what
+//  comes off there, so the route answers "what happens where" without
+//  sending the reader back to the table. The rail is the one this screen
+//  already draws: the same rows, dots and notes a tanker's run is read down.
+function sp2PkRouteHtml(t) {
+  var p = sp2PkLanePlan(t.id), d = SP2_PK_DRV[t.id] || { shift:'e6' };
+  var sh = SP2_SHIFTS[d.shift];
+  var rows = '<div class="sp2-rt-row hub" title="Denver Hub \u2014 where the ' +
+      'run starts and ends">' +
+      '<span class="sp2-rt-dot"></span>' +
+      '<span class="sp2-rt-top v2"><span class="sp2-rt-ship">Denver Hub</span></span>' +
+      '<span class="sp2-rt-note">' +
+        '<span class="sp2-rt-eta">' + (sh ? sp2Hhmm(sh.from) : '') + '</span> \u00b7 ' +
+        '<span class="sp2-rt-v">Loads out</span></span>' +
+    '</div>';
+  p.run.forEach(function (o) {
+    var lines = (o.cube ? 1 : 0) + o.bulk.length + o.pkg.length;
+    rows += '<div class="sp2-rt-row ok" title="' + sp2Esc(o.ship) + ' \u2014 stop ' +
+        o._stop + '">' +
+        '<span class="sp2-rt-dot"></span>' +
+        '<span class="sp2-rt-top v2">' +
+          '<span class="sp2-rt-ship">' + sp2Esc(o.ship) + '</span>' +
+          '<span class="sp2-rt-id">' + o.id + '</span>' +
+        '</span>' +
+        '<span class="sp2-rt-note">' +
+          '<span class="sp2-rt-eta">' + sp2Hhmm(o.win[0]) + '\u2013' + sp2Hhmm(o.win[1]) +
+          '</span> \u00b7 <span class="sp2-rt-v">' + lines + ' line' +
+          (lines === 1 ? '' : 's') + ' \u00b7 ' + sp2PkLb(o).toLocaleString() +
+          ' lb</span></span>' +
+      '</div>';
+  });
+  return '<div class="sp2-rt-list">' + rows + '</div>';
+}
+function sp2PkMapHtml(t) {
+  var n = sp2PkLanePlan(t.id).run.length;
+  return '<div class="sp2-v2-map' + (n ? '' : ' bare') + '">' +
+      '<div class="sp2-v2-map-h" title="' +
+        (n ? n + ' stops out of Denver, on the road route between them'
+           : 'Denver Hub, where this truck is standing') + '">' +
+        '<span>Route</span>' +
+        (n ? '<span class="sp2-v2-map-n">' + n + ' stop' + (n === 1 ? '' : 's') +
+             ' \u00b7 1 load order</span>' : '') +
+      '</div>' +
+      '<div class="sp2-map-live" id="sp2MapS' + t.id + '" data-k="' + t.id +
+        '" onclick="event.stopPropagation()"></div>' +
+    '</div>';
+}
+
+// How much of the payload is gone, drawn the way the tanker's room is drawn
+// on the lane beside it: one bar the width of the card, in the band the
+// percentage falls in.
+function sp2PkBar(t, p, pc) {
+  return '<div class="sp2-pk-bar"><span class="' + sp2PkBand(pc) +
+    '" style="width:' + pc + '%"></span></div>';
+}
 function sp2PkLaneHtml(t) {
   var open = sp2PkRigSel === t.id, d = SP2_PK_DRV[t.id] || { name:'Unassigned', shift:'e6' };
   var p = sp2PkLanePlan(t.id), pc = sp2PkPct(t, p), mine = p.run;
@@ -19110,14 +19239,25 @@ function sp2PkLaneHtml(t) {
     '</div>';
 
   if (!open) {
+    // the closed card is the one this column already draws: the rig on the
+    // left with its driver under it, the day it is holding on the right
     return '<div class="sp2-ln ' + (mine.length ? 'on-duty' : 'off-duty') + '" ' +
+        'data-k="' + t.id + '" ' +
         'ondragover="sp2PkOver(event)" ondragleave="sp2PkLeave(event)" ' +
         'ondrop="sp2PkDrop(event,\'' + t.id + '\')" ' +
         'onclick="sp2PkPick(\'' + t.id + '\')">' +
       '<div class="sp2-ln-row">' +
-        '<div class="sp2-ln-truck-id">' + sp2Esc(t.id) + '</div>' +
-        '<div class="sp2-ln-name">' + sp2Esc(d.name) + '</div>' +
-        head +
+        '<div class="sp2-ln-drv">' +
+          '<div class="sp2-ln-drv-top">' +
+            '<span class="sp2-ln-truck-id">' + sp2Esc(t.id) + '</span>' +
+          '</div>' +
+          '<div class="sp2-ln-drv-b">' +
+            '<span class="sp2-av sp2-av-2xs">' + sp2Face(d.name) + '</span>' +
+            '<span class="sp2-ln-name">' + sp2Esc(d.name) + '</span>' +
+            '<span class="sp2-ln-sh">' + sp2ShiftLabel(d.shift) + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="sp2-ln-day">' + head + sp2PkBar(t, p, pc) + '</div>' +
       '</div></div>';
   }
 
@@ -19143,6 +19283,9 @@ function sp2PkLaneHtml(t) {
           '</div></div>' +
           (p.why ? '<div class="sp2-pk-why">' + sp2Esc(p.why) + '</div>' : '') +
         '</div>' +
+      '</div>' +
+      '<div class="sp2-ln-drv v2">' + sp2PkMapHtml(t) +
+        '<div class="sp2-v2-rt">' + sp2PkRouteHtml(t) + '</div>' +
       '</div>' +
     '</div></div>';
 }
