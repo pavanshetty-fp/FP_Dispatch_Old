@@ -620,16 +620,16 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-cfm-parts.on{display:block;}
 .sp2-cfm-pt{padding:10px 12px;}
 /* a row that carries a face lays the face beside what it says */
-.sp2-cfm-pt.face{display:flex;align-items:flex-start;gap:10px;}
+.sp2-cfm-pt.face{position:relative;display:flex;align-items:flex-start;gap:10px;}
 .sp2-cfm-pt-b{flex:1;min-width:0;}
 /* the name and the control beside it are one thing and do not break apart */
 .sp2-cfm-pt.face dt{flex-shrink:0;white-space:nowrap;}
 .sp2-cfm-av{width:32px;height:32px;border-radius:50%;overflow:hidden;flex-shrink:0;
   display:flex;align-items:center;justify-content:center;background:var(--fp-card-1);
   color:var(--fp-ink-3);box-shadow:inset 0 0 0 1px var(--fp-outline-1);}
-.sp2-cfm-ed{margin-left:6px;display:inline-flex;align-items:center;justify-content:center;
-  width:22px;height:22px;padding:0;border:0;border-radius:var(--r-sm);background:none;
-  color:var(--fp-ink-3);cursor:pointer;vertical-align:-5px;
+.sp2-cfm-ed{position:absolute;top:7px;right:8px;display:inline-flex;align-items:center;
+  justify-content:center;width:22px;height:22px;padding:0;border:0;
+  border-radius:var(--r-sm);background:none;color:var(--fp-ink-3);cursor:pointer;
   transition:background .14s ease,color .14s ease;}
 .sp2-cfm-ed:hover{background:var(--fp-emphasis);color:var(--fp-ink-1);}
 .sp2-cfm-ed svg{display:block;}
@@ -651,7 +651,9 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-cfm-dr .sp2-pill{margin-left:auto;flex-shrink:0;}
 .sp2-cfm-pt+.sp2-cfm-pt{border-top:1px dashed var(--fp-stroke-hairline);}
 .sp2-cfm-pt dl{display:flex;align-items:baseline;gap:12px;margin:0;}
-.sp2-cfm-pt dl+dl{margin-top:4px;}
+.sp2-cfm-pt dl+dl{margin-top:1px;}
+/* the person is the label here; their hours are the reading */
+.sp2-cfm-pt.face>.sp2-cfm-pt-b>dl:first-child dt{font-weight:400;color:var(--fp-ink-2);}
 .sp2-cfm-pt dt{font-size:14px;line-height:20px;font-weight:500;color:var(--fp-ink-1);min-width:0;}
 .sp2-cfm-pt dd{margin:0 0 0 auto;font-size:14px;line-height:20px;font-weight:600;
   color:var(--fp-ink-1);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
@@ -6238,6 +6240,8 @@ function sp2Short(m){
   return h + (mm ? ':'+String(mm).padStart(2,'0') : '') + (h24<12 ? 'a' : 'p');
 }
 function sp2ShiftLabel(k){ var s = SP2_SHIFTS[k]; return s ? s.name + ' ' + sp2Hhmm(s.from) + '–' + sp2Hhmm(s.to) : '—'; }
+// the same hours, read the other way round: what time, then which shift
+function sp2ShiftHours(k){ var s = SP2_SHIFTS[k]; return s ? sp2Hhmm(s.from) + '–' + sp2Hhmm(s.to) + ' | ' + s.name : '—'; }
 function sp2Planned(o){ return !!o.driver; }
 function sp2Gal(o){ return o.prods.reduce(function(s,p){ return s+p.q; },0); }
 
@@ -14189,7 +14193,10 @@ function sp2ShiftAsk(ids, unit, idx, k, pick) {
       // the driver names themself; their hours are a line under the name,
       // labelled, so they read against the delivery window below
       parts:[{ k:d.name, face:d.name,
-               pair:{ k:'Shift', v:sp2ShiftLabel(d.shift) },
+               // THE HOURS ARE WHAT IS BEING COMPARED (Pavan, 2026-12-24:
+               // "time first and a bar and then the shift name"), so they
+               // come first and the shift's name follows them
+               pair:{ k:'Shift', v:sp2ShiftHours(d.shift) },
                editTip:'Give ' + own.truck + ' to another driver',
                edit:function () { sp2ShiftPick(ids, unit, idx, k, pick); } }].concat(
         os.map(function (o) {
