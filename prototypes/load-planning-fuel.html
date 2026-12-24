@@ -305,7 +305,16 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-seg-n{font-size:11px;opacity:.75;font-variant-numeric:tabular-nums;}
 /* a segmented control standing in a column head is one of that row's
    controls, so it stands as tall as the rest of them and no taller */
+/* The rule that parts a column head's tools. It used to live further down,
+   straight after a block whose selector had been lost in an older edit; a
+   declaration with no selector makes the parser read on to the next "{"
+   looking for one, so it ate this rule whole and every divider in the head
+   had been invisible since. Up here it parses. */
+.sp2-tools-rule{width:1px;height:18px;margin:0 2px;background:var(--fp-outline-1);flex-shrink:0;}
 .sp2-los{padding:2px;flex-shrink:0;}
+/* the rule parts two things that each carry their own outline, so it needs
+   air on both sides or it reads as a third edge rather than a divider */
+.sp2-los+.sp2-tools-rule{margin:0 7px;}
 .sp2-los .sp2-seg-btn{height:26px;}
 .sp2-custom{display:none;align-items:center;gap:6px;}
 .sp2-custom.on{display:flex;}
@@ -1061,8 +1070,6 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    is as wide as its widest line and nothing reaches the edge. */
   flex-wrap:nowrap;gap:5px;}
   font-family:inherit;font-variant-numeric:tabular-nums;}
-/* the board's own recommendations, in the column's tools after a rule */
-.sp2-tools-rule{width:1px;height:18px;margin:0 2px;background:var(--fp-outline-1);flex-shrink:0;}
 /* The Unified View's recommendations button, as 3PL's recurring orders wear it:
    an outline in the sparkle's violet, the grayscale sparkle, and the count in a
    light wash of the same violet. */
@@ -4326,14 +4333,7 @@ select.sp2-dt-c{padding-right:26px;
         <div class="sp2-col-top">
           <span class="sp2-col-id">
             <span class="sp2-col-title">Truck planning</span>
-            <span class="sp2-count" id="sp2DrvCount">0</span>
           </span>
-          <!-- WHICH LINE OF SERVICE IS BEING PLANNED (Pavan, 2026-12-24).
-               It is the screen's own segmented control, so it needs nothing
-               invented here; it sits beside the column's name because it says
-               what that column is planning, not what to do with it. -->
-          <div class="sp2-seg sp2-los" id="sp2Los" role="tablist"
-               aria-label="Line of service"></div>
           <div class="sp2-tools-r">
             <!-- RECOMMENDATIONS FIRST, THE WINDOW LAST (Pavan, 2026-12-24).
                  The collapse-every-lane tool is gone: one truck is planned at
@@ -4341,6 +4341,16 @@ select.sp2-dt-c{padding-right:26px;
                  What is left is a thing to do and a place to put the column,
                  and they are not the same kind of control — the named button
                  leads, the rule parts them, the window sits in the corner. -->
+            <!-- WHICH LINE OF SERVICE IS BEING PLANNED (Pavan, 2026-12-24:
+                 "Move the segment control towards right closer to
+                 recommendations and add a divider line between"). It rides
+                 with the row of controls now, kept apart from them by the
+                 same rule that already parts the named button from the
+                 window, because picking what is planned and acting on it are
+                 not the same kind of thing. -->
+            <div class="sp2-seg sp2-los" id="sp2Los" role="tablist"
+                 aria-label="Line of service"></div>
+            <span class="sp2-tools-rule" aria-hidden="true"></span>
             <button class="sp2-recs-btn" id="sp2RecsBtn" onclick="sp2FleetOpen(event)"
               title="Match the day&#39;s orders to the rigs that can take them">
               <svg class="sp2-recs-spark" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -12694,11 +12704,11 @@ function sp2RecsCount() {
   var btn = document.getElementById('sp2RecsBtn');
   if (btn) btn.classList.toggle('none', !n);
 }
-function sp2DrvCounts(shown) {
-  var all = Object.keys(SP2_DRIVERS);
-  var n = function (s) { return all.filter(function (k) { return SP2_DRIVERS[k].state === s; }).length; };
-  document.getElementById('sp2DrvCount').textContent = shown;
-}
+// THE NUMBER MOVED TO THE LINE (Pavan, 2026-12-24: "the number next to truck
+// planning, remove that and add it next to each of the transportation type").
+// One number on the head said how many rigs were on screen; three numbers on
+// the lines say how big each fleet is, which is what you are choosing between.
+function sp2DrvCounts(shown) { sp2LosDraw(); }
 
 // Availability and duty are facets now. This stays as the way to set them in
 // one call — the control that used to do it has moved into the panel.
@@ -18460,16 +18470,49 @@ var SP2_ONLY_T = { orders:'Orders', drivers:'Truck planning' };
 var SP2_LOS = [{ k:'fuel', t:'Fuel' },
                { k:'transport', t:'Transport' },
                { k:'pkg', t:'Packaged goods' }];
+// WHICH STEEL BELONGS TO WHICH LINE. The fleet already carries its own types,
+// so fuel and transport need nothing invented: bobtails and tank wagons run
+// fuel, the two long classes run transport. Packaged goods is the lubes
+// fleet - flatbeds, box trucks and a van, carried here as the deck and bays
+// they already have in the lubes planner.
+var SP2_LOS_TYPE = { fuel:['Bobtail', 'Tank wagon'], transport:['Transport'] };
+var SP2_PKG_RIGS = [
+  { id:'FB-21', body:'Flatbed \u00b7 24 ft',   payload:21000, zones:4, flat:true,
+    bays:[{ s:330, t:'oil' }, { s:330, t:'oil' }, { s:265, t:'oil' }, { s:265, t:'def' }] },
+  { id:'FB-22', body:'Flatbed \u00b7 20 ft',   payload:17500, zones:4, flat:true,
+    bays:[{ s:330, t:'oil' }, { s:330, t:'oil' }] },
+  { id:'BX-07', body:'Box truck \u00b7 26 ft', payload:23000, zones:5, flat:false,
+    bays:[{ s:265, t:'oil' }, { s:265, t:'oil' }, { s:265, t:'oil' }] },
+  { id:'BX-08', body:'Box truck \u00b7 22 ft', payload:19000, zones:6, flat:false, bays:[] },
+  { id:'FB-25', body:'Flatbed \u00b7 24 ft',   payload:20500, zones:4, flat:true,
+    bays:[{ s:330, t:'oil' }, { s:330, t:'def' }] },
+  { id:'VN-03', body:'Van \u00b7 16 ft',       payload:9500,  zones:3, flat:false, bays:[] }
+];
+// steel, not lanes: a truck that runs twice in a day is one truck
+function sp2LosFleet(k) {
+  if (k === 'pkg') return SP2_PKG_RIGS.length;
+  var want = SP2_LOS_TYPE[k] || [], seen = {}, n = 0;
+  Object.keys(SP2_DRIVERS).forEach(function (x) {
+    var tk = SP2_DRIVERS[x].truck, t = SP2_TRUCKS[tk];
+    if (!t || seen[tk] || want.indexOf(t.type) < 0) return;
+    seen[tk] = 1; n++;
+  });
+  return n;
+}
 var sp2Los = 'fuel';
 try { sp2Los = localStorage.getItem('sp2Los') || 'fuel'; } catch (e) {}
 if (!SP2_LOS.filter(function (x) { return x.k === sp2Los; }).length) sp2Los = 'fuel';
 function sp2LosDraw() {
   var box = document.getElementById('sp2Los');
-  if (!box) return;
+  // the board renders before this part of the file has run
+  if (!box || !SP2_LOS) return;
   box.innerHTML = SP2_LOS.map(function (x) {
+    var n = sp2LosFleet(x.k);
     return '<button class="sp2-seg-btn' + (x.k === sp2Los ? ' on' : '') + '" ' +
       'type="button" role="tab" aria-selected="' + (x.k === sp2Los) + '" ' +
-      'onclick="sp2LosPick(\'' + x.k + '\')">' + x.t + '</button>';
+      'title="' + n + ' truck' + (n === 1 ? '' : 's') + ' run ' + x.t.toLowerCase() + '" ' +
+      'onclick="sp2LosPick(\'' + x.k + '\')">' + x.t +
+      '<span class="sp2-seg-n">' + n + '</span></button>';
   }).join('');
 }
 function sp2LosPick(k) {
