@@ -39,6 +39,19 @@
   It reports CHANGES, not faults: a change you meant is signal that the thing
   you meant to change is the thing that changed. A line you did not expect is
   the bug, found before it ships rather than after it is pointed out.
+
+  ONE CAVEAT, so its noise is not read as news. It compares the FIRST element
+  matching each probe, and the baseline boots to the page's default state. If
+  the live page has a rig open and the baseline does not, the first `.sp2-ln`
+  is an open lane on one side and a shut one on the other, and the diff will
+  report differences that are the state, not the change. Put the live page
+  back to its default state before running it, or read such a line as a
+  question rather than a finding.
+
+  It also found the fourth regression's sibling: a cell class named `.sp2-c`
+  that collided with an existing CARD of the same name, which is why every
+  reading on the collapsed bar wore a rim and a radius nobody asked for.
+  A new class is a value too - check the name is free before taking it.
 */
 
 (async function () {
@@ -58,9 +71,9 @@
     // one representative element per selector; the first match, since a list
     // of twenty identical rigs says the same thing twenty times
     probes: [
-      ".sp2-ln", ".sp2-ln .sp2-v2-bar", ".sp2-ln-truck-id", ".sp2-ln-name",
-      ".sp2-av", ".sp2-c", ".sp2-card", ".sp2-recs-btn", ".sp2-seg-btn",
-      ".sp2-date-inp", ".sp2-tools-rule", ".sp2-day-i", ".sp2-btn",
+      ".sp2-ln", ".sp2-ln .sp2-v2-bar", ".sp2-bar-read", ".sp2-rdg",
+      ".sp2-ln-truck-id", ".sp2-ln-name", ".sp2-av", ".sp2-c", ".sp2-card",
+      ".sp2-recs-btn", ".sp2-seg-btn", ".sp2-date-inp", ".sp2-day-i", ".sp2-btn",
     ],
     settle: 3000,
   };

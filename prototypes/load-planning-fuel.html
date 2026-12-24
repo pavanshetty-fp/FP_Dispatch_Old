@@ -3132,36 +3132,45 @@ select.sp2-dt-c{padding-right:26px;
    drifted - 1,149 on one row and 1,160 on the next. Close enough to look like
    a mistake, which is what it was. A grid's tracks are the same on every row
    by definition, so the table is square whatever the rigs are called. */
+/* THE TRACKS SHARE THE BAR; THEY DO NOT DEMAND IT (Pavan, 2026-12-24: "things
+   are moving out of the card"). They were fixed pixel widths, so the six of
+   them plus the rig name and the driver asked for about a thousand pixels
+   whatever the card had to give, and in a narrower pane the readings simply
+   walked out of it. As fractions with a floor of zero they keep the same
+   proportions, stay identical on every row - which is the whole point, the
+   columns line up down the list - and shrink with the card instead of
+   breaking out of it. Each cell already clips with an ellipsis. */
 .sp2-bar-read{display:grid;align-items:center;gap:16px;min-width:0;flex:1 1 auto;
-  grid-template-columns:152px 68px 80px 64px 104px minmax(132px,1fr);}
+  grid-template-columns:minmax(0,1.9fr) minmax(0,.85fr) minmax(0,1fr)
+    minmax(0,.8fr) minmax(0,1.3fr) minmax(0,1.65fr);}
 /* the three that say what the rig IS are one idea in the markup and three
    tracks in the grid, so they stay a group without breaking the table */
-.sp2-c-rig{display:contents;}
+.sp2-rdg-rig{display:contents;}
 /* and the group is parted from what is ON the rig by more than a column gap */
-.sp2-c-ord{margin-left:8px;}
-.sp2-c{display:inline-flex;align-items:center;gap:8px;
+.sp2-rdg-ord{margin-left:8px;}
+.sp2-rdg{display:inline-flex;align-items:center;gap:8px;
   font-size:12px;color:var(--fp-ink-3);white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;}
-.sp2-c b{font-weight:600;color:var(--fp-ink-1);}
-.sp2-c i{font-style:normal;overflow:hidden;text-overflow:ellipsis;}
-.sp2-c em{font-style:normal;color:var(--fp-ink-3);}
-.sp2-c svg{color:var(--fp-ink-3);flex:0 0 auto;}
-/* the track widths above are what the longest value in each column needs;
-   "1,200 gal over" is the widest the fill column ever reads */
+.sp2-rdg b{font-weight:600;color:var(--fp-ink-1);}
+.sp2-rdg i{font-style:normal;overflow:hidden;text-overflow:ellipsis;}
+.sp2-rdg em{font-style:normal;color:var(--fp-ink-3);}
+.sp2-rdg svg{color:var(--fp-ink-3);flex:0 0 auto;}
+/* the fractions above are in proportion to what the longest value in each
+   column needs; "1,200 gal over" is the widest the fill column ever reads */
 /* The driver is a column too, or every column after it starts somewhere new
    on each row. The width has to go on the BAR'S OWN CHILD: on fuel and
    transport the driver is wrapped in the hover card that carries their shift,
    so the flex item is that wrapper, not the button inside it. Naming only the
    button left the names auto-width and the whole table staggered. */
 .sp2-ln.shut .sp2-v2-bar > .sp2-hv-drv,
-.sp2-ln.shut .sp2-v2-bar > .sp2-v2-drv{flex:0 0 176px;min-width:0;}
+.sp2-ln.shut .sp2-v2-bar > .sp2-v2-drv{flex:0 1 176px;min-width:0;}
 .sp2-ln.shut .sp2-hv-drv .sp2-v2-drv{width:100%;}
 .sp2-ln.shut .sp2-v2-bar-r{margin-left:0;flex:1 1 auto;min-width:0;}
 /* the fill reading keeps the bands it has everywhere else */
-.sp2-c-full.ok b{color:var(--status-success);}
-.sp2-c-full.mid b{color:var(--status-caution);}
-.sp2-c-full.low b{color:var(--status-failed);}
-.sp2-c-full.over b{color:var(--status-failed);}
+.sp2-rdg-full.ok b{color:var(--status-success);}
+.sp2-rdg-full.mid b{color:var(--status-caution);}
+.sp2-rdg-full.low b{color:var(--status-failed);}
+.sp2-rdg-full.over b{color:var(--status-failed);}
 .sp2-ln-shift{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fp-ink-3);
   font-variant-numeric:tabular-nums;margin-top:0;cursor:help;}
 .sp2-ln-shift svg{flex-shrink:0;}
@@ -17486,27 +17495,27 @@ function sp2RigRead(k) {
   var pct = r.cap ? Math.round((r.loadPlan !== undefined ? r.loadPlan : r.plan)
                                / r.cap * 100) : 0;
   var cell = function (cls, html, title) {
-    return '<span class="sp2-c ' + cls + '"' +
+    return '<span class="sp2-rdg ' + cls + '"' +
       (title ? ' title="' + title + '"' : '') + '>' + html + '</span>';
   };
   return '<span class="sp2-bar-read">' +
-      '<span class="sp2-c-rig">' +
-        cell('sp2-c-type',
+      '<span class="sp2-rdg-rig">' +
+        cell('sp2-rdg-type',
           '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" ' +
           'stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/>' +
           '<polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>' +
           '<circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
           '<i>' + t.type + (trl ? ' + ' + d.trailer : '') + '</i>',
           t.type + (trl ? ' with ' + d.trailer + ' hitched behind' : '')) +
-        cell('sp2-c-comps', n + ' comp' + (n === 1 ? '' : 's')) +
-        cell('sp2-c-cap', cap.toLocaleString() + ' gal',
+        cell('sp2-rdg-comps', n + ' comp' + (n === 1 ? '' : 's')) +
+        cell('sp2-rdg-cap', cap.toLocaleString() + ' gal',
           'what its compartments hold in one go') +
       '</span>' +
-      cell('sp2-c-ord', mine.length
+      cell('sp2-rdg-ord', mine.length
         ? mine.length + ' order' + (mine.length === 1 ? '' : 's')
         : '<em>\u2014</em>',
         mine.length ? '' : 'nothing is scheduled on ' + d.truck + ' yet') +
-      cell('sp2-c-full' + (r.over ? ' over' : ' ' + sp2FullKind(pct)),
+      cell('sp2-rdg-full' + (r.over ? ' over' : ' ' + sp2FullKind(pct)),
         r.over
           ? '<b>' + r.over.toLocaleString() + '</b> gal over'
           : '<b>' + pct + '%</b> full',
@@ -17515,7 +17524,7 @@ function sp2RigRead(k) {
             ' carries in one go, so the run goes back to the rack and loads again'
           : r.plan.toLocaleString() + ' of ' + r.cap.toLocaleString() +
             ' gal of tank is spoken for, leaving ' + r.free.toLocaleString() + ' gal') +
-      cell('sp2-c-sched', '<b>' + r.plan.toLocaleString() + '</b> gal scheduled',
+      cell('sp2-rdg-sched', '<b>' + r.plan.toLocaleString() + '</b> gal scheduled',
         r.plan.toLocaleString() + ' gal of orders are on this rig, against ' +
         r.cap.toLocaleString() + ' gal of tank') +
     '</span>';
@@ -19465,31 +19474,31 @@ function sp2PkBar(t, p, pc) {
 function sp2PkRigRead(t, p, pc) {
   var d = SP2_PK_DRV[t.id] || { name:'Unassigned', shift:'e6' };
   var cell = function (cls, html, title) {
-    return '<span class="sp2-c ' + cls + '"' +
+    return '<span class="sp2-rdg ' + cls + '"' +
       (title ? ' title="' + sp2Esc(title) + '"' : '') + '>' + html + '</span>';
   };
   return '<span class="sp2-bar-read">' +
-      '<span class="sp2-c-rig">' +
-        cell('sp2-c-type',
+      '<span class="sp2-rdg-rig">' +
+        cell('sp2-rdg-type',
           '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" ' +
           'stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/>' +
           '<polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>' +
           '<circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
           '<i>' + sp2Esc(t.body) + '</i>', t.body) +
-        cell('sp2-c-comps', t.zones + ' zones',
+        cell('sp2-rdg-comps', t.zones + ' zones',
           t.zones + ' zones \u00b7 ' + (t.bulk || 0) + ' for bulk, ' +
           sp2PkPalZones(t) + ' for packaged') +
-        cell('sp2-c-cap', t.payload.toLocaleString() + ' lb',
+        cell('sp2-rdg-cap', t.payload.toLocaleString() + ' lb',
           'what it may carry in one go') +
       '</span>' +
-      cell('sp2-c-ord', p.run.length
+      cell('sp2-rdg-ord', p.run.length
         ? p.run.length + ' order' + (p.run.length === 1 ? '' : 's')
         : '<em>\u2014</em>',
         p.run.length ? '' : 'nothing is scheduled on ' + t.id + ' yet') +
-      cell('sp2-c-full ' + sp2PkBand(pc), '<b>' + pc + '%</b> full',
+      cell('sp2-rdg-full ' + sp2PkBand(pc), '<b>' + pc + '%</b> full',
         p.lb.toLocaleString() + ' of ' + t.payload.toLocaleString() +
         ' lb of payload is spoken for') +
-      cell('sp2-c-sched', '<b>' + p.lb.toLocaleString() + '</b> lb scheduled',
+      cell('sp2-rdg-sched', '<b>' + p.lb.toLocaleString() + '</b> lb scheduled',
         p.lb.toLocaleString() + ' lb of orders are on this rig') +
     '</span>';
 }
