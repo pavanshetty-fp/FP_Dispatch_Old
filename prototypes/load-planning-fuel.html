@@ -651,6 +651,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-cfm-dr .sp2-pill{margin-left:auto;flex-shrink:0;}
 .sp2-cfm-pt+.sp2-cfm-pt{border-top:1px dashed var(--fp-stroke-hairline);}
 .sp2-cfm-pt dl{display:flex;align-items:baseline;gap:12px;margin:0;}
+.sp2-cfm-pt dl+dl{margin-top:4px;}
 .sp2-cfm-pt dt{font-size:14px;line-height:20px;font-weight:500;color:var(--fp-ink-1);min-width:0;}
 .sp2-cfm-pt dd{margin:0 0 0 auto;font-size:14px;line-height:20px;font-weight:600;
   color:var(--fp-ink-1);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
@@ -13513,11 +13514,25 @@ function sp2Confirm(title, line, label, fn, opts) {
       ed.onclick = x.edit;
       dt.appendChild(ed);
     }
-    var dd = document.createElement('dd');
-    dd.textContent = x.v;
     dl.appendChild(dt);
-    dl.appendChild(dd);
+    if (x.v) {
+      var dd = document.createElement('dd');
+      dd.textContent = x.v;
+      dl.appendChild(dd);
+    }
     body.appendChild(dl);
+    // a second line, read the same way as the rows below it, so the two
+    // sides of a mismatch line up as label and value
+    if (x.pair) {
+      var dl2 = document.createElement('dl');
+      var dt2 = document.createElement('dt');
+      dt2.textContent = x.pair.k;
+      var dd2 = document.createElement('dd');
+      dd2.textContent = x.pair.v;
+      dl2.appendChild(dt2);
+      dl2.appendChild(dd2);
+      body.appendChild(dl2);
+    }
     if (x.s) {
       var sub = document.createElement('p');
       sub.textContent = x.s;
@@ -14153,10 +14168,11 @@ function sp2ShiftAsk(ids, unit, idx, k, pick) {
   // measured against the driver in the chair now, not the one who started it
   var late = os.filter(function (o) { return sp2WinClash(o, pick); });
   var one = os.length === 1, clear = !late.length, first = d.name.split(' ')[0];
-  var ttl = clear
-    ? first + ' covers ' + (one ? 'the window' : 'every window')
-    : one ? 'Outside ' + first + '\u2019s shift'
-          : late.length + ' drops outside ' + first + '\u2019s shift';
+  // THE CARD IS ABOUT TIMING (Pavan, 2026-12-24: "this card's title should be
+  // Timing mismatch"). Naming the driver in the title made it read as a
+  // complaint about a person; what is being shown is two sets of hours that
+  // do not meet.
+  var ttl = clear ? 'Timing matches' : 'Timing mismatch';
   var lead = clear
     ? (pick === k
         ? (one ? 'It falls inside the shift. Pull it on?'
@@ -14170,8 +14186,10 @@ function sp2ShiftAsk(ids, unit, idx, k, pick) {
   return sp2Confirm(ttl,
     { lead:lead,
       // sp2ShiftLabel already carries the hours ("Early 05:00\u201313:00")
-      parts:[{ k:d.name, v:sp2ShiftLabel(d.shift), face:d.name,
-               s:'Driving ' + own.truck + ' today',
+      // the driver names themself; their hours are a line under the name,
+      // labelled, so they read against the delivery window below
+      parts:[{ k:d.name, face:d.name,
+               pair:{ k:'Shift', v:sp2ShiftLabel(d.shift) },
                editTip:'Give ' + own.truck + ' to another driver',
                edit:function () { sp2ShiftPick(ids, unit, idx, k, pick); } }].concat(
         os.map(function (o) {
