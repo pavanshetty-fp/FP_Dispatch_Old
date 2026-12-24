@@ -3547,6 +3547,29 @@
         'the groups are not timeline then cards: ' + heads.join(' / '));
       must(qa('#sp2ViewPop .sp2-fltrow').every(b => b.querySelector('.sp2-tick')),
         'a row in the view menu has no tick');
+      // A TICK IS A TICK, NOT ITS ESCAPE (2026-12-24). The menu shipped with
+      // the four ticks written as the six characters \\u2713, which overflowed
+      // the 14px tick box and ran under every label. The page says what it
+      // means or it says nothing: no escape sequence survives to the screen,
+      // here or anywhere else.
+      const esc = (document.body.innerText.match(/\\u[0-9a-fA-F]{4}/g) || []);
+      must(!esc.length, 'an escape sequence is being drawn as text: ' + esc.slice(0, 3).join(' '));
+      qa('#sp2ViewPop .sp2-fltrow').forEach(b => {
+        const t = b.querySelector('.sp2-tick').getBoundingClientRect();
+        must(Math.round(t.width) <= 16,
+          'the tick is ' + Math.round(t.width) + 'px wide and will run under the label');
+      });
+      // nothing in the menu overlaps or spills out of it
+      const pr = q('#sp2ViewPop').getBoundingClientRect();
+      const ks = [...q('#sp2ViewPop').children].map(e => e.getBoundingClientRect());
+      must(!ks.filter((r, i) => i && r.top < ks[i - 1].bottom - 0.5).length,
+        'two rows of the view menu overlap');
+      must(!qa('#sp2ViewPop *').filter(e => {
+        const r = e.getBoundingClientRect();
+        return r.width && (r.right > pr.right + 0.5 || r.left < pr.left - 0.5);
+      }).length, 'something in the view menu spills out of it');
+      must(pr.left >= 0 && pr.top >= 0 && pr.right <= innerWidth && pr.bottom <= innerHeight,
+        'the view menu hangs off the screen');
       // exactly one picked in each group
       must(qa('#sp2ViewPop [data-v].on').length === 1, 'the timeline group is not a pick-one');
       must(qa('#sp2ViewPop [data-cd].on').length === 1, 'the card group is not a pick-one');
