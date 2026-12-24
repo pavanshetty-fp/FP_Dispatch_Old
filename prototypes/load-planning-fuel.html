@@ -620,14 +620,15 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-cfm-parts.on{display:block;}
 .sp2-cfm-pt{padding:10px 12px;}
 /* a row that carries a face lays the face beside what it says */
-.sp2-cfm-pt.face{position:relative;display:flex;align-items:flex-start;gap:10px;}
+.sp2-cfm-pt.face{position:relative;display:flex;align-items:center;gap:10px;}
 .sp2-cfm-pt-b{flex:1;min-width:0;}
 /* the name and the control beside it are one thing and do not break apart */
 .sp2-cfm-pt.face dt{flex-shrink:0;white-space:nowrap;}
 .sp2-cfm-av{width:32px;height:32px;border-radius:50%;overflow:hidden;flex-shrink:0;
   display:flex;align-items:center;justify-content:center;background:var(--fp-card-1);
   color:var(--fp-ink-3);box-shadow:inset 0 0 0 1px var(--fp-outline-1);}
-.sp2-cfm-ed{position:absolute;top:7px;right:8px;display:inline-flex;align-items:center;
+.sp2-cfm-ed{position:absolute;top:50%;transform:translateY(-50%);right:8px;
+  display:inline-flex;align-items:center;
   justify-content:center;width:22px;height:22px;padding:0;border:0;
   border-radius:var(--r-sm);background:none;color:var(--fp-ink-3);cursor:pointer;
   transition:background .14s ease,color .14s ease;}
@@ -654,7 +655,7 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-cfm-pt dl+dl{margin-top:1px;}
 .sp2-cfm-pt.trk{padding:12px;}
 .sp2-trk-l{display:flex;align-items:center;gap:10px;}
-.sp2-trk-l+.sp2-trk-l{margin-top:6px;}
+.sp2-trk-l+.sp2-trk-l{margin-top:4px;}
 .sp2-trk-n{width:100px;flex-shrink:0;font-size:12px;line-height:16px;color:var(--fp-ink-2);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .sp2-trk-rail{position:relative;flex:1;height:10px;border-radius:var(--r-sm);
@@ -662,6 +663,17 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-trk-b{position:absolute;top:0;bottom:0;border-radius:var(--r-sm);min-width:3px;}
 .sp2-trk-b.shift{background:color-mix(in oklab,var(--fp-ink-3) 40%,var(--fp-surface-1b));}
 .sp2-trk-b.win{background:color-mix(in oklab,var(--status-info) 55%,var(--fp-surface-1b));}
+/* WHAT IS MISSING IS THE POINT (Pavan, 2026-12-24: "two red lines which will
+   show the gap where the conflict is happening"). The two bars show when each
+   thing happens; the stretch between them is the reason they cannot both
+   happen. Marking it with two cuts through the day, rather than a rule drawn
+   between the lanes, puts the gap on the same axis as everything else here -
+   it is read across, like the bars and the hours, and the lanes it crosses
+   are what it is a gap between. */
+.sp2-trk-lanes{position:relative;}
+.sp2-trk-cut{position:absolute;left:110px;right:0;top:-3px;bottom:-3px;}
+.sp2-trk-e{position:absolute;top:0;bottom:0;width:0;
+  border-left:1px dashed var(--status-failed);}
 .sp2-trk-s{display:flex;justify-content:space-between;margin:5px 0 0 110px;
   font-size:11px;line-height:14px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
 
@@ -6268,10 +6280,23 @@ function sp2DayTrack(lanes) {
           sp2Hhmm(l.from) + '\u2013' + sp2Hhmm(l.to) + '"></span></span>' +
       '</div>';
   }).join('');
+  // the two edges of the gap, cut down through every lane, so the stretch
+  // between them is read off the day rather than off a sentence
+  var cuts = '';
+  lanes.forEach(function (l) {
+    if (!l.gap) return;
+    var tip = sp2Dur(l.gap.to - l.gap.from) + ' ' + (l.gap.why || 'between them') +
+      ' \u2014 ' + sp2Hhmm(l.gap.from) + ' to ' + sp2Hhmm(l.gap.to);
+    cuts += '<span class="sp2-trk-e" style="left:' + at(l.gap.from).toFixed(2) +
+              '%" title="' + tip + '"></span>' +
+            '<span class="sp2-trk-e" style="left:' + at(l.gap.to).toFixed(2) +
+              '%" title="' + tip + '"></span>';
+  });
   var ticks = ['12a', '6a', '12p', '6p', '12a']
     .map(function (t) { return '<span>' + t + '</span>'; }).join('');
-  return '<div class="sp2-trk">' + rows +
-      '<div class="sp2-trk-s">' + ticks + '</div></div>';
+  return '<div class="sp2-trk"><div class="sp2-trk-lanes">' + rows +
+      (cuts ? '<span class="sp2-trk-cut">' + cuts + '</span>' : '') +
+      '</div><div class="sp2-trk-s">' + ticks + '</div></div>';
 }
 function sp2ShiftLabel(k){ var s = SP2_SHIFTS[k]; return s ? s.name + ' ' + sp2Hhmm(s.from) + '–' + sp2Hhmm(s.to) : '—'; }
 function sp2Planned(o){ return !!o.driver; }
@@ -14248,9 +14273,25 @@ function sp2ShiftAsk(ids, unit, idx, k, pick) {
                from:SP2_SHIFTS[d.shift] ? SP2_SHIFTS[d.shift].from : 0,
                to:SP2_SHIFTS[d.shift] ? SP2_SHIFTS[d.shift].to : 0 }].concat(
         os.map(function (o) {
-          var w = sp2Win(o);
+          var w = sp2Win(o), sh = SP2_SHIFTS[d.shift], gap = null;
+          // the stretch that keeps the two apart: the air before the shift
+          // opens, the air after it closes, or the tail of a window that
+          // runs on past the end of it
+          if (sh) {
+            if (w.to <= sh.from)
+              gap = { from:w.to, to:sh.from,
+                      why:'between the window closing and the shift opening' };
+            else if (w.from >= sh.to)
+              gap = { from:sh.to, to:w.from,
+                      why:'between the shift ending and the window opening' };
+            else if (w.to > sh.to)
+              // not a gap at all here: the tail of a window the shift cannot reach
+              gap = { from:sh.to, to:w.to,
+                      why:'of the window falls after the shift ends' };
+          }
           return { k:one ? 'Delivery window' : o.ship.split(' \u2014 ')[0],
-                   kind:'win', from:w.from, to:w.to };
+                   kind:'win', from:w.from, to:w.to,
+                   gap:late.indexOf(o) >= 0 ? gap : null };
         })) },
     one ? 'Confirm and pull the order' : 'Confirm and pull the orders',
     function () {
