@@ -579,6 +579,8 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-dlg{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:384px;
   padding:20px;background:var(--fp-surface-1b);border-radius:var(--r-lg);
   box-shadow:0 20px 50px -12px rgba(3,4,5,.3);}
+/* three answers will not sit in 384, and crowding them is worse than width */
+.sp2-dlg.wide{width:452px;}
 .sp2-dlg-t{font-size:16px;font-weight:600;color:var(--fp-ink-1);}
 .sp2-dlg-l{display:block;margin:16px 0 6px;font-size:12px;color:var(--fp-ink-3);}
 .sp2-dlg-i{width:100%;height:36px;padding:0 10px;border:1px solid var(--fp-stroke-field);
@@ -588,7 +590,12 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-dlg-p{margin:10px 0 0;font-size:13px;line-height:1.45;color:var(--fp-ink-3);}
 .sp2-dlg-opt{color:var(--fp-ink-3);opacity:.75;}
 .sp2-dlg-ta{height:auto;min-height:68px;padding:8px 10px;line-height:1.45;resize:vertical;}
-.sp2-dlg-f{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;}
+.sp2-dlg-f{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:20px;}
+#sp2CfmAlt{display:none;margin-right:auto;white-space:nowrap;}
+#sp2CfmAlt.on{display:inline-flex;}
+.sp2-dlg-f>.sp2-btn{flex-shrink:0;}
+/* the driver list is asked for FROM the dialog, so it belongs over it */
+.sp2-pop.over{z-index:260;}
 /* A STANDING ANSWER (Pavan, 2026-12-21). Some questions are asked once a day
    and then only get in the way, so the dialog can carry the answer forward
    itself rather than asking at every drop. */
@@ -4356,6 +4363,7 @@ select.sp2-dt-c{padding-right:26px;
       <span id="sp2CfmAskT"></span>
     </label>
     <div class="sp2-dlg-f">
+      <button class="sp2-btn ghost" id="sp2CfmAlt" onclick="sp2CfmAltGo()"></button>
       <button class="sp2-btn out" id="sp2CfmNo" onclick="sp2CfmClose()">Cancel</button>
       <button class="sp2-btn pri" id="sp2CfmOk" onclick="sp2CfmGo()"></button>
     </div>
@@ -13297,8 +13305,9 @@ function sp2DriverPop(btn, k) {
     '<div class="sp2-pop-scroll">' + rows + '</div>';
   sp2PopAt('sp2TrlPop', btn);
 }
+var sp2DrvThen = null;
 function sp2PickDriverFor(k, other) {
-  document.getElementById('sp2TrlPop').classList.remove('on');
+  document.getElementById('sp2TrlPop').classList.remove('on', 'over');
   sp2HoldOrder();
   sp2TradeRigs(k, other, true);
   sp2Driver = other;
@@ -13306,6 +13315,8 @@ function sp2PickDriverFor(k, other) {
   sp2FreeOrder();
   sp2RankForRig();
   sp2Toast(SP2_DRIVERS[other].name + ' takes it over from ' + SP2_DRIVERS[k].name);
+  var then = sp2DrvThen; sp2DrvThen = null;
+  if (then) then(other);
 }
 
 function sp2TrailerPop(btn, k) {
@@ -13443,6 +13454,12 @@ function sp2Confirm(title, line, label, fn, opts) {
   box.classList.toggle('on', Boolean(parts));
   document.getElementById('sp2CfmOk').textContent = label;
   document.getElementById('sp2CfmNo').textContent = opts.cancel || 'Cancel';
+  var alt = document.getElementById('sp2CfmAlt');
+  alt.textContent = opts.alt || '';
+  var hasAlt = Boolean(opts.alt && opts.onAlt);
+  alt.classList.toggle('on', hasAlt);
+  alt.closest('.sp2-dlg').classList.toggle('wide', hasAlt);
+  sp2CfmAltFn = opts.onAlt || null;
   var ask = document.getElementById('sp2CfmAsk');
   var box2 = document.getElementById('sp2CfmAskBox');
   box2.checked = false;
@@ -13452,18 +13469,32 @@ function sp2Confirm(title, line, label, fn, opts) {
   sp2CfmNoFn = opts.onCancel || null;
   document.getElementById('sp2CfmScrim').classList.add('on');
 }
-var sp2CfmNoFn = null;
+var sp2CfmNoFn = null, sp2CfmAltFn = null;
+// The third way out does not answer the question, it goes to change what the
+// question is about, so it leaves the dialog standing and its own handler
+// decides when to put it away.
+function sp2CfmAltGo() {
+  if (sp2CfmAltFn) sp2CfmAltFn(document.getElementById('sp2CfmAlt'));
+}
+function sp2CfmShut() {
+  sp2CfmFn = null; sp2CfmNoFn = null; sp2CfmAltFn = null; sp2DrvThen = null;
+  document.getElementById('sp2CfmScrim').classList.remove('on');
+}
 function sp2CfmClose() {
   document.getElementById('sp2CfmScrim').classList.remove('on');
   var no = sp2CfmNoFn;
   sp2CfmFn = null;
   sp2CfmNoFn = null;
+  sp2CfmAltFn = null;
+  sp2DrvThen = null;
   if (no) no();
 }
 function sp2CfmGo() {
   var fn = sp2CfmFn;
   var asked = document.getElementById('sp2CfmAskBox').checked;
   sp2CfmNoFn = null;              // it was answered, not walked away from
+  sp2CfmAltFn = null;
+  sp2DrvThen = null;
   sp2CfmClose();
   if (fn) fn(asked);
 }
@@ -14032,8 +14063,11 @@ function sp2Drop(e, unit, idx, k, okShift) {
                    s:'Driving ' + d.truck + ' today' }].concat(
             late.map(function (x) {
               var w = sp2Win(x.o);
-              return { k:x.o.id, v:x.why, move:true,
-                       s:x.o.ship + ' \u00b7 wants ' + sp2Clock(w.from) + ' \u2013 ' + sp2Clock(w.to) };
+              // the two sides of the clash, read the same way: a name and
+              // its hours, then the window and its hours
+              return { k:'Delivery window', move:true,
+                       v:sp2Clock(w.from) + ' \u2013 ' + sp2Clock(w.to),
+                       s:x.o.ship };
             })) },
         one ? 'Confirm and pull the order' : 'Confirm and pull the orders',
         function () {
@@ -14041,7 +14075,25 @@ function sp2Drop(e, unit, idx, k, okShift) {
           sp2Drop({ preventDefault:function () {}, stopPropagation:function () {} },
                   unit, idx, k, true);
         },
-        { cancel:one ? 'Leave it in the column' : 'Leave them in the column' });
+        { // A SHIFT THAT DOES NOT COVER THE WINDOW IS NOT ONLY A YES OR A NO
+          // (Pavan, 2026-12-24: "There should also be an option to change
+          // the driver here"). The third way out is to give the truck to
+          // someone whose hours do cover it \u2014 the list already says who, on
+          // its own rows, so it is the list that opens, over the question
+          // that raised it. Pick one and the drop is tried again against
+          // their hours: it lands quietly if they cover it, and asks again,
+          // in their name, if they do not.
+          alt:'Change driver',
+          onAlt:function (btn) {
+            sp2DriverPop(btn, k);
+            document.getElementById('sp2TrlPop').classList.add('over');
+            sp2DrvThen = function (other) {
+              sp2CfmShut();
+              sp2Drag = ids;
+              sp2Drop({ preventDefault:function () {}, stopPropagation:function () {} },
+                      unit, idx, other);
+            };
+          } });
     }
   }
 
