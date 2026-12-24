@@ -2969,6 +2969,13 @@ select.sp2-dt-c{padding-right:26px;
 /* the table's right edge is the divider, and it is the only one */
 .sp2-two-l{flex:1 1 0;min-width:0;display:flex;flex-direction:column;
   border-right:1px solid var(--fp-outline-1);}
+/* A DIVIDER NEEDS TWO SIDES (Pavan, 2026-12-24: "the table ... has a double
+   line on the right hand side"). This rule parts the table from the half
+   beside it, and the map moved out of this row long ago — so with nothing
+   to its right it was dividing the table from the rim, drawing a second
+   line one pixel inside the first. It is a divider when there is something
+   to divide and nothing when there is not. */
+.sp2-two-l:only-child{border-right:0;}
 .sp2-two-l .sp2-ct{flex:1;align-content:start;border:none;border-radius:0;margin-top:0;}
 .sp2-two-r{flex:1 1 0;min-width:0;display:flex;}
 /* AN i, AT THE DRAWING'S TOP RIGHT (Pavan, 2026-12-23: "just an information
