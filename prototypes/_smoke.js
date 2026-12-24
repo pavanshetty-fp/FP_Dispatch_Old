@@ -3,6 +3,7 @@
 (async function () {
   const out = { page: window.__SMOKE_PAGE__ || location.pathname.split('/').pop(), width: innerWidth, steps: [], errors: [], layout: [] };
   window.onerror = (m, s, l) => out.errors.push(m + ' @' + l);
+  const RUN0 = Date.now();
 
   // ONE VERSION AT A TIME (Pavan's standing rule, and "run a smoke test on
   // v3 only"). Set window.__SMOKE_VER__ before running and the suite will
@@ -35,7 +36,72 @@
     try { await fn(); out.steps.push('ok   ' + name); }
     catch (e) { caught(name, e); }
   };
-  const settle = (ms) => new Promise(r => setTimeout(r, ms || 700));
+  // WAIT FOR THE SCREEN, NOT FOR THE CLOCK (Pavan, 2026-12-24: "do whatever is
+  // required to make it faster without losing everything that has been set in
+  // terms of the user flow"). Every call site keeps the number it always
+  // passed, but that number is now a CEILING rather than a duration: settle
+  // comes back the moment the page has stopped moving -- nothing mutating, no
+  // transition still playing, nothing still scrolling, and the orders column
+  // no longer holding its previous order -- and waits the whole way only when
+  // the page really is still working. A screen that lands in 90ms used to
+  // cost 2,200. Not one step changes what it does or the order it does it in.
+  const QUIET = 70;              // this much stillness counts as arrived
+  out.waits = { calls: 0, asked: 0, spent: 0 };
+  // The map's tiles arrive on their own schedule and never stop rearranging.
+  // No step is ever waiting to read one, so they do not count as movement.
+  const dull = (recs) => recs.every(r => {
+    for (let n = r.target; n && n !== document.body; n = n.parentNode)
+      if (n.classList && (n.classList.contains('leaflet-tile-pane') ||
+                          n.classList.contains('leaflet-tile') ||
+                          n.classList.contains('leaflet-shadow-pane') ||
+                          n.classList.contains('leaflet-overlay-pane'))) return true;
+    return false;
+  });
+  const playing = () => {
+    if (!document.getAnimations) return false;
+    const a = document.getAnimations();
+    for (let i = 0; i < a.length; i++) {
+      if (a[i].playState !== 'running') continue;
+      const t = a[i].effect && a[i].effect.getTiming && a[i].effect.getTiming();
+      if (t && t.iterations === Infinity) continue;    // a spinner never stops
+      return true;
+    }
+    return false;
+  };
+  // scroll-behavior is smooth in places, and a scroll mutates nothing
+  const SCROLLERS = '.sp2-tl-wrap, .sp2-lanes-wrap, #sp2V2, .sp2-rt-wrap, ' +
+                    '.sp2-sheet, .sp2-tbl-wrap, .sp2-dep-wrap, .sp2-mf-wrap';
+  const scrollSig = () => {
+    let s2 = '' + window.scrollY;
+    document.querySelectorAll(SCROLLERS)
+      .forEach(e => { s2 += '|' + e.scrollTop + ',' + e.scrollLeft; });
+    return s2;
+  };
+  // WHERE THE PAGE IS DELIBERATELY PAUSING, THE CLOCK IS THE POINT. A beat
+  // that gives way to the next one -- the unit rings, then the mark blinks --
+  // leaves the screen perfectly still in between, so settle would call it
+  // arrived and read the gap as the end. These few places sleep for real.
+  const hold = (ms) => new Promise(r => setTimeout(r, ms || 700));
+  const settle = async (ms) => {
+    const cap = ms || 700, t0 = Date.now();
+    out.waits.calls++; out.waits.asked += cap;
+    let last = t0, sig = scrollSig(), ob = null;
+    try {
+      ob = new MutationObserver(recs => { if (!dull(recs)) last = Date.now(); });
+      ob.observe(document.body,
+        { childList: true, subtree: true, attributes: true, characterData: true });
+    } catch (e) { ob = null; }                   // no observer: fall back to the clock
+    while (Date.now() - t0 < cap) {
+      const now = scrollSig();
+      if (now !== sig) { sig = now; last = Date.now(); }
+      const held = typeof sp2HeldIds !== 'undefined' && sp2HeldIds;
+      if (!ob) { last = t0 - QUIET; }            // nothing to watch with, so just wait
+      if (!held && !playing() && Date.now() - last >= QUIET) break;
+      await new Promise(r => setTimeout(r, 16));
+    }
+    if (ob) ob.disconnect();
+    out.waits.spent += Date.now() - t0;
+  };
   // A smooth ride takes a moment to start, can plateau in the middle of itself
   // and is finished off by a second scroll, so "it stopped moving" is not "it
   // arrived": these waits are long enough for the whole thing to play out.
@@ -1259,7 +1325,7 @@
         wrap.scrollTop = 900; await settle(400);
         must(wrap.scrollTop > 100, 'the orders column will not scroll, so this proves nothing');
 
-        sp2ConfirmLoad(null, from); await settle(2600);
+        sp2ConfirmLoad(null, from); await hold(2600);   // it opens the next truck on its own beat
         must(sp2Driver === next,
           'the next truck did not open: on ' + sp2Driver + ', wanted ' + next);
         must(wrap.scrollTop === 0,
@@ -3521,7 +3587,7 @@
       must(q('#sp2CfmScrim').classList.contains('on'),
         'a second load was made without asking');
       q('#sp2CfmOk').click();
-      await settle(320);
+      await hold(320);                     // beat one is on a timer, not a transition
       const ring = q('.sp2-ld-ring');
       must(ring, 'the unit did not ring when the second load was made');
       must(ring.classList.contains('sp2-ln-day'),
@@ -3534,7 +3600,7 @@
       must(!q('.sp2-ld-blink'), 'the mark is blinking while the unit is still ringing');
 
       // \u2500\u2500 and only then, beat two \u2500\u2500
-      await settle(700);
+      await hold(700);                     // the ring holds for 0.9s by design
       must(!q('.sp2-ld-ring'), 'the ring is still up after its 0.9s');
       must(sp2Loads(pick.k).n === 2, 'the second order did not make a second load');
       const mk = q('.sp2-ld-blink');
@@ -3547,7 +3613,7 @@
         'the mark blinks ' + an.animationIterationCount + ' times, not a few');
 
       // and it ends: neither beat is left on the screen
-      await settle(1500);
+      await hold(1500);                    // and the blink runs itself out
       must(!q('.sp2-ld-ring') && !q('.sp2-ld-blink'), 'a beat was left running');
 
       // the other versions are not given this
@@ -5077,5 +5143,6 @@
     });
   });
 
+  out.ms = Date.now() - RUN0;
   return JSON.stringify(out, null, 1);
 })();
