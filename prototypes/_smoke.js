@@ -1478,14 +1478,12 @@
         // the FREE space, which made people hold two numbers at once; it is
         // a share of the whole truck now, and says nothing else.
         const w = sp2FitWords(f);
-        must(/^Fills \d+% of the truck$/.test(w),
-          'the fill reading does not read as a share of the truck: ' + w);
+        must(/^Fills \d+% of the empty compartments$/.test(w),
+          'the fill reading does not read against the empty compartments: ' + w);
         must(!/match/.test(w),
           'the card still says match, which is 100% on every one of them');
-        must(!/free space|compartment/.test(w),
-          'the fill reading still carries what was dropped: ' + w);
-        must(Number(w.match(/\d+/)[0]) === Math.max(1, Math.round(f.fits / f.cap * 100)),
-          'the fill reading is not the order against the truck: ' + w);
+        must(Number(w.match(/\d+/)[0]) === Math.max(1, Math.round(f.fits / f.room * 100)),
+          'the fill reading is not the order against the room left: ' + w);
 
         // free gallons are not placeable gallons
         cells.forEach(c => { c.l.p = 'UNL87'; c.l.q = Math.round(c.cap / 2); c.l.by = []; });
@@ -1518,13 +1516,12 @@
           seen++;
           const t = sp2FitWords(f);
           must(!/match/.test(t), o.id + ' still reads a match: ' + t);
-          must(/^Fills \d+% of the truck$/.test(t),
-            o.id + ' does not read as a share of the truck: ' + t);
-          must(t === 'Fills ' + Math.max(1, Math.round(f.fits / f.cap * 100)) +
-            '% of the truck',
-            o.id + ' puts ' + f.fits + ' of ' + f.cap + ' gal on and reads "' + t + '"');
+          must(t === 'Fills ' + Math.max(1, Math.round(f.fits / f.room * 100)) +
+            '% of the empty compartments',
+            o.id + ' puts ' + f.fits + ' gal into ' + f.room +
+            ' gal of room and reads "' + t + '"');
           must(!/\b0%/.test(t),
-            o.id + ' goes on and still reads as taking none of the truck');
+            o.id + ' goes on and still reads as taking none of the room');
         });
       });
       must(seen > 50, 'too few whole-fitting orders to judge: ' + seen);
@@ -1545,11 +1542,16 @@
         sp2Render(); await settle(450);
       };
       await set(false);
-      must(!/% of the truck/.test(col()),
+      must(!/% of the empty compartments/.test(col()),
         'the fill reading shows while nothing asked for it');
       await set(true);
-      must(/% of the truck/.test(col()),
+      must(/% of the empty compartments/.test(col()),
         'the fill reading is missing where it was asked for');
+      // ONE READING, NOTHING BESIDE IT (Pavan, 2026-12-24). A second number
+      // on the right and a bar under it were both tried today and both came
+      // off, so neither may creep back.
+      must(!document.querySelectorAll('.sp2-fitbar-f, .sp2-fitbar-pb').length,
+        'the fill strip has grown a second reading or a bar again');
       // the share of the ORDER is 100% on every one of these, so it is not said
       must(!/% match/.test(col()), 'the bar still carries a match number');
       await set(false);

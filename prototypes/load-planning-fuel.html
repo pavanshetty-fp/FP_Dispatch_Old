@@ -7621,6 +7621,30 @@ function sp2FitBar(o) {
   // needs no second number to make sense of. The gallons and the free space
   // are still in the tooltip for anyone who wants them.
   // A bar drawn instead of this sentence was tried the same day and dropped.
+  // AND WHAT IS STILL FREE AFTER IT (Pavan, 2026-12-24). A variation on the
+  // first card only: the same strip says what this order takes on the left
+  // and what the truck still has on the right, so the two readings are read
+  // as one sentence \u2014 43% in, 57% still going spare. f.rigPct is where the
+  // truck LANDS, so the remainder is what is left once this order is aboard.
+  // TWO CARDS CARRY THE VARIATION, ONE EACH WAY (Pavan, 2026-12-24: "the
+  // second card, make it in gallons"). Same reading both times \u2014 what this
+  // order puts on, and what the truck still has once it is on \u2014 said as a
+  // share of the truck on the first card and as gallons on the second. The
+  // line under them draws the identical proportion either way, so what is
+  // being compared is the words and nothing else.
+  //
+  // GALLONS HAVE NO BASE TO MISREAD. A percentage asks "per cent of what?",
+  // and the answer has already been wrong twice: a share of the free space
+  // read as a share of the truck, and a share of the truck read as a share
+  // of what is left. 900 and 1,900 make 2,800 in front of the reader.
+  // A SHARE OF WHAT IS EMPTY, AND NOTHING ELSE (Pavan, 2026-12-24: "let's go
+  // with the percentage card applied to everything ... Fills 43% of the
+  // empty compartments"). The question a planner is asking is how much of
+  // the room they have left this order would eat, so the base is the empty
+  // compartments \u2014 not the whole truck, and not the space left after it
+  // goes on. One number, so there is nothing to pair it with and nothing to
+  // draw: a reading beside it and a bar under it were both tried today and
+  // both came off.
   return '<div class="sp2-fitbar perfect" title="' + why + '. ' +
       f.total.toLocaleString() + ' gal ordered against ' +
       f.room.toLocaleString() + ' gal free.">' +
@@ -7634,9 +7658,12 @@ function sp2FitBar(o) {
 // (2026-12-24): the sentence is one fact now, and the tanks it lands in are
 // read off the rig beside it.
 function sp2FitWords(f) {
-  // a rounded 0% would read as taking nothing at all
-  return 'Fills ' + (f.cap ? Math.max(1, Math.round(f.fits / f.cap * 100)) : 0) +
-    '% of the truck';
+  // Against the room still free rather than against the whole truck: what
+  // this order costs you of what you had left. A rounded 0% would read as
+  // taking nothing at all.
+  return 'Fills ' +
+    (f.room ? Math.max(1, Math.round(f.fits / f.room * 100)) : 0) +
+    '% of the empty compartments';
 }
 // The bar for an order the racked truck cannot take as it stands. It names
 // the trip, because "the next load" says nothing about a truck already down
