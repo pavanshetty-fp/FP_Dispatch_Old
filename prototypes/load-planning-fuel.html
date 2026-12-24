@@ -1916,9 +1916,19 @@ select.sp2-dt-c{padding-right:26px;
    there, and whether that lands inside the window the customer was given.
    The rail is the day; the dot carries the verdict; the line under it says
    the verdict in words, because thirty coloured dots are not a reading. */
-.sp2-rt{margin-top:10px;padding-top:9px;border-top:1px solid var(--fp-outline-1);}
-.sp2-rt-hd{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--fp-ink-3);margin-bottom:5px;}
+/* "The underline below the map, remove it. It's not required." The map has
+   its own rim now, so a rule under it was a second edge drawn against the
+   first. The stops keep their air and lose the line. */
+.sp2-rt{margin-top:10px;padding-top:9px;}
+.sp2-rt-hd{display:flex;align-items:center;gap:8px;font-size:12px;
+  color:var(--fp-ink-3);margin-bottom:5px;min-height:18px;}
 .sp2-rt-n{margin-left:auto;font-variant-numeric:tabular-nums;}
+/* the day's length, said plainly: the figure carries the weight, not a band */
+.sp2-rt-run{font-variant-numeric:tabular-nums;}
+.sp2-rt-run b{font-weight:600;color:var(--fp-ink-1);}
+.sp2-rt-run.over,.sp2-rt-run.over b{color:var(--status-caution);}
+.sp2-rt-miss{color:var(--status-caution);}
+.sp2-rt-dep{margin-left:auto;}
 /* Point to point: the dot and the thread between them carry the run, so a row
    needs no box of its own. Hovering underlines where it is going; the stop
    that is selected fills its point. */
@@ -2918,6 +2928,8 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-hv-card::before{content:'';position:absolute;left:0;right:0;top:-10px;height:10px;}
 .sp2-hv:hover .sp2-hv-card,.sp2-hv-card:hover{visibility:visible;opacity:1;
   transition:opacity .12s linear;}
+/* while the driver list is open off the same name, the hours card stands down */
+.sp2-hv.shut .sp2-hv-card,.sp2-hv.shut:hover .sp2-hv-card{visibility:hidden;opacity:0;}
 .sp2-hv-card .sp2-shift{margin-top:0;}
 .sp2-hv-card .sp2-hos{cursor:default;}
 .sp2-hv-card .sp2-hos:hover{background:var(--fp-surface-1a);}
@@ -3331,7 +3343,14 @@ select.sp2-dt-c{padding-right:26px;
    plain 12px ink-3 with its count pushed right. Two section heads, one
    panel, nothing alike. This one is Route's twin now: same size, same ink,
    same weight, same left edge, no band. */
-.sp2-v2-map-h{display:flex;align-items:center;gap:6px;min-height:22px;
+/* SAME LINE, NOT JUST THE SAME TOP (Pavan, 2026-12-24: "the route is not
+   aligned properly with the bobtail and compartments ... it feels off"). The
+   two heads began at the same pixel, but this one held a 22px floor for the
+   marks at its end and centred its text inside that, so the word sat 3.3px
+   below its twin — close enough to look like a mistake and not close enough
+   to look like one on purpose. The floor is gone and the marks hang off the
+   line instead of setting it, so the text of both heads shares a baseline. */
+.sp2-v2-map-h{display:flex;align-items:center;gap:6px;min-height:0;
   padding:0;margin-bottom:6px;background:none;border:none;
   font-size:12px;font-weight:400;color:var(--fp-ink-3);}
 .sp2-v2-map-h>span:first-child{margin-right:auto;}
@@ -3528,7 +3547,9 @@ select.sp2-dt-c{padding-right:26px;
    column \u2014 the table beside it is what makes the card tall, not the run */
 .sp2-v2-map-svg{flex:1 1 auto;width:100%;min-height:0;padding:6px;}
 .sp2-v2-map-sp{display:none;}
-.sp2-v2-map-x{width:22px;height:22px;display:inline-flex;
+/* the mark keeps its 22px of reach and gives up its 22px of layout, so the
+   head is as tall as the word in it */
+.sp2-v2-map-x{margin:-4px 0;width:22px;height:22px;display:inline-flex;
   align-items:center;justify-content:center;border:none;border-radius:var(--r-sm);
   background:none;color:var(--fp-ink-3);cursor:pointer;}
 .sp2-v2-map-x:hover{background:var(--fp-emphasis);color:var(--fp-ink-1);}
@@ -3537,25 +3558,11 @@ select.sp2-dt-c{padding-right:26px;
   stroke-dasharray:4 3;stroke-linejoin:round;}
 .sp2-v2-map-hub{fill:var(--fp-ink-1);}
 .sp2-v2-pin{cursor:default;}
-.sp2-v2-map-f{padding:0 10px 7px;font-size:11px;color:var(--fp-ink-3);
   text-align:center;}
-/* WHAT THE DAY COMES TO, AT THE FOOT OF THE COLUMN (Pavan, 2026-12-23: "it
-   should be in the bottom of the unit and it should be sticky ... slightly
-   highlighted ... not be so small"). The stops above it scroll; this does
-   not, because it is the answer the scrolling was in aid of. A tinted band
-   and a hairline over it separate it from the list without making it a
-   second head, and the reading itself is set two steps up from the label
-   beside it, the way every other number-and-its-name on this screen is. */
-.sp2-v2-run{flex:0 0 auto;display:flex;align-items:baseline;gap:8px;
   padding:9px 12px;background:var(--fp-surface-1a);
   border-top:1px solid var(--fp-outline-1);}
-.sp2-v2-run-t{font-size:12px;color:var(--fp-ink-3);}
-.sp2-v2-run-v{margin-left:auto;font-size:15px;font-weight:600;
   color:var(--fp-ink-1);font-variant-numeric:tabular-nums;}
 /* past what the driver has left is a warning, not a reading (2026-12-22) */
-.sp2-v2-map-f.over{color:var(--status-caution);font-weight:500;}
-.sp2-v2-run.over .sp2-v2-run-v{color:var(--status-caution);}
-.sp2-v2-run-o{flex:0 0 100%;font-size:11px;color:var(--status-caution);
   font-weight:500;}
 /* the hub is a place on the route, not a drop: no window, nothing to remove */
 .sp2-rt-row.hub{cursor:default;}
@@ -4076,7 +4083,7 @@ select.sp2-dt-c{padding-right:26px;
           <button class="sp2-nav-btn" onclick="sp2Shift(-1)" title="Previous day">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
-          <input class="sp2-date-inp" id="sp2Date" value="Thu 17 Dec 2026" onchange="sp2Render()">
+          <input class="sp2-date-inp" id="sp2Date" value="" onchange="sp2Render()">
           <button class="sp2-nav-btn" onclick="sp2Shift(1)" title="Next day">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
@@ -10829,7 +10836,8 @@ function sp2HosWorst(h) {
 // but today the lane says the shift, which is a roster fact, and stops there.
 function sp2OnToday() {
   var el = document.getElementById('sp2Date');
-  return !el || el.value === sp2Fmt(new Date(2026, 11, 17));
+  var now = new Date(); now.setHours(0, 0, 0, 0);
+  return !el || el.value === sp2Fmt(now);
 }
 
 // THE DRIVER IS THE WAY IN TO THE DRIVER (Pavan, 2026-12-24: "that entry
@@ -11173,7 +11181,20 @@ function sp2SrcBal(term, sup, prod) {
 function sp2SrcAvail(b) { return b.allocation - b.lifted - b.scheduled; }
 // The day the board is planning. SP2_DAY is the printed string in the day
 // bar, so the contract dates reckon from the date behind it.
-var SP2_SRC_DAY = new Date(2026, 11, 17);
+// THE BOARD IS ALWAYS PLANNING TOMORROW (Pavan, 2026-12-24: "every time I
+// create an order, it's created for the next day ... the date selection
+// should always be for tomorrow"). The day was pinned to 17 Dec 2026, so a
+// prototype opened on any later date was planning a day already gone, and
+// every drop came back "1h 3m late" \u2014 a reading of today laid over a day
+// that has not happened. It opens on tomorrow now, whenever tomorrow is,
+// and late goes quiet with it, because nothing tomorrow is late yet.
+function sp2Tomorrow() {
+  var d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + 1);
+  return d;
+}
+var SP2_SRC_DAY = sp2Tomorrow();
 function sp2SrcEff(term, sup) {
   var d = new Date(SP2_SRC_DAY.getTime());
   d.setDate(d.getDate() - Math.floor(sp2SrcR('ef|' + term + sup) * 5));
@@ -11632,7 +11653,7 @@ var SP2_TANKS = ['Bulk tank 1','Bulk tank 2','Day tank','Shop tank','Yard tank',
                  'Skid tank','Reserve tank','Generator tank'];
 var SP2_HAULIERS = ['Keystone Haulage','Bay Line Carriers','Delta Freight'];
 var SP2_TAGSETS = [['Priority'],['Night run'],[],['Keep sealed','Priority'],['Contract']];
-var SP2_DAY = '17 Dec 2026';
+var SP2_DAY = sp2SrcDate(sp2Tomorrow());
 
 function sp2OrdById(id) {
   return SP2_ORDERS.filter(function (x) { return x.id === id; })[0];
@@ -13151,6 +13172,18 @@ function sp2ShiftCover(k, x) {
 }
 
 function sp2DriverPop(btn, k) {
+  // TWO CARDS OFF ONE NAME IS ONE TOO MANY (Pavan, 2026-12-24: "when I click
+  // on the chevron for the drop-down, that pop-up should go"). The hours card
+  // opens on hover and the driver list opens on click, from the same button \u2014
+  // so the list came up underneath the card that was already there, and the
+  // pointer never left to dismiss it. Asking for the list is leaving the card.
+  var hv = btn && btn.closest ? btn.closest('.sp2-hv') : null;
+  if (hv) {
+    hv.classList.add('shut');
+    // it comes back the next time the pointer arrives, not before
+    var wake = function () { hv.classList.remove('shut'); hv.removeEventListener('mouseleave', wake); };
+    hv.addEventListener('mouseleave', wake);
+  }
   var v3 = sp2Ver === 'v3', live = sp2OnToday();
   var rows = sp2DriverKeys().filter(function (x) { return x !== k; }).map(function (x) {
     var d = SP2_DRIVERS[x], st = sp2ShiftState(d);
@@ -15015,7 +15048,15 @@ function sp2RouteHtml(k) {
         '<span class="sp2-rt-note">' +
           '<span class="sp2-rt-eta">' + sp2Hhmm(off) + '</span> \u00b7 ' +
           '<span class="sp2-rt-v">Leaves the hub</span></span>' +
-      '</div>';
+      '</div>' +
+      // AND IT LOADS BEFORE IT DELIVERS (Pavan, 2026-12-24: "immediately
+      // after the hub, mostly it will be a load ... the empty truck goes to
+      // the terminal, loads it, and then starts delivering"). The run read
+      // hub, then drop, as though the truck arrived at the first yard with
+      // fuel it had never picked up. The rack is the first thing it does,
+      // and the later loads already mark themselves this way, so the first
+      // one is marked like them.
+      mark(1);
   }
   var rows = rs.slice(0, cap).map(function (r, i) {
     return (brk[r.o.id] ? mark(brk[r.o.id]) : '') +
@@ -15073,8 +15114,7 @@ function sp2RouteHtml(k) {
       // truck's own head, and it carries the counts that used to sit here.
       // What is left of this line is the one thing the head above cannot
       // say, and only when there is something to say.
-      (miss ? '<div class="sp2-rt-hd"><span class="sp2-rt-n">' + miss +
-        ' outside the window</span></div>' : '') +
+      sp2RunLine(k) +
       dep + rows + foot +
     '</div>';
 }
@@ -15170,16 +15210,7 @@ function sp2MapHtml(k, big) {
         '<span class="sp2-v2-map-n">' + rs.length + ' stop' +
           (rs.length === 1 ? '' : 's') + ' \u00b7 ' + sp2Loads(k).n + ' load order' +
           (sp2Loads(k).n === 1 ? '' : 's') + '</span>' +
-        (sp2DepStops(k).length
-          ? '<button class="sp2-v2-map-x" ' +
-              'title="See how the truck empties over the run" ' +
-              'onclick="event.stopPropagation();sp2DepOpen(\'' + k + '\')">' +
-              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" ' +
-                'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-                'stroke-linejoin="round">' +
-                '<path d="M12 2.7 6.9 8.4a7.2 7.2 0 1 0 10.2 0z"/>' +
-                '<path d="M5.6 14.6h12.8"/></svg></button>'
-          : '') +
+
         '<button class="sp2-v2-map-x" title="Open the map in its own browser tab" ' +
           'onclick="event.stopPropagation();sp2MapOpen(\'' + k + '\')">' +
           '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" ' +
@@ -15201,16 +15232,35 @@ function sp2MapHtml(k, big) {
 // place the truck goes, so it is the first stop. What is left is the number
 // the whole panel exists to produce, and it is now said at the foot of the
 // column in a voice you can hear, where the stops cannot scroll it away.
-function sp2RunFoot(k) {
-  var r = sp2RunTime(k);
-  if (!r) return '';
-  return '<div class="sp2-v2-run' + (r.over ? ' over' : '') + '" title="' +
-      'Racking, the drive out, the hose at each yard and the drive back, ' +
-      'for every load">' +
-      '<span class="sp2-v2-run-t">Run time</span>' +
-      '<span class="sp2-v2-run-v">' + sp2Dur(r.mins) + '</span>' +
-      (r.over ? '<span class="sp2-v2-run-o">' + sp2Dur(r.over) +
-                ' past the shift</span>' : '') +
+// WHAT THE DAY COMES TO, ON THE LINE UNDER THE MAP (Pavan, 2026-12-24: "the
+// runtime need not have so much attention ... on top where we have one
+// outside window, we can add the runtime there ... bring that unit to left
+// and on the right add the depletion icon"). It had a tinted band of its own
+// at the foot of the rail, which gave a four-hour figure the weight of a
+// verdict. It is a reading, so it reads like one: plain, at the left of the
+// line the stops begin under, with the way into the depletion at its right.
+function sp2RunLine(k) {
+  var r = sp2RunTime(k), dep = sp2DepStops(k).length;
+  var miss = sp2Route(k).filter(function (x) { return x.kind === 'late'; }).length;
+  if (!r && !dep && !miss) return '';
+  return '<div class="sp2-rt-hd">' +
+      (r
+        ? '<span class="sp2-rt-run' + (r.over ? ' over' : '') + '" title="' +
+            'Racking, the drive out, the hose at each yard and the drive ' +
+            'back, for every load">Run time <b>' + sp2Dur(r.mins) + '</b>' +
+            (r.over ? ' \u00b7 ' + sp2Dur(r.over) + ' past the shift' : '') + '</span>'
+        : '<span></span>') +
+      (miss ? '<span class="sp2-rt-miss">' + miss + ' outside the window</span>' : '') +
+      (dep
+        ? '<button class="sp2-v2-map-x sp2-rt-dep" ' +
+            'title="See how the truck empties over the run" ' +
+            'onclick="event.stopPropagation();sp2DepOpen(\'' + k + '\')">' +
+            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" ' +
+              'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+              'stroke-linejoin="round">' +
+              '<path d="M12 2.7 6.9 8.4a7.2 7.2 0 1 0 10.2 0z"/>' +
+              '<path d="M5.6 14.6h12.8"/></svg></button>'
+        : '') +
     '</div>';
 }
 
@@ -16922,8 +16972,6 @@ function sp2LaneHtml(k) {
         '<div class="sp2-ln-drv v2">' +
           sp2MapHtml(k) +
           '<div class="sp2-v2-rt">' + sp2RouteHtml(k) + '</div>' +
-          // the stops scroll; what the day comes to does not
-          sp2RunFoot(k) +
         '</div>' +
       '</div>' + ready +
     '</div>';
@@ -17711,7 +17759,7 @@ var SP2_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','N
 function sp2Fmt(d) {
   return SP2_DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + SP2_MONTHS[d.getMonth()] + ' ' + d.getFullYear();
 }
-var sp2Cursor = new Date(2026, 11, 17);
+var sp2Cursor = sp2Tomorrow();
 function sp2ShiftDay(n) {
   sp2Cursor.setDate(sp2Cursor.getDate() + n);
   document.getElementById('sp2Date').value = sp2Fmt(sp2Cursor);
@@ -17731,7 +17779,8 @@ function sp2ThemeFlip() {
       'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>';
 }
-function sp2Today() { sp2Cursor = new Date(2026, 11, 17); document.getElementById('sp2Date').value = sp2Fmt(sp2Cursor); sp2Render(); }
+// "Today" comes back to the day the board plans, which is tomorrow.
+function sp2Today() { sp2Cursor = sp2Tomorrow(); document.getElementById('sp2Date').value = sp2Fmt(sp2Cursor); sp2Render(); }
 
 // The planner opens with a driver selected. Their lane was the eleventh of
 // twenty, 650px below the fold, so the selection — and anything that lane is
@@ -17938,6 +17987,14 @@ var SP2_ONLY_T = { orders:'Orders', drivers:'Truck planning' };
 
 // the header arrows move the day
 function sp2Shift(n){ sp2ShiftDay(n); }
+
+// The day field is filled from the cursor rather than written into the markup,
+// so the board always opens on tomorrow however long after this was built the
+// file is opened (see sp2Tomorrow).
+(function () {
+  var el = document.getElementById('sp2Date');
+  if (el && !el.value) { el.value = sp2Fmt(sp2Cursor); sp2Render(); }
+})();
 </script>
 
 </body>
