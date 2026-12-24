@@ -342,6 +342,8 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-pk-sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px;
   vertical-align:middle;}
 .sp2-pk-none{padding:18px 12px;font-size:13px;color:var(--fp-ink-3);}
+.sp2-pk-empty td{color:var(--fp-ink-3);}
+.sp2-pk-sw.bare{background:var(--fp-surface-1a);box-shadow:inset 0 0 0 1px var(--fp-outline-1);}
 /* why an order will not go on this truck, said where it was refused */
 .sp2-pk-why{margin:10px 0 0;padding:8px 11px;border-radius:var(--r-md);font-size:12px;
   line-height:1.5;color:var(--status-failed);
@@ -367,6 +369,8 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-ln.over{outline:2px solid var(--primary);outline-offset:-2px;}
 .sp2-ln-drv-b{display:flex;align-items:center;gap:7px;margin-top:5px;}
 .sp2-ln-sh{margin-left:auto;font-size:12px;color:var(--fp-ink-3);white-space:nowrap;}
+.sp2-rig-ts{display:flex;align-items:center;gap:8px;margin-left:auto;}
+.sp2-rig-ts .sp2-ln-sh{margin-left:0;}
 .sp2-pk-bar{height:4px;margin-top:9px;border-radius:9999px;overflow:hidden;
   background:var(--fp-surface-1a);box-shadow:inset 0 0 0 1px var(--fp-stroke-hairline);}
 .sp2-pk-bar span{display:block;height:100%;border-radius:9999px;}
@@ -10231,7 +10235,9 @@ var sp2Views   = [
                     window:['Early 06:00–14:00'] } } },
   // a blend needs a compartment of its own, so the rigs are the ones with two
   // or more still free
-  { id:'vBlend',   name:'Blends to place',
+  // a blend is a thing a terminal mixes, so this view is fuel's; on the other
+  // lines it is not a narrower list, it is a question that does not arise
+  { id:'vBlend',   los:'fuel', name:'Blends to place',
     desc:'Unassigned orders carrying a blend, against the rigs with two or more ' +
          'compartments free — a blend needs one of its own.',
     state:{ q:'', facet:{ ostatus:['Unassigned'], oblend:['Carrying a blend'],
@@ -10718,6 +10724,7 @@ function sp2VrDraw() {
     (!sp2ViewOn && dirty ? '<span class="sp2-vr-dot" title="All has unsaved changes"></span>' : '') + '</button>';
 
   sp2Views.forEach(function (v) {
+    if (v.los && v.los !== sp2Los) return;
     var act = v.id === sp2ViewOn;
     html += '<span class="sp2-vr-wrap">' +
       '<button class="sp2-vr-tab' + (act ? ' on' : '') + '" onclick="sp2VrPick(\'' + v.id + '\')">' +
@@ -19088,7 +19095,29 @@ function sp2PkRidesPkg(l) {
 }
 // Stop, Product, Rides as, Quantity, UOM, Weight - the screen's own column
 // order, with weight where gallons would be on a tanker.
-function sp2PkTable(p) {
+function sp2PkTable(p, t) {
+  // AN EMPTY TRUCK STILL HAS A TABLE (matching the tanker beside it, whose
+  // compartments are listed whether or not anything is in them). The rows of
+  // an empty deck are the places on it: every bay with what it is plumbed
+  // for, every zone waiting for a pallet.
+  if (!p.run.length && t) {
+    var er = t.bays.map(function (b, i) {
+      return '<tr class="sp2-pk-empty"><td class="n">\u2014</td>' +
+        '<td><span class="sp2-pk-sw bare"></span>Empty</td>' +
+        '<td class="m">Tote bay ' + (i + 1) + ' \u00b7 ' +
+          (b.t === 'def' ? 'DEF' : 'oil') + ' rated</td>' +
+        '<td class="n m">' + b.s.toLocaleString() + '</td><td class="n m">GAL</td>' +
+        '<td class="n m">\u2014</td></tr>';
+    }).join('');
+    for (var z = 0; z < t.zones; z++)
+      er += '<tr class="sp2-pk-empty"><td class="n">\u2014</td>' +
+        '<td><span class="sp2-pk-sw bare"></span>Empty</td>' +
+        '<td class="m">Zone ' + (z + 1) + ' \u00b7 2 pallet positions</td>' +
+        '<td class="n m">\u2014</td><td class="n m">\u2014</td><td class="n m">\u2014</td></tr>';
+    return '<table class="sp2-pk-tbl"><thead><tr><th>Stop</th><th>Product</th>' +
+      '<th>Rides as</th><th>Quantity</th><th>UOM</th><th>Weight</th></tr></thead>' +
+      '<tbody>' + er + '</tbody></table>';
+  }
   if (!p.run.length)
     return '<div class="sp2-pk-none">Nothing loaded yet \u2014 drag an order onto this truck.</div>';
   var rows = '';
@@ -19153,6 +19182,12 @@ function sp2PkDrop(ev, id) {
   sp2Render();
 }
 function sp2PkTake(oid) { delete SP2_PK_PLAN[oid]; sp2Render(); }
+function sp2PkClear(id) {
+  var n = sp2PkIds(id);
+  n.forEach(function (o) { delete SP2_PK_PLAN[o]; });
+  sp2Render();
+  sp2Toast(n.length + ' order' + (n.length === 1 ? '' : 's') + ' taken off ' + id);
+}
 
 function sp2PkLanes(host) {
   host.classList.toggle('focus', Boolean(sp2PkRigSel));
@@ -19261,25 +19296,47 @@ function sp2PkLaneHtml(t) {
       '</div></div>';
   }
 
-  return '<div class="sp2-ln on on-duty" ' +
+  // THE BAR STANDS OVER THE CARD, NOT IN IT (Pavan, 2026-12-24: "the FB21 is
+  // inside the card, whereas how we had designed it earlier, it was outside
+  // the card for fuel"). The strip that names the rig and its driver is the
+  // lane's own head, and the bordered box under it is what the rig is
+  // holding. Putting the name inside that box made the truck read as part of
+  // its own load.
+  var bar =
+    '<div class="sp2-v2-bar">' +
+      '<span class="sp2-ln-truck-id">' + sp2Esc(t.id) + '</span>' +
+      '<span class="sp2-v2-bar-div" aria-hidden="true"></span>' +
+      '<span class="sp2-v2-drv">' +
+        '<span class="sp2-av sp2-av-2xs">' + sp2Face(d.name) + '</span>' +
+        '<span class="sp2-ln-name">' + sp2Esc(d.name) + '</span></span>' +
+      '<span class="sp2-rig-ts">' +
+        '<span class="sp2-ln-sh">' + sp2ShiftLabel(d.shift) + '</span>' +
+        (mine.length
+          ? '<span class="sp2-rig-t-div" aria-hidden="true"></span>' +
+            '<button class="sp2-rig-t" title="Take every order off ' + t.id + '" ' +
+              'onclick="event.stopPropagation();sp2PkClear(\'' + t.id + '\')">' +
+              '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" ' +
+                'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+                'stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>' +
+              '</svg></button>'
+          : '') +
+      '</span>' +
+    '</div>';
+
+  return '<div class="sp2-ln on on-duty" data-k="' + t.id + '" ' +
       'ondragover="sp2PkOver(event)" ondragleave="sp2PkLeave(event)" ' +
       'ondrop="sp2PkDrop(event,\'' + t.id + '\')" ' +
       'onclick="sp2PkPick(\'' + t.id + '\')">' +
+    bar +
     '<div class="sp2-ln-row v2">' +
       '<div class="sp2-ln-day">' +
-        '<div class="sp2-v2-bar">' +
-          '<span class="sp2-v2-drv"><b>' + sp2Esc(t.id) + '</b></span>' +
-          '<span class="sp2-v2-bar-div"></span>' +
-          '<span class="sp2-v2-drv">' + sp2Esc(d.name) + '</span>' +
-          '<span class="sp2-v2-bar-r">' + sp2ShiftLabel(d.shift) + '</span>' +
-        '</div>' +
         head +
         '<div class="sp2-two">' +
           '<div class="sp2-v2-art"><div class="sp2-rig-box">' +
             '<div class="sp2-rig-mid">' + sp2PkDeck(t, p) + '</div>' +
           '</div></div>' +
           '<div class="sp2-two-row"><div class="sp2-two-l plan">' +
-            sp2PkTable(p) +
+            sp2PkTable(p, t) +
           '</div></div>' +
           (p.why ? '<div class="sp2-pk-why">' + sp2Esc(p.why) + '</div>' : '') +
         '</div>' +
@@ -19290,36 +19347,118 @@ function sp2PkLaneHtml(t) {
     '</div></div>';
 }
 
-// ── The orders this line of service has to place ──────────
+// ── The orders this line of service has to place ──────
+//  THE SAME CARD, SAYING A DIFFERENT THING (Pavan, 2026-12-24: "the order
+//  card also needs to look similar to fuel order cards, but relevant to
+//  packaged goods"). Band for band this is the fuel card: where it goes, the
+//  window under it, what it comes to, the products as chips, and the order
+//  number against its state at the foot. Only the facts change — a tanker's
+//  card totals gallons because gallons is what a tanker runs out of, and this
+//  one totals pounds and pallets for the same reason.
+
+// what an order puts on the open rig, in the band the fuel card uses: the
+// refusal where it will not go on, and the share of the free payload where
+// it will
+function sp2PkFitBar(o) {
+  var id = sp2PkRigSel;
+  if (!id || SP2_PK_PLAN[o.id]) return '';
+  var t = sp2PkRig(id), was = sp2PkLanePlan(id);
+  var test = sp2PkPlan(t, sp2PkIds(id).concat([o.id]));
+  if (!test.ok)
+    return '<div class="sp2-fitbar none" title="' + sp2Esc(test.why) + '">' +
+      '<span class="sp2-fitbar-t">' + sp2Esc(sp2PkShortWhy(test.why, t)) + '</span></div>';
+  var free = t.payload - was.lb, took = test.lb - was.lb;
+  var pct = free > 0 ? Math.round(took / free * 100) : 100;
+  return '<div class="sp2-fitbar perfect" title="' + took.toLocaleString() +
+      ' lb against ' + free.toLocaleString() + ' lb free on ' + t.id + '.">' +
+    '<span class="sp2-fitbar-t">Fills ' + pct + '% of the free payload</span></div>';
+}
+// the refusal, cut to what fits on a card; the whole sentence stays in the tip
+function sp2PkShortWhy(why, t) {
+  if (/tote bay|bay/.test(why)) return t.id + ' has no bay for it';
+  if (/craned|open deck/.test(why)) return t.id + ' cannot take a cube';
+  if (/zones|deck/.test(why))      return 'No deck left on ' + t.id;
+  return 'Over ' + t.id + '\u2019s payload';
+}
+// the chips of the fuel card, drawn off the packaged lines
+function sp2PkChips(o) {
+  var lines = []
+    .concat(o.cube ? [sp2PkCube(o.cube.s)].map(function (c) {
+      return { c:c.c, p:c.sh, q:1, u:'cube' }; }) : [])
+    .concat(o.bulk.map(function (l) {
+      var b = sp2PkBulk(l.p); return { c:b.c, p:b.sh, q:l.gal, u:'gal' }; }))
+    .concat(o.pkg.map(function (l) {
+      var k = sp2PkSku(l.s); return { c:k.c, p:k.sh, q:l.q, u:k.u }; }));
+  return lines.map(function (pr) {
+    return '<span class="sp2-pq" title="' + pr.q.toLocaleString() + ' ' + pr.u +
+        ' of ' + sp2Esc(pr.p) + '">' +
+        '<span class="sp2-pq-p" style="background:color-mix(in oklab,' + pr.c +
+            ' 15%,var(--fp-surface-1b));box-shadow:inset 0 0 0 1px color-mix(in oklab,' +
+            pr.c + ' 32%,transparent);">' +
+          '<i class="sp2-dot" style="background:' + pr.c + ';"></i>' +
+          sp2Esc(pr.p) + '</span>' +
+        '<span class="sp2-pq-q">' + pr.q.toLocaleString() + ' ' + pr.u + '</span>' +
+      '</span>';
+  }).join('');
+}
+// what the order comes to: the weight it adds to the truck, and the deck it
+// asks for, which is the other thing that runs out
+function sp2PkTot(o) {
+  var out = [sp2PkLb(o).toLocaleString() + ' lb'], np = sp2PkPals(o);
+  if (np) out.push(np + ' pallet' + (np === 1 ? '' : 's'));
+  if (o.cube) out.push('1 cube');
+  return out.join(' \u00b7 ');
+}
 function sp2PkOrdHtml(o) {
   var on = SP2_PK_PLAN[o.id];
-  var lines = []
-    .concat(o.cube ? [{ c:sp2PkCube(o.cube.s).c, t:sp2PkCube(o.cube.s).sh, q:'1 \u00d7 cube' }] : [])
-    .concat(o.bulk.map(function (l) {
-      var b = sp2PkBulk(l.p);
-      return { c:b.c, t:b.sh, q:l.gal.toLocaleString() + ' gal' };
-    }))
-    .concat(o.pkg.map(function (l) {
-      var s = sp2PkSku(l.s);
-      return { c:s.c, t:s.sh, q:l.q.toLocaleString() + ' \u00d7 ' + s.u };
-    }));
-  return '<div class="sp2-card sp2-pk-card' + (on ? ' on' : '') + '" draggable="' + (on ? 'false' : 'true') +
-      '" ondragstart="sp2PkDragGo(event,\'' + o.id + '\')">' +
-    '<div class="sp2-card-h"><span class="sp2-card-t">' + sp2Esc(o.ship) + '</span></div>' +
-    '<div class="sp2-pk-win">' + sp2Clock(o.win[0]) + ' \u2013 ' + sp2Clock(o.win[1]) + '</div>' +
-    '<div class="sp2-pk-wt">Total weight <b>' + sp2PkLb(o).toLocaleString() + ' lb</b>' +
-      (sp2PkPals(o) ? '<span class="sp2-pk-pals">' + sp2PkPals(o) + ' pallet' +
-        (sp2PkPals(o) === 1 ? '' : 's') + '</span>' : '') + '</div>' +
-    '<div class="sp2-pk-chips">' + lines.map(function (l) {
-      return '<span class="sp2-pk-chip"><i style="background:' + l.c + '"></i>' +
-        sp2Esc(l.t) + '<b>' + l.q + '</b></span>';
-    }).join('') + '</div>' +
-    '<div class="sp2-pk-foot"><span class="sp2-pk-id">' + o.id + '</span>' +
+  return '<div class="sp2-card sp2-v3 sp2-c3 ' + (on ? 'scheduled' : 'unassigned') + '" ' +
+      'data-id="' + o.id + '" draggable="' + (on ? 'false' : 'true') + '" ' +
+      'ondragstart="sp2PkDragGo(event,\'' + o.id + '\')" ' +
+      'title="' + (on ? 'On ' + on : 'Drag onto the truck to load it') + '">' +
+
+    (on ? '' : sp2PkFitBar(o)) +
+
+    // ── where it goes, and when it is due ──
+    '<div class="sp2-card-top sp2-c3-head">' +
+      '<span class="sp2-c3-where">' +
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+          'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" fill="currentColor" ' +
+            'fill-opacity=".22"/><circle cx="12" cy="10" r="3"/></svg>' +
+        '<span>' + sp2Esc(o.ship) + '</span></span>' +
       (on
-        ? '<span class="sp2-pill sp2-pill-planned">On ' + on + '</span>' +
-          '<button class="sp2-btn ghost sm" onclick="event.stopPropagation();sp2PkTake(\'' + o.id + '\')">Take off</button>'
-        : '<span class="sp2-pill sp2-pill-unplanned">Unassigned</span>') +
-    '</div></div>';
+        ? '<button class="sp2-chev sp2-dots" title="Take ' + o.id + ' off ' + on + '" ' +
+            'onclick="event.stopPropagation();sp2PkTake(\'' + o.id + '\')">' +
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+            'stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>'
+        : '') +
+    '</div>' +
+    '<div class="sp2-c3-time">' +
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+        '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>' +
+      '<span>' + sp2Clock(o.win[0]) + ' \u2013 ' + sp2Clock(o.win[1]) + '</span>' +
+    '</div>' +
+
+    // ── what it comes to ──
+    '<div class="sp2-c3-tot">' +
+      '<span class="sp2-c3-tot-l">Total weight</span>' +
+      '<span class="sp2-c3-tot-v">' + sp2PkTot(o) + '</span>' +
+    '</div>' +
+
+    // ── what is on it, and how much ──
+    '<div class="sp2-pq-row">' + sp2PkChips(o) + '</div>' +
+
+    // ── which order it was filed as, and whether it is spoken for ──
+    '<div class="sp2-lsum sp2-c3-foot">' +
+      '<span class="sp2-c3-id">' + o.id + '</span>' +
+      '<span class="sp2-kind" title="Delivery">D</span>' +
+      '<span class="sp2-c3-state">' +
+        '<span class="sp2-pill ' + (on ? 'sp2-pill-planned' : 'sp2-pill-unplanned') + '">' +
+          (on ? 'Scheduled' : 'Unassigned') + '</span>' +
+      '</span>' +
+    '</div>' +
+  '</div>';
 }
 function sp2PkOrders(tl) {
   tl.classList.add('sp2-flow');
