@@ -580,7 +580,16 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
   padding:20px;background:var(--fp-surface-1b);border-radius:var(--r-lg);
   box-shadow:0 20px 50px -12px rgba(3,4,5,.3);}
 
-.sp2-dlg-t{font-size:16px;font-weight:600;color:var(--fp-ink-1);}
+.sp2-dlg-h{display:flex;align-items:center;gap:8px;}
+.sp2-dlg-t{flex:1;min-width:0;font-size:16px;font-weight:600;color:var(--fp-ink-1);}
+.sp2-dlg-ic{display:none;align-items:center;justify-content:center;width:28px;height:28px;
+  flex-shrink:0;padding:0;border:0;border-radius:var(--r-sm);background:none;
+  color:var(--fp-ink-2);cursor:pointer;transition:background .14s ease,color .14s ease;}
+.sp2-dlg-ic.on{display:inline-flex;}
+.sp2-dlg-ic:hover{background:var(--fp-emphasis);color:var(--fp-ink-1);}
+.sp2-dlg-ic svg{display:block;}
+/* a step with its own way back and way out needs nothing along the bottom */
+.sp2-dlg-f.off{display:none;}
 .sp2-dlg-l{display:block;margin:16px 0 6px;font-size:12px;color:var(--fp-ink-3);}
 .sp2-dlg-i{width:100%;height:36px;padding:0 10px;border:1px solid var(--fp-stroke-field);
   border-radius:var(--r-md);background:var(--fp-surface-1b);font-family:inherit;
@@ -4381,7 +4390,21 @@ select.sp2-dt-c{padding-right:26px;
 
 <div class="sp2-dlg-scrim" id="sp2CfmScrim" onclick="sp2CfmClose()">
   <div class="sp2-dlg" onclick="event.stopPropagation()">
-    <div class="sp2-dlg-t" id="sp2CfmT"></div>
+    <div class="sp2-dlg-h">
+      <button class="sp2-dlg-ic" id="sp2CfmBack" type="button" onclick="sp2CfmBackGo()"
+              aria-label="Back">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 18 9 12l6-6"/></svg>
+      </button>
+      <div class="sp2-dlg-t" id="sp2CfmT"></div>
+      <button class="sp2-dlg-ic" id="sp2CfmX" type="button" onclick="sp2CfmShut()"
+              aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
     <p class="sp2-dlg-p" id="sp2CfmP"></p>
     <div class="sp2-cfm-parts" id="sp2CfmParts"></div>
     <div class="sp2-cfm-list" id="sp2CfmList"></div>
@@ -13552,6 +13575,14 @@ function sp2Confirm(title, line, label, fn, opts) {
   document.getElementById('sp2CfmOk').textContent = label;
   document.getElementById('sp2CfmNo').textContent = opts.cancel || 'Cancel';
   document.getElementById('sp2CfmOk').classList.toggle('off', !label);
+  // A STEP CARRIES ITS OWN CHROME AT THE TOP (Pavan, 2026-12-24: "Give a back
+  // button on top and nothing on bottom and a cross button on the right top
+  // corner"). Where there is a way back there is no row of answers at all:
+  // the arrow returns to the question and the cross puts the whole thing away.
+  sp2CfmBackFn = opts.back || null;
+  document.getElementById('sp2CfmBack').classList.toggle('on', Boolean(opts.back));
+  document.getElementById('sp2CfmX').classList.toggle('on', Boolean(opts.close));
+  document.querySelector('#sp2CfmScrim .sp2-dlg-f').classList.toggle('off', Boolean(opts.back));
   var ask = document.getElementById('sp2CfmAsk');
   var box2 = document.getElementById('sp2CfmAskBox');
   box2.checked = false;
@@ -13561,9 +13592,10 @@ function sp2Confirm(title, line, label, fn, opts) {
   sp2CfmNoFn = opts.onCancel || null;
   document.getElementById('sp2CfmScrim').classList.add('on');
 }
-var sp2CfmNoFn = null;
+var sp2CfmNoFn = null, sp2CfmBackFn = null;
+function sp2CfmBackGo() { var f = sp2CfmBackFn; if (f) f(); }
 function sp2CfmShut() {
-  sp2CfmFn = null; sp2CfmNoFn = null;
+  sp2CfmFn = null; sp2CfmNoFn = null; sp2CfmBackFn = null;
   document.getElementById('sp2CfmScrim').classList.remove('on');
 }
 function sp2CfmClose() {
@@ -13571,12 +13603,14 @@ function sp2CfmClose() {
   var no = sp2CfmNoFn;
   sp2CfmFn = null;
   sp2CfmNoFn = null;
+  sp2CfmBackFn = null;
   if (no) no();
 }
 function sp2CfmGo() {
   var fn = sp2CfmFn;
   var asked = document.getElementById('sp2CfmAskBox').checked;
   sp2CfmNoFn = null;              // it was answered, not walked away from
+  sp2CfmBackFn = null;
   sp2CfmClose();
   if (fn) fn(asked);
 }
@@ -14185,8 +14219,7 @@ function sp2ShiftPick(ids, unit, idx, k, pick) {
                  } };
       }) },
     null, null,
-    { cancel:'Back',
-      onCancel:function () { sp2ShiftAsk(ids, unit, idx, k, pick); } });
+    { back:function () { sp2ShiftAsk(ids, unit, idx, k, pick); }, close:true });
 }
 function sp2Drop(e, unit, idx, k, okShift) {
   e.preventDefault(); e.stopPropagation();
