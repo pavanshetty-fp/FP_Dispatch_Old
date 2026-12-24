@@ -655,16 +655,16 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-cfm-pt.trk{padding:12px;}
 .sp2-trk-l{display:flex;align-items:center;gap:10px;}
 .sp2-trk-l+.sp2-trk-l{margin-top:6px;}
-.sp2-trk-n{width:52px;flex-shrink:0;font-size:12px;line-height:16px;color:var(--fp-ink-3);}
+.sp2-trk-n{width:100px;flex-shrink:0;font-size:12px;line-height:16px;color:var(--fp-ink-2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .sp2-trk-rail{position:relative;flex:1;height:10px;border-radius:var(--r-sm);
   background:var(--fp-surface-1a);box-shadow:inset 0 0 0 1px var(--fp-stroke-hairline);}
 .sp2-trk-b{position:absolute;top:0;bottom:0;border-radius:var(--r-sm);min-width:3px;}
 .sp2-trk-b.shift{background:color-mix(in oklab,var(--fp-ink-3) 40%,var(--fp-surface-1b));}
 .sp2-trk-b.win{background:color-mix(in oklab,var(--status-info) 55%,var(--fp-surface-1b));}
-.sp2-trk-s{display:flex;justify-content:space-between;margin:5px 0 0 62px;
+.sp2-trk-s{display:flex;justify-content:space-between;margin:5px 0 0 110px;
   font-size:11px;line-height:14px;color:var(--fp-ink-3);font-variant-numeric:tabular-nums;}
-/* the person is the label here; their hours are the reading */
-.sp2-cfm-pt.face>.sp2-cfm-pt-b>dl:first-child dt{font-weight:400;color:var(--fp-ink-2);}
+
 .sp2-cfm-pt dt{font-size:14px;line-height:20px;font-weight:500;color:var(--fp-ink-1);min-width:0;}
 .sp2-cfm-pt dd{margin:0 0 0 auto;font-size:14px;line-height:20px;font-weight:600;
   color:var(--fp-ink-1);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
@@ -6274,8 +6274,6 @@ function sp2DayTrack(lanes) {
       '<div class="sp2-trk-s">' + ticks + '</div></div>';
 }
 function sp2ShiftLabel(k){ var s = SP2_SHIFTS[k]; return s ? s.name + ' ' + sp2Hhmm(s.from) + '–' + sp2Hhmm(s.to) : '—'; }
-// the same hours, read the other way round: what time, then which shift
-function sp2ShiftHours(k){ var s = SP2_SHIFTS[k]; return s ? sp2Hhmm(s.from) + '–' + sp2Hhmm(s.to) + ' | ' + s.name : '—'; }
 function sp2Planned(o){ return !!o.driver; }
 function sp2Gal(o){ return o.prods.reduce(function(s,p){ return s+p.q; },0); }
 
@@ -14236,29 +14234,22 @@ function sp2ShiftAsk(ids, unit, idx, k, pick) {
       // sp2ShiftLabel already carries the hours ("Early 05:00\u201313:00")
       // the driver names themself; their hours are a line under the name,
       // labelled, so they read against the delivery window below
+      // THE PICTURE SAYS IT (Pavan, 2026-12-24: "just this visual
+      // representation is plenty to explain what we're trying to say"). The
+      // hours were written out twice over \u2014 once under the driver's name,
+      // once in a row of its own \u2014 and then drawn a third time on the
+      // track. The drawing is the one that can be read at a glance, so the
+      // two written rows came off and the driver's row is left as the person
+      // the shift belongs to.
       parts:[{ k:d.name, face:d.name,
-               // THE HOURS ARE WHAT IS BEING COMPARED (Pavan, 2026-12-24:
-               // "time first and a bar and then the shift name"), so they
-               // come first and the shift's name follows them
-               pair:{ k:'Shift', v:sp2ShiftHours(d.shift) },
                editTip:'Give ' + own.truck + ' to another driver',
-               edit:function () { sp2ShiftPick(ids, unit, idx, k, pick); } }].concat(
-        os.map(function (o) {
-          var w = sp2Win(o);
-          // the two sides of it, read the same way: a name and its hours,
-          // then the window and its hours
-          return { k:'Delivery window', move:late.indexOf(o) >= 0,
-                   v:sp2Clock(w.from) + ' \u2013 ' + sp2Clock(w.to),
-                   s:o.ship };
-        })),
-      // and the same two things again, on one day, where the gap between
-      // them is the conflict
-      track:[{ k:'Shift', kind:'shift',
+               edit:function () { sp2ShiftPick(ids, unit, idx, k, pick); } }],
+      track:[{ k:'Driver shift', kind:'shift',
                from:SP2_SHIFTS[d.shift] ? SP2_SHIFTS[d.shift].from : 0,
                to:SP2_SHIFTS[d.shift] ? SP2_SHIFTS[d.shift].to : 0 }].concat(
         os.map(function (o) {
           var w = sp2Win(o);
-          return { k:one ? 'Window' : o.ship.split(' \u2014 ')[0],
+          return { k:one ? 'Delivery window' : o.ship.split(' \u2014 ')[0],
                    kind:'win', from:w.from, to:w.to };
         })) },
     one ? 'Confirm and pull the order' : 'Confirm and pull the orders',
