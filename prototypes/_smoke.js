@@ -3531,10 +3531,30 @@
     // each tank correctable in place.
     await astep('V3 offers a second order card, and it holds the tank table', async () => {
       sp2VerPick('v3'); await settle(700);
-      const sw = q('#sp2CardSw');
-      must(sw, 'V3 has no card-design switch');
-      must(getComputedStyle(sw).display !== 'none', 'the card-design switch is hidden in V3');
-      must(qa('#sp2CardSw [data-cd]').length === 2, 'the switch does not offer two designs');
+      // ONE ICON, TWO GROUPS (Pavan, 2026-12-24). The timeline's direction
+      // and how much a card says were four loose buttons; they are one
+      // question now, asked once, with a named pick-one group each.
+      const sw = q('#sp2ViewPop');
+      must(sw, 'there is no view menu');
+      must(getComputedStyle(sw).display === 'none', 'the view menu is open before it is asked for');
+      q('#sp2ViewBtn').click(); await settle(400);
+      must(getComputedStyle(sw).display !== 'none', 'the view menu did not open');
+      must(qa('#sp2ViewPop [data-v]').length === 2, 'the menu does not offer two timelines');
+      must(qa('#sp2ViewPop [data-cd]').length === 2, 'the menu does not offer two card designs');
+      const heads = qa('#sp2ViewPop .sp2-fltpop-h').map(e => e.textContent.trim());
+      must(heads.length === 2, 'the menu has ' + heads.length + ' groups, not 2');
+      must(/timeline/i.test(heads[0]) && /card/i.test(heads[1]),
+        'the groups are not timeline then cards: ' + heads.join(' / '));
+      must(qa('#sp2ViewPop .sp2-fltrow').every(b => b.querySelector('.sp2-tick')),
+        'a row in the view menu has no tick');
+      // exactly one picked in each group
+      must(qa('#sp2ViewPop [data-v].on').length === 1, 'the timeline group is not a pick-one');
+      must(qa('#sp2ViewPop [data-cd].on').length === 1, 'the card group is not a pick-one');
+      // and the four loose buttons are gone for good
+      must(!qa('.sp2-vsw, .sp2-cdn, #sp2CardSw').length,
+        'the old four-button view switch is still on the header');
+      q('#sp2ViewBtn').click(); await settle(300);
+      must(getComputedStyle(sw).display === 'none', 'the view menu did not close again');
 
       sp2SetCard('c2'); await settle(700);
       must(q('#sp2Body').dataset.card === 'c2', 'the body is not reading as design 2');
@@ -3608,13 +3628,18 @@
       must(q('#sp2Body').dataset.card === 'c1', 'the switch does not go back to design 1');
       must(!qa('#sp2Tl .sp2-cd2').length, 'design 2 cards are still on the column');
 
-      // and neither design reaches the other versions
-      sp2VerPick('v1'); await settle(600);
-      must(!qa('#sp2Tl .sp2-cd2').length && !qa('#sp2Tl .sp2-c3').length,
-        'a V3 card design has reached V1');
-      must(getComputedStyle(q('#sp2CardSw')).display === 'none',
-        'the card-design switch shows outside V3');
-      sp2VerPick('v3'); await settle(600);
+      // picking from the menu closes it, the way every other pick-one does
+      q('#sp2ViewBtn').click(); await settle(400);
+      q('#sp2ViewPop [data-cd="c2"]').click(); await settle(600);
+      must(getComputedStyle(q('#sp2ViewPop')).display === 'none',
+        'the view menu stayed open after a card design was picked');
+      must(q('#sp2Body').dataset.card === 'c2', 'picking from the menu did not change the card');
+      must(q('#sp2ViewPop [data-cd="c2"]').classList.contains('on') &&
+           !q('#sp2ViewPop [data-cd="c1"]').classList.contains('on'),
+        'the tick did not move with the pick');
+      q('#sp2ViewBtn').click(); await settle(400);
+      q('#sp2ViewPop [data-cd="c1"]').click(); await settle(600);
+      must(q('#sp2Body').dataset.card === 'c1', 'the menu does not go back to design 1');
     });
 
     // THE SHIP-TO CARRIES ITS TANKS (Pavan, 2026-12-21). The card says what

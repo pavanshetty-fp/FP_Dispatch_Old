@@ -184,15 +184,8 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
    each for the two stacked readings. Dragged below that the driver is the
    column that gives, so this is where the dragging stops. */
 .sp2-body[data-ver="v2"] .sp2-col-unit{min-width:632px;}
-/* The timeline switch has nothing to offer a table: the table IS the view. */
-.sp2-body[data-ver="v2"] .sp2-vsw,
 /* Only V1's cards open, so only V1 carries the expand-every-order tool. */
 .sp2-body:not([data-ver="v1"]) #sp2AllBtn{display:none;}
-/* Two card designs to try against each other — V3's question, nobody else's */
-.sp2-body:not([data-ver="v3"]) #sp2CardSw{display:none;}
-.sp2-cdn{font-family:inherit;font-size:13px;font-weight:600;
-  justify-content:center;color:var(--fp-ink-3);}
-.sp2-cdn.on{color:var(--fp-ink-1);}
 .sp2-col-unit{flex:1 1 60%;background:var(--fp-surface-1b);}
 
 /* ── One head for the whole planner ────────────────────────
@@ -266,15 +259,6 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
 .sp2-ico-tool:disabled{opacity:.4;cursor:not-allowed;}
 .sp2-ico-tool:disabled:hover{background:var(--fp-surface-1b);color:var(--fp-ink-3);}
 
-/* The display switch is ONE bordered pill of segments, the view you are on
-   filled grey — the DS's shape for it (2026-10-23). */
-.sp2-vsw{display:inline-flex;height:32px;flex-shrink:0;overflow:hidden;
-  border:1px solid var(--fp-stroke-field);border-radius:var(--r-md);
-  background:var(--fp-surface-1b);}
-.sp2-vsw .sp2-ico-tool{border:none;border-radius:0;height:30px;width:32px;background:none;}
-.sp2-vsw .sp2-ico-tool + .sp2-ico-tool{border-left:1px solid var(--fp-outline-1);}
-.sp2-vsw .sp2-ico-tool.on{background:var(--chip);}
-
 /* ── More filters ──────────────────────────────────────────
    The rest of the filters live behind a funnel, which carries a dot while any
    of them is on, so a narrowed list never looks like the whole list. */
@@ -285,6 +269,11 @@ body{font-family:'Geist',system-ui,sans-serif;background:var(--fp-surface-base);
   box-shadow:0 8px 20px -6px rgba(3,4,5,.18),0 2px 6px -2px rgba(3,4,5,.1);}
 .sp2-fltpop.on{display:block;}
 .sp2-fltpop-h{padding:4px 8px 6px;font-size:11px;color:var(--fp-ink-3);}
+/* A SECOND GROUP IN THE SAME MENU (Pavan, 2026-12-24) is two questions, not
+   one list, so it is ruled off from the one above it. */
+.sp2-fltpop-h + *{margin-top:0;}
+.sp2-fltrow + .sp2-fltpop-h{margin-top:6px;padding-top:10px;
+  border-top:1px solid var(--fp-stroke-hairline);}
 .sp2-fltrow{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;
   border:none;border-radius:var(--r-sm,6px);background:none;font-family:inherit;
   font-size:14px;color:var(--fp-ink-1);cursor:pointer;text-align:left;}
@@ -4159,19 +4148,39 @@ select.sp2-dt-c{padding-right:26px;
                 <circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
             </button>
             <span class="sp2-tools-rule" aria-hidden="true"></span>
-            <div class="sp2-vsw" role="group" aria-label="Timeline">
-              <button class="sp2-ico-tool" data-v="h" onclick="sp2SetView('h')" title="Horizontal timeline">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="14" y1="8" x2="14" y2="16"/></svg>
+            <!-- ONE ICON, FOUR CHOICES, TWO GROUPS (Pavan, 2026-12-24). The
+                 timeline's direction and how much a card says were four
+                 buttons in two pairs, which read as four unrelated states
+                 and said nothing about what any of them did. They are one
+                 question \u2014 how do I want to look at this list \u2014 so they are
+                 one control, and inside it the two groups are named and
+                 each is a pick-one. -->
+            <div class="sp2-fltwrap sp2-viewwrap">
+              <button class="sp2-ico-tool" id="sp2ViewBtn" onclick="sp2ViewToggle(event)"
+                title="How this list is laid out">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                  <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                  <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                  <rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
               </button>
-              <button class="sp2-ico-tool on" data-v="v" onclick="sp2SetView('v')" title="Vertical timeline">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="3" x2="12" y2="21"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="14" x2="16" y2="14"/></svg>
-              </button>
-            </div>
-            <div class="sp2-vsw" id="sp2CardSw" role="group" aria-label="Card design">
-              <button class="sp2-ico-tool sp2-cdn on" data-cd="c1" onclick="sp2SetCard('c1')"
-                title="Card design 1 — the ship-to leads, the products follow">1</button>
-              <button class="sp2-ico-tool sp2-cdn" data-cd="c2" onclick="sp2SetCard('c2')"
-                title="Card design 2 — the order number leads, over the tank table">2</button>
+              <div class="sp2-fltpop r" id="sp2ViewPop" onclick="event.stopPropagation()">
+                <div class="sp2-fltpop-h">Timeline</div>
+                <button class="sp2-fltrow" data-v="h" onclick="sp2SetView('h')"
+                  title="The day runs left to right, with a clock along the top">
+                  <span class="sp2-tick">\u2713</span>Horizontal</button>
+                <button class="sp2-fltrow on" data-v="v" onclick="sp2SetView('v')"
+                  title="The day runs top to bottom, with the times down the side">
+                  <span class="sp2-tick">\u2713</span>Vertical</button>
+                <div class="sp2-fltpop-h">Order cards</div>
+                <button class="sp2-fltrow on" data-cd="c1" onclick="sp2SetCard('c1')"
+                  title="The ship-to leads, the products follow as chips">
+                  <span class="sp2-tick">\u2713</span>Basic details</button>
+                <button class="sp2-fltrow" data-cd="c2" onclick="sp2SetCard('c2')"
+                  title="The order number leads, over a table of the tanks it fills">
+                  <span class="sp2-tick">\u2713</span>Full details</button>
+              </div>
             </div>
             <button class="sp2-ico-tool" id="sp2AllBtn" onclick="sp2CardsAll()" title="Expand every order"></button>
             <button class="sp2-ico-tool sp2-pop-out" onclick="sp2PopOut('orders')" title="Open this column in its own browser tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button><button class="sp2-ico-tool sp2-pop-in" onclick="sp2PopIn()" title="Put this column back in the planner and close this tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 3 9 9 3 9"/><line x1="2" y1="2" x2="9" y2="9"/><polyline points="15 21 15 15 21 15"/><line x1="22" y1="22" x2="15" y2="15"/></svg></button>
@@ -9569,7 +9578,17 @@ function sp2SortToggle(e) {
   if (typeof sp2FpClose === 'function') sp2FpClose();
   p.classList.toggle('on', show);
 }
+function sp2ViewToggle(e) {
+  if (e) e.stopPropagation();
+  var p = document.getElementById('sp2ViewPop');
+  var show = !p.classList.contains('on');
+  sp2FltClose();
+  if (typeof sp2FpClose === 'function') sp2FpClose();
+  p.classList.toggle('on', show);
+}
 function sp2FltClose() {
+  var v = document.getElementById('sp2ViewPop');
+  if (v) v.classList.remove('on');
   var p = document.getElementById('sp2SortPop');
   if (p) p.classList.remove('on');
   var r = document.getElementById('sp2RelPop');
@@ -9591,6 +9610,7 @@ function sp2ToggleBlend() {
 
 function sp2SetCard(k) {
   sp2Card = k;
+  sp2FltClose();              // one choice made, so the menu is done
   document.querySelectorAll('[data-cd]').forEach(function (b) {
     b.classList.toggle('on', b.dataset.cd === k);
   });
@@ -9599,6 +9619,7 @@ function sp2SetCard(k) {
 }
 function sp2SetView(v) {
   sp2View = v;
+  sp2FltClose();
   document.querySelectorAll('[data-v]').forEach(function(b) {
     b.classList.toggle('on', b.dataset.v === v);
   });
