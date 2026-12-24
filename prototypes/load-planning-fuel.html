@@ -18631,18 +18631,29 @@ var SP2_LOS = [{ k:'fuel', t:'Fuel' },
 // fleet - flatbeds, box trucks and a van, carried here as the deck and bays
 // they already have in the lubes planner.
 var SP2_LOS_TYPE = { fuel:['Bobtail', 'Tank wagon'], transport:['Transport'] };
+// THE DECK IS ONE RUN OF ZONES, AND THE FIRST OF THEM ARE BULK (Pavan,
+// 2026-12-24: "usually the first two or four zones will be dedicated to bulk
+// fuel. Rest of it will be dedicated to packaged goods"). It was drawn as
+// two separate things, a row of tote bays and then a row of zones, which
+// made a 6-zone flatbed read as "4 bays plus 4 zones" and gave the dispatcher
+// two counts to hold. One truck, one run of zones: `zones` is the whole deck,
+// `bulk` is how many at the front are plumbed for totes, and the rest take
+// pallets. Two totes stand in a bulk zone.
 var SP2_PKG_RIGS = [
-  { id:'FB-21', body:'Flatbed \u00b7 24 ft',   payload:21000, zones:4, flat:true,
+  { id:'FB-21', body:'Flatbed \u00b7 24 ft',   payload:21000, zones:6, bulk:2, flat:true,
     bays:[{ s:330, t:'oil' }, { s:330, t:'oil' }, { s:265, t:'oil' }, { s:265, t:'def' }] },
-  { id:'FB-22', body:'Flatbed \u00b7 20 ft',   payload:17500, zones:4, flat:true,
-    bays:[{ s:330, t:'oil' }, { s:330, t:'oil' }] },
-  { id:'BX-07', body:'Box truck \u00b7 26 ft', payload:23000, zones:5, flat:false,
+  { id:'FB-22', body:'Flatbed \u00b7 20 ft',   payload:17500, zones:4, bulk:2, flat:true,
+    bays:[{ s:330, t:'oil' }, { s:330, t:'oil' }, { s:265, t:'def' }] },
+  { id:'BX-07', body:'Box truck \u00b7 26 ft', payload:23000, zones:7, bulk:2, flat:false,
     bays:[{ s:265, t:'oil' }, { s:265, t:'oil' }, { s:265, t:'oil' }] },
-  { id:'BX-08', body:'Box truck \u00b7 22 ft', payload:19000, zones:6, flat:false, bays:[] },
-  { id:'FB-25', body:'Flatbed \u00b7 24 ft',   payload:20500, zones:4, flat:true,
-    bays:[{ s:330, t:'oil' }, { s:330, t:'def' }] },
-  { id:'VN-03', body:'Van \u00b7 16 ft',       payload:9500,  zones:3, flat:false, bays:[] }
+  // a dry box: every zone of it takes pallets
+  { id:'BX-08', body:'Box truck \u00b7 22 ft', payload:19000, zones:6, bulk:0, flat:false, bays:[] },
+  { id:'FB-25', body:'Flatbed \u00b7 24 ft',   payload:20500, zones:6, bulk:2, flat:true,
+    bays:[{ s:330, t:'oil' }, { s:330, t:'oil' }, { s:330, t:'def' }, { s:330, t:'def' }] },
+  { id:'VN-03', body:'Van \u00b7 16 ft',       payload:9500,  zones:3, bulk:0, flat:false, bays:[] }
 ];
+// how many zones are left for pallets once the bulk has its own
+function sp2PkPalZones(t) { return Math.max(0, t.zones - (t.bulk || 0)); }
 // steel, not lanes: a truck that runs twice in a day is one truck
 function sp2LosFleet(k) {
   if (k === 'pkg') return SP2_PKG_RIGS.length;
@@ -18742,59 +18753,76 @@ var SP2_PK_DRV = {
 // them here, they are deciding which truck carries which, and in what order
 // it comes off. `bulk` rides in totes, `pkg` on pallets.
 var SP2_PK_ORDERS = [
-  { id:'D-6104221', ship:'Rocky Ridge Quarry \u2014 Pit 3', win:[360,540],
-    bulk:[{ p:'B-1540', gal:420 }], pkg:[{ s:'D-1540', q:6 }, { s:'C-GRS', q:40 }] },
-  { id:'D-6104235', ship:'Northline Freight \u2014 Yard A', win:[390,600],
-    bulk:[{ p:'B-1540', gal:500 }, { p:'B-DEF', gal:265 }], pkg:[] },
-  { id:'D-6104240', ship:'Caldera Mining \u2014 Shop', win:[420,660],
-    bulk:[{ p:'B-AW46', gal:330 }], pkg:[{ s:'D-AW46', q:8 }] },
-  { id:'D-6104248', ship:'Summit Ag Co-op \u2014 Main', win:[450,630],
-    bulk:[], pkg:[{ s:'C-1030', q:120 }, { s:'P-1540', q:60 }] },
-  { id:'D-6104253', ship:'Harbor Transit \u2014 Depot 2', win:[480,720],
-    bulk:[{ p:'B-DEF', gal:500 }], pkg:[{ s:'C-DEF', q:48 }] },
-  { id:'D-6104258', ship:'Sierra Grading \u2014 Laydown yard', win:[510,690],
-    cube:{ s:'FC-500' }, bulk:[{ p:'B-DEF', gal:265 }], pkg:[] },
-  { id:'D-6104261', ship:'Granite Works \u2014 Plant 1', win:[540,780],
-    bulk:[{ p:'B-8090', gal:265 }], pkg:[{ s:'D-COOL', q:4 }] },
-  { id:'D-6104266', ship:'Pinecrest Logistics \u2014 Hub', win:[570,750],
-    bulk:[], pkg:[{ s:'C-1030', q:180 }, { s:'C-GRS', q:160 }] },
-  { id:'D-6104272', ship:'Westfork Ready-Mix \u2014 Batch 4', win:[600,840],
-    bulk:[{ p:'B-1540', gal:265 }], pkg:[{ s:'P-1540', q:96 }] },
-  { id:'D-6104275', ship:'Ironwood Precast \u2014 Yard 2', win:[630,840],
-    cube:{ s:'FC-250' }, bulk:[], pkg:[{ s:'C-GRS', q:40 }] },
-  { id:'D-6104280', ship:'Alder Creek Farms \u2014 Barn', win:[660,900],
-    bulk:[{ p:'B-1030', gal:330 }], pkg:[{ s:'C-1030', q:60 }] },
-  { id:'D-6104288', ship:'Copperline Rail \u2014 Siding 7', win:[720,960],
-    bulk:[], pkg:[{ s:'D-1540', q:12 }, { s:'D-COOL', q:8 }] },
-  { id:'D-6104295', ship:'Bluestem Trucking \u2014 Wash bay', win:[780,960],
-    bulk:[{ p:'B-AW46', gal:265 }], pkg:[{ s:'C-GRS', q:80 }] },
-  // a real day stacks: three more ship-tos all want their drop at 10:00
-  { id:'D-6104301', ship:'Lakeshore Marine \u2014 Fuel dock', win:[600,840],
-    bulk:[{ p:'B-1540', gal:330 }], pkg:[{ s:'C-GRS', q:24 }] },
-  { id:'D-6104302', ship:'Verdant Landscaping \u2014 Depot', win:[600,780],
-    bulk:[], pkg:[{ s:'C-1030', q:90 }, { s:'D-AW46', q:4 }] },
-  { id:'D-6104303', ship:'Stonebridge Concrete \u2014 Plant 2', win:[600,900],
-    bulk:[{ p:'B-DEF', gal:265 }], pkg:[{ s:'P-1540', q:48 }] }
+  { id:'D-6104221', ship:'Rocky Ridge Quarry \u2014 Pit 3', win:[360, 540],
+    bulk:[{ p:'B-1540', gal:330 }], pkg:[{ s:'D-1540', q:8 }] },
+  { id:'D-6104226', ship:'Northline Freight \u2014 Yard A', win:[390, 600],
+    bulk:[{ p:'B-1540', gal:330 }, { p:'B-DEF', gal:265 }], pkg:[{ s:'D-1540', q:8 }] },
+  { id:'D-6104231', ship:'Caldera Mining \u2014 Shop', win:[420, 660],
+    bulk:[{ p:'B-AW46', gal:265 }], pkg:[{ s:'D-AW46', q:8 }] },
+  { id:'D-6104236', ship:'Summit Ag Co-op \u2014 Main', win:[450, 630],
+    bulk:[{ p:'B-1540', gal:244 }], pkg:[{ s:'D-1540', q:8 }, { s:'C-GRS', q:94 }] },
+  { id:'D-6104241', ship:'Harbor Transit \u2014 Depot 2', win:[480, 720],
+    bulk:[{ p:'B-DEF', gal:330 }], pkg:[{ s:'D-COOL', q:8 }] },
+  { id:'D-6104246', ship:'Front Range Rentals \u2014 Yard', win:[510, 690],
+    bulk:[], pkg:[{ s:'D-1540', q:12 }, { s:'C-1030', q:120 }] },
+  { id:'D-6104251', ship:'Sierra Grading \u2014 Laydown yard', win:[510, 690],
+    bulk:[{ p:'B-1540', gal:265 }], pkg:[{ s:'C-GRS', q:86 }] },
+  { id:'D-6104256', ship:'Granite Works \u2014 Plant 1', win:[540, 780],
+    bulk:[{ p:'B-1030', gal:530 }], pkg:[{ s:'D-COOL', q:8 }] },
+  { id:'D-6104261', ship:'Pinecrest Logistics \u2014 Hub', win:[570, 750],
+    bulk:[], pkg:[{ s:'D-1540', q:16 }, { s:'P-1540', q:59 }] },
+  { id:'D-6104266', ship:'Cobalt Crane \u2014 Shop floor', win:[600, 780],
+    bulk:[{ p:'B-AW46', gal:250 }], pkg:[{ s:'D-AW46', q:4 }], cube:{ s:'FC-500' } },
+  { id:'D-6104271', ship:'Redstone Ready Mix \u2014 Batch', win:[600, 840],
+    bulk:[{ p:'B-1540', gal:330 }, { p:'B-8090', gal:330 }], pkg:[{ s:'D-1540', q:8 }, { s:'C-1030', q:50 }] },
+  { id:'D-6104276', ship:'Blue Spruce Dairy \u2014 Barn 2', win:[630, 870],
+    bulk:[], pkg:[{ s:'D-COOL', q:8 }, { s:'C-GRS', q:73 }] },
+  { id:'D-6104281', ship:'Mesa Equipment \u2014 Service bay', win:[660, 900],
+    bulk:[], pkg:[{ s:'P-1540', q:25 }] },
+  { id:'D-6104286', ship:'Vista Ridge Schools \u2014 Bus barn', win:[690, 930],
+    bulk:[], pkg:[{ s:'C-DEF', q:48 }, { s:'C-GRS', q:80 }] },
+  { id:'D-6104291', ship:'Keystone Haulage \u2014 Wash bay', win:[720, 960],
+    bulk:[{ p:'B-DEF', gal:265 }], pkg:[{ s:'C-DEF', q:96 }] },
+  { id:'D-6104296', ship:'Larkspur Landscaping \u2014 Depot', win:[750, 990],
+    bulk:[], pkg:[{ s:'C-1030', q:120 }, { s:'C-GRS', q:160 }] },
+  { id:'D-6104301', ship:'Ironvale Steel \u2014 Gate 4', win:[780, 1020],
+    bulk:[{ p:'B-8090', gal:330 }, { p:'B-1540', gal:330 }], pkg:[{ s:'D-COOL', q:8 }] },
 ];
-// where each of them is, so the map puts them on the earth like every other
-// stop on this screen
+
+// Where each of them goes. The yards are the Front Range, so the run the
+// map draws is a real morning's driving out of Commerce City.
 var SP2_PK_ADDR = {
   'Rocky Ridge Quarry \u2014 Pit 3':'4180 Quarry Rd, Golden CO 80403',
   'Northline Freight \u2014 Yard A':'920 Yosemite St, Denver CO 80230',
   'Caldera Mining \u2014 Shop':'77 Caldera Way, Idaho Springs CO 80452',
-  'Summit Ag Co-op \u2014 Main':'1215 County Rd 23, Brighton CO 80603',
-  'Harbor Transit \u2014 Depot 2':'3300 Havana St, Aurora CO 80010',
-  'Sierra Grading \u2014 Laydown yard':'88 Sierra Loop, Commerce City CO 80022',
-  'Granite Works \u2014 Plant 1':'560 Granite Pkwy, Arvada CO 80002',
-  'Pinecrest Logistics \u2014 Hub':'7401 Pinecrest Ave, Henderson CO 80640',
-  'Westfork Ready-Mix \u2014 Batch 4':'210 Westfork Dr, Lakewood CO 80215',
-  'Ironwood Precast \u2014 Yard 2':'1902 Ironwood St, Thornton CO 80229',
-  'Alder Creek Farms \u2014 Barn':'14400 Alder Creek Rd, Platteville CO 80651',
-  'Copperline Rail \u2014 Siding 7':'455 Rail Yard Rd, Commerce City CO 80022',
-  'Bluestem Trucking \u2014 Wash bay':'6100 Washington St, Denver CO 80216',
-  'Lakeshore Marine \u2014 Fuel dock':'3800 Marina Dr, Aurora CO 80013',
-  'Verdant Landscaping \u2014 Depot':'980 Depot St, Westminster CO 80031',
-  'Stonebridge Concrete \u2014 Plant 2':'77 Batch Plant Rd, Brighton CO 80601'
+  'Summit Ag Co-op \u2014 Main':'7710 County Rd 23, Platteville CO 80651',
+  'Harbor Transit \u2014 Depot 2':'640 Harbor St, Commerce City CO 80022',
+  'Front Range Rentals \u2014 Yard':'88 Rental Row, Henderson CO 80640',
+  'Sierra Grading \u2014 Laydown yard':'501 Sierra Way, Westminster CO 80031',
+  'Granite Works \u2014 Plant 1':'1500 Granite Pkwy, Brighton CO 80601',
+  'Pinecrest Logistics \u2014 Hub':'2200 Pinecrest Dr, Aurora CO 80011',
+  'Cobalt Crane \u2014 Shop floor':'2 Cobalt Ave, Commerce City CO 80022',
+  'Redstone Ready Mix \u2014 Batch':'3401 Redstone Rd, Arvada CO 80002',
+  'Blue Spruce Dairy \u2014 Barn 2':'15 Spruce Ln, Thornton CO 80241',
+  'Mesa Equipment \u2014 Service bay':'77 Mesa Ct, Lakewood CO 80214',
+  'Vista Ridge Schools \u2014 Bus barn':'900 Vista Ridge Dr, Brighton CO 80601',
+  'Keystone Haulage \u2014 Wash bay':'410 Keystone Blvd, Aurora CO 80012',
+  'Larkspur Landscaping \u2014 Depot':'66 Larkspur Rd, Golden CO 80401',
+  'Ironvale Steel \u2014 Gate 4':'1200 Ironvale Pkwy, Thornton CO 80229',
+};
+
+// THE LADDER THE DEMO WALKS DOWN. Six trucks, six fills, in the order a
+// demo wants them: a truck filled to the brim, one just short of it, then
+// four fifths, seven tenths, and the two edge cases at a fifth and a
+// tenth. The sets are worked out against each deck as well as each
+// payload, so every one of them actually loads.
+var SP2_PK_DEMO = {
+  'FB-21':{ pct:100, ids:['D-6104221', 'D-6104226', 'D-6104236'] },
+  'BX-07':{ pct:95, ids:['D-6104231', 'D-6104256', 'D-6104261'] },
+  'FB-25':{ pct:80, ids:['D-6104241', 'D-6104271'] },
+  'BX-08':{ pct:70, ids:['D-6104246', 'D-6104276'] },
+  'FB-22':{ pct:20, ids:['D-6104251'] },
+  'VN-03':{ pct:10, ids:['D-6104281'] },
 };
 
 function sp2PkBulk(id){ return SP2_PK_BULK.filter(function(b){return b.id===id;})[0]; }
@@ -18882,17 +18910,19 @@ function sp2PkPlan(t, ids) {
       ', and a cube is craned on from the side, onto an open deck.';
   }
 
+  var pz = sp2PkPalZones(t);
   out.grid = [];
-  for (var z = 0; z < t.zones; z++) out.grid.push({ k:'pal', a:null, b:null });
+  for (var z = 0; z < pz; z++) out.grid.push({ k:'pal', a:null, b:null });
   if (out.ok) {
     var zi = 0, si = 0;
     for (var w = 0; w < want.length; w++) {
       var it = want[w];
       if (it.k === 'cube') {
         if (si > 0) { zi++; si = 0; }            // a cube starts a zone of its own
-        if (zi + it.c.zones > t.zones) {
+        if (zi + it.c.zones > pz) {
           out.ok = false;
-          out.why = t.id + ' has ' + t.zones + ' zones, and this load leaves none clear for the ' +
+          out.why = t.id + ' has ' + pz + ' pallet zone' + (pz === 1 ? '' : 's') +
+            ', and this load leaves none clear for the ' +
             it.c.name + ', which rides on ' +
             (it.c.zones === 1 ? 'a zone of its own.' : it.c.zones + ' zones of its own.');
           break;
@@ -18901,11 +18931,12 @@ function sp2PkPlan(t, ids) {
         for (var sp = 1; sp < it.c.zones; sp++) out.grid[zi + sp] = { k:'span' };
         zi += it.c.zones; si = 0;
       } else {
-        if (zi >= t.zones) {
+        if (zi >= pz) {
           out.ok = false;
           out.why = t.id + ' runs out of deck: ' + out.pals + ' pallet' +
-            (out.pals === 1 ? '' : 's') + ' will not fit in what its ' + t.zones +
-            ' zones have left' + (out.cubes ? ' beside the cube.' : '.');
+            (out.pals === 1 ? '' : 's') + ' will not fit in what its ' + pz +
+            ' pallet zone' + (pz === 1 ? '' : 's') + ' have left' +
+            (out.cubes ? ' beside the cube.' : '.');
           break;
         }
         out.grid[zi][si ? 'b' : 'a'] = it;
@@ -18959,7 +18990,8 @@ function sp2PkWheel(cx, yTop, yBot) {
 
 function sp2PkDeck(t, p) {
   var V = SP2_PKV, C = SP2_PKC, E = sp2Esc;
-  var bayCols = Math.ceil(t.bays.length / 2), cols = bayCols + t.zones;
+  var bayCols = t.bulk || Math.ceil(t.bays.length / 2), pz = sp2PkPalZones(t),
+      cols = bayCols + pz;
   var across = V.across, yTop = V.tag + V.out, yBot = yTop + across;
   var deckX = V.cab + V.gap, deckLen = cols * V.cell + V.tail;
   var W = deckX + deckLen, H = yBot + V.out + V.zlab;
@@ -19038,7 +19070,7 @@ function sp2PkDeck(t, p) {
   });
 
   // the zones behind them: a cube takes a whole one, pallets take positions
-  for (var z = 0; z < t.zones; z++) {
+  for (var z = 0; z < pz; z++) {
     var zn = (p.grid || [])[z];
     if (zn && zn.k === 'span') continue;
     if (zn && zn.k === 'cube') {
@@ -19068,14 +19100,22 @@ function sp2PkDeck(t, p) {
 
   // what each half of the deck is for, and the zones named
   if (bayCols) g += '<text x="' + (deckX + bayCols * V.cell / 2) + '" y="' + (V.tag / 2 + 2) +
-    '" class="sp2-pk-tag">Tote bays</text>';
-  g += '<text x="' + (deckX + bayCols * V.cell + t.zones * V.cell / 2) + '" y="' +
-    (V.tag / 2 + 2) + '" class="sp2-pk-tag">Zones \u00b7 last stop first</text>';
-  for (var i = 0; i < t.zones; i++) {
+    '" class="sp2-pk-tag">Bulk zones</text>';
+  if (pz) g += '<text x="' + (deckX + bayCols * V.cell + pz * V.cell / 2) + '" y="' +
+    (V.tag / 2 + 2) + '" class="sp2-pk-tag">Packaged \u00b7 last stop first</text>';
+  // the zones are numbered straight through, bulk included, because they are
+  // one deck and a driver walking it counts them that way
+  for (var bz = 0; bz < bayCols; bz++) {
+    var bf = (p.bays || []).slice(bz * 2, bz * 2 + 2).filter(function (b) { return b.p; });
+    g += '<text x="' + (deckX + bz * V.cell + V.cell / 2) + '" y="' + (yBot + V.out + 12) +
+      '" class="sp2-pk-z' + (bf.length ? ' full' : '') + '">Z' + (bz + 1) + '</text>';
+  }
+  for (var i = 0; i < pz; i++) {
     var zz = (p.grid || [])[i];
     var full = !!zz && (zz.k === 'cube' || zz.k === 'span' || (zz.a && zz.b));
     g += '<text x="' + (deckX + (bayCols + i) * V.cell + V.cell / 2) + '" y="' +
-      (yBot + V.out + 12) + '" class="sp2-pk-z' + (full ? ' full' : '') + '">Z' + (i + 1) + '</text>';
+      (yBot + V.out + 12) + '" class="sp2-pk-z' + (full ? ' full' : '') + '">Z' +
+      (bayCols + i + 1) + '</text>';
   }
 
   return '<svg class="sp2-pk-sv" viewBox="0 0 ' + W + ' ' + H + '" ' +
@@ -19104,15 +19144,15 @@ function sp2PkTable(p, t) {
     var er = t.bays.map(function (b, i) {
       return '<tr class="sp2-pk-empty"><td class="n">\u2014</td>' +
         '<td><span class="sp2-pk-sw bare"></span>Empty</td>' +
-        '<td class="m">Tote bay ' + (i + 1) + ' \u00b7 ' +
-          (b.t === 'def' ? 'DEF' : 'oil') + ' rated</td>' +
+        '<td class="m">Zone ' + (Math.floor(i / 2) + 1) + ' \u00b7 tote ' +
+          (i % 2 + 1) + ' \u00b7 ' + (b.t === 'def' ? 'DEF' : 'oil') + ' rated</td>' +
         '<td class="n m">' + b.s.toLocaleString() + '</td><td class="n m">GAL</td>' +
         '<td class="n m">\u2014</td></tr>';
     }).join('');
-    for (var z = 0; z < t.zones; z++)
+    for (var z = 0; z < sp2PkPalZones(t); z++)
       er += '<tr class="sp2-pk-empty"><td class="n">\u2014</td>' +
         '<td><span class="sp2-pk-sw bare"></span>Empty</td>' +
-        '<td class="m">Zone ' + (z + 1) + ' \u00b7 2 pallet positions</td>' +
+        '<td class="m">Zone ' + ((t.bulk || 0) + z + 1) + ' \u00b7 2 pallet positions</td>' +
         '<td class="n m">\u2014</td><td class="n m">\u2014</td><td class="n m">\u2014</td></tr>';
     return '<table class="sp2-pk-tbl"><thead><tr><th>Stop</th><th>Product</th>' +
       '<th>Rides as</th><th>Quantity</th><th>UOM</th><th>Weight</th></tr></thead>' +
@@ -19132,7 +19172,7 @@ function sp2PkTable(p, t) {
     o.bulk.forEach(function (l) {
       var b = sp2PkBulk(l.p);
       rows += '<tr><td class="n">' + o._stop + '</td><td><span class="sp2-pk-sw" style="background:' +
-        b.c + '"></span>' + sp2Esc(b.name) + '</td><td class="m">Bulk \u00b7 tote' +
+        b.c + '"></span>' + sp2Esc(b.name) + '</td><td class="m">Bulk \u00b7 tote in a bulk zone' +
         (o.cube ? ' \u2192 cube' : '') + '</td>' +
         '<td class="n">' + l.gal.toLocaleString() + '</td><td class="n">GAL</td><td class="n m">' +
         Math.round(l.gal * b.lbgal).toLocaleString() + ' lb</td></tr>';
@@ -19298,8 +19338,10 @@ function sp2PkLaneHtml(t) {
         '<rect x="1" y="3" width="15" height="13"/>' +
         '<polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>' +
         '<circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>' +
-      '<span class="sp2-ln-comps" title="' + sp2Esc(t.body) + ' \u00b7 ' + t.zones + ' zones \u00b7 ' +
-        t.bays.length + ' tote bays">' + sp2Esc(t.body) + ' \u00b7 ' + t.zones + ' zones</span>' +
+      '<span class="sp2-ln-comps" title="' + sp2Esc(t.body) + ' \u00b7 ' + t.zones +
+        ' zones \u00b7 ' + (t.bulk || 0) + ' for bulk, ' + sp2PkPalZones(t) +
+        ' for packaged">' + sp2Esc(t.body) + ' \u00b7 ' + t.zones + ' zones' +
+        (t.bulk ? ' \u00b7 ' + t.bulk + ' bulk' : '') + '</span>' +
       (mine.length ? '<span class="sp2-ln-orders">' + mine.length + ' order' +
         (mine.length === 1 ? '' : 's') + '</span>' : '') +
       '<span class="sp2-pk-room ' + sp2PkBand(pc) + '">' + pc + '%</span>' +
