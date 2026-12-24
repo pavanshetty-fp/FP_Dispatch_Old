@@ -2949,10 +2949,19 @@ select.sp2-dt-c{padding-right:26px;
    so the band has a single rim around the pair and a hairline where the table
    stops — two bordered cards side by side drew four vertical rules between
    two things that are one thing. */
-.sp2-two{display:flex;flex-direction:column;margin-top:10px;
+/* ONE BOX, NOT TWO (Pavan, 2026-12-24: "there are two boxes ... we can
+   remove that box, have a separate box for the tables and truck need not
+   have a box altogether"). The unit was a rim inside a rim: the truck unit
+   drew one, and everything it held drew another just inside it, so the
+   drawing and the table sat in a frame that said nothing the outer one had
+   not already said. This band is now only an arrangement — the drawing
+   stands free on the unit's own ground, and the rim moves to the tables,
+   which are the thing that needs an edge. The head above stays put. */
+.sp2-two{display:flex;flex-direction:column;margin-top:10px;}
+/* THE TABLES ARE THE THING THAT GETS THE BOX. */
+.sp2-two-row{display:flex;align-items:stretch;min-height:0;margin-top:10px;
   background:var(--fp-surface-1b);border:1px solid var(--fp-outline-1);
   border-radius:var(--r-md);overflow:hidden;}
-.sp2-two-row{display:flex;align-items:stretch;min-height:0;}
 /* both cards take the band's height, so the two readings under the truck never
    leave the table card short of its neighbour. The table keeps its row heights
    — align-content:start, or the grid would share the spare height out across
@@ -3171,7 +3180,8 @@ select.sp2-dt-c{padding-right:26px;
    it is a wide, short picture that was being squeezed into a tall box. */
 /* The drawing is its own band across the top of the card now, so the row
    under it goes back to being a row: the table, and the run drawn beside it. */
-.sp2-v2-art{border-bottom:1px solid var(--fp-outline-1);}
+/* no rule under the drawing either: the table's own rim is the edge now */
+.sp2-v2-art{}
 .sp2-v2-art .sp2-rig-box{padding:6px 10px 8px;}
 .sp2-v2-art .sp2-rig-mid{display:flex;justify-content:center;}
 /* NOSE TO TAIL, NOT STACKED (Pavan, 2026-12-18). Two drawings one above the
