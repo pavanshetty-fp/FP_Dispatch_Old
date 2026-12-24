@@ -7612,24 +7612,31 @@ function sp2FitBar(o) {
   if (f.splits)
     return sp2FitLoadBar(o, why + ', so it rides a later load out of the rack whole.');
   if (!(sp2Ver === 'v3' ? sp2ShowFit : sp2Sort === 'fit')) return '';
+  // AGAINST THE TRUCK, NOT AGAINST WHAT IS LEFT OF IT (Pavan, 2026-12-24:
+  // "people are finding it not so intuitively understandable" \u2192 "let's go
+  // with ... Fills 32% of the truck"). "Fills 50% of the free space" made
+  // the reader hold two numbers at once \u2014 what is free, and what this takes
+  // of it \u2014 and then work out whether anything else would still go on. A
+  // share of the whole truck is the thing a planner already pictures, and it
+  // needs no second number to make sense of. The gallons and the free space
+  // are still in the tooltip for anyone who wants them.
+  // A bar drawn instead of this sentence was tried the same day and dropped.
   return '<div class="sp2-fitbar perfect" title="' + why + '. ' +
       f.total.toLocaleString() + ' gal ordered against ' +
       f.room.toLocaleString() + ' gal free.">' +
-    '<span class="sp2-fitbar-t">' + sp2CompFit(f) + '</span>' +
+    '<span class="sp2-fitbar-t">' + sp2FitWords(f) + '</span>' +
     '</div>';
 }
-// NO MATCH NUMBER (Pavan, 2026-12-17). With splitting archived this bar only
-// ever shows for an order that goes on WHOLE, so the share of the order is
-// 100% every time and says nothing. The one thing left to know is what it
-// does to the truck: how much of the space still free it takes, and across
-// how many tanks.
-function sp2CompFit(f) {
-  if (!f.comps) return 'no compartment free';
+// What the fill reading says, so the suite and the card cannot drift apart.
+// NO MATCH NUMBER (Pavan, 2026-12-17): with splitting archived this bar only
+// ever shows for an order that goes on WHOLE, so the share of the ORDER is
+// 100% every time and says nothing. And no compartment count either
+// (2026-12-24): the sentence is one fact now, and the tanks it lands in are
+// read off the rig beside it.
+function sp2FitWords(f) {
   // a rounded 0% would read as taking nothing at all
-  var r = f.roomPct >= 100 ? null : Math.max(1, f.roomPct);
-  return (r === null ? 'Fills the last of the free space'
-                     : 'Fills ' + r + '% of the free space') +
-    ' \u00b7 ' + f.comps + ' compartment' + (f.comps === 1 ? '' : 's');
+  return 'Fills ' + (f.cap ? Math.max(1, Math.round(f.fits / f.cap * 100)) : 0) +
+    '% of the truck';
 }
 // The bar for an order the racked truck cannot take as it stands. It names
 // the trip, because "the next load" says nothing about a truck already down

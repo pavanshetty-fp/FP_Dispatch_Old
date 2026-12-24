@@ -1474,14 +1474,18 @@
           f.match + '%, not 100%');
         must(f.comps === 2, 'it reads ' + f.comps + ' compartments, not 2');
         must(f.fresh === 2, 'it does not read as taking two EMPTY tanks over');
-        must(/2 compartments/.test(sp2CompFit(f)),
-          'the card does not say which compartments it fits: ' + sp2CompFit(f));
-        must(/free space/.test(sp2CompFit(f)),
-          'the card does not say what it does to the space left: ' + sp2CompFit(f));
-        must(!/match/.test(sp2CompFit(f)),
+        // AGAINST THE TRUCK (Pavan, 2026-12-24). The reading was a share of
+        // the FREE space, which made people hold two numbers at once; it is
+        // a share of the whole truck now, and says nothing else.
+        const w = sp2FitWords(f);
+        must(/^Fills \d+% of the truck$/.test(w),
+          'the fill reading does not read as a share of the truck: ' + w);
+        must(!/match/.test(w),
           'the card still says match, which is 100% on every one of them');
-        must(/\d+% of the free space/.test(sp2CompFit(f)),
-          'the card does not put a number on the space it takes: ' + sp2CompFit(f));
+        must(!/free space|compartment/.test(w),
+          'the fill reading still carries what was dropped: ' + w);
+        must(Number(w.match(/\d+/)[0]) === Math.max(1, Math.round(f.fits / f.cap * 100)),
+          'the fill reading is not the order against the truck: ' + w);
 
         // free gallons are not placeable gallons
         cells.forEach(c => { c.l.p = 'UNL87'; c.l.q = Math.round(c.cap / 2); c.l.by = []; });
@@ -1512,14 +1516,15 @@
           const f = sp2FitFor(k, o);
           if (!f || f.fits !== f.total || !f.fits) return;
           seen++;
-          const t = sp2CompFit(f);
+          const t = sp2FitWords(f);
           must(!/match/.test(t), o.id + ' still reads a match: ' + t);
-          must(/free space/.test(t), o.id + ' does not read the space left: ' + t);
-          if (f.roomPct < 100)
-            must(t.indexOf(Math.max(1, f.roomPct) + '% of the free space') >= 0,
-              o.id + ' takes ' + f.roomPct + '% of the room and reads "' + t + '"');
-          must(!/\b0% of the free space/.test(t),
-            o.id + ' goes on and still reads as taking none of the space');
+          must(/^Fills \d+% of the truck$/.test(t),
+            o.id + ' does not read as a share of the truck: ' + t);
+          must(t === 'Fills ' + Math.max(1, Math.round(f.fits / f.cap * 100)) +
+            '% of the truck',
+            o.id + ' puts ' + f.fits + ' of ' + f.cap + ' gal on and reads "' + t + '"');
+          must(!/\b0%/.test(t),
+            o.id + ' goes on and still reads as taking none of the truck');
         });
       });
       must(seen > 50, 'too few whole-fitting orders to judge: ' + seen);
@@ -1540,10 +1545,10 @@
         sp2Render(); await settle(450);
       };
       await set(false);
-      must(!/of the free space|last of the free space/.test(col()),
+      must(!/% of the truck/.test(col()),
         'the fill reading shows while nothing asked for it');
       await set(true);
-      must(/of the free space/.test(col()),
+      must(/% of the truck/.test(col()),
         'the fill reading is missing where it was asked for');
       // the share of the ORDER is 100% on every one of these, so it is not said
       must(!/% match/.test(col()), 'the bar still carries a match number');
