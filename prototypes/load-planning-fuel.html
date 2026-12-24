@@ -1928,7 +1928,20 @@ select.sp2-dt-c{padding-right:26px;
 .sp2-rt-run b{font-weight:600;color:var(--fp-ink-1);}
 .sp2-rt-run.over,.sp2-rt-run.over b{color:var(--status-caution);}
 .sp2-rt-miss{color:var(--status-caution);}
-.sp2-rt-dep{margin-left:auto;}
+/* THE WAY INTO THE DEPLETION, AT THE END OF THE LINE. It is the one thing on
+   this row you can press, so it is the one thing drawn as pressable: a rim,
+   full ink, and its name arriving on hover rather than living there. */
+.sp2-rt-dep{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;
+  gap:0;height:24px;padding:0 5px;border:1px solid var(--fp-stroke-field);
+  border-radius:var(--r-md);background:var(--fp-surface-1b);color:var(--fp-ink-1);
+  font-family:inherit;cursor:pointer;transition:gap .14s ease,padding .14s ease,
+  background .14s ease;}
+.sp2-rt-dep:hover{gap:5px;padding:0 8px 0 6px;background:var(--fp-emphasis);}
+.sp2-rt-dep svg{flex-shrink:0;}
+.sp2-rt-dep-t{max-width:0;overflow:hidden;white-space:nowrap;font-size:12px;
+  font-weight:500;color:var(--fp-ink-1);transition:max-width .14s ease;}
+.sp2-rt-dep:hover .sp2-rt-dep-t,.sp2-rt-dep:focus-visible .sp2-rt-dep-t{max-width:84px;}
+.sp2-rt-dep:focus-visible{gap:5px;padding:0 8px 0 6px;}
 /* Point to point: the dot and the thread between them carry the run, so a row
    needs no box of its own. Hovering underlines where it is going; the stop
    that is selected fills its point. */
@@ -14793,7 +14806,19 @@ function sp2Route(k) {
   var sh = SP2_SHIFTS[d.shift];
   // out of the hub, into the rack, load, and only then deliver
   var term = sp2Terminal(d.hub);
-  var at = Math.max(SP2_NOW, sh ? sh.from : SP2_NOW) +
+  // THE RUN STARTS WHEN THE SHIFT DOES (Pavan, 2026-12-24: "I just added an
+  // order on BT-34 and it still shows 1 hour 3 minutes late"). This began the
+  // day at whichever was later, the shift's start or the clock \u2014 and the
+  // clock is half past six, a time on TODAY. On a board planning tomorrow
+  // that threw away the hour and a half before half six that the driver
+  // actually has: BT-34 starts at five, but the route was setting out at
+  // 06:30, racking until 07:28 and reaching its first yard at 08:24, an hour
+  // after a window that would have been made comfortably at 06:54. The run
+  // time reading has reckoned from the shift's start since 2026-12-22 for
+  // exactly this reason; the route itself was never brought across. It is
+  // only on today that what is left of the clock bounds the day.
+  var at = (sp2OnToday() ? Math.max(SP2_NOW, sh ? sh.from : SP2_NOW)
+                         : (sh ? sh.from : SP2_NOW)) +
            sp2Drive(term.mi, k) + sp2LoadOut(k);
   var prev = null;
   return mine.map(function (o) {
@@ -15252,14 +15277,19 @@ function sp2RunLine(k) {
         : '<span></span>') +
       (miss ? '<span class="sp2-rt-miss">' + miss + ' outside the window</span>' : '') +
       (dep
-        ? '<button class="sp2-v2-map-x sp2-rt-dep" ' +
+        ? '<button class="sp2-rt-dep" ' +
             'title="See how the truck empties over the run" ' +
             'onclick="event.stopPropagation();sp2DepOpen(\'' + k + '\')">' +
-            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" ' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" ' +
               'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
               'stroke-linejoin="round">' +
               '<path d="M12 2.7 6.9 8.4a7.2 7.2 0 1 0 10.2 0z"/>' +
-              '<path d="M5.6 14.6h12.8"/></svg></button>'
+              '<path d="M5.6 14.6h12.8"/></svg>' +
+            // THE MARK SAYS ITS OWN NAME WHEN REACHED (Pavan, 2026-12-24:
+            // "on hover we can push the text saying depletion before
+            // clicking"). A drop glyph on its own is a guess; the word
+            // arrives with the pointer and the row makes space for it.
+            '<span class="sp2-rt-dep-t">Depletion</span></button>'
         : '') +
     '</div>';
 }
